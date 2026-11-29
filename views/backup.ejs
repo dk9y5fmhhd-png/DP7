@@ -2,8 +2,8 @@
 
 <div class="page-head">
   <div class="titles">
-    <h1><%- _th('Backup &amp; Export') %></h1>
-    <div class="sub"><%= _t('Keep the data with you — the CSV opens straight in Excel.') %></div>
+    <h1><%= _t('Backup') %></h1>
+    <div class="sub"><%= _t('Customer data cannot be downloaded or exported.') %></div>
   </div>
 </div>
 
@@ -31,18 +31,15 @@
 </div>
 
 <div class="card">
-  <div class="card-header"><h3><%- icon('download', 15) %> <%= _t('Download') %></h3>
+  <div class="card-header"><h3><%- icon('download', 15) %> <%= _t('Settings backup') %></h3>
     <span class="muted tiny" style="margin-left:auto"> <%= _t('Data range: {n} → {n2}', { n: (stats.first_date ? helpers.prettyDate(stats.first_date) : '—'), n2: (stats.last_date ? helpers.prettyDate(stats.last_date) : '—') }) %>
     </span>
   </div>
   <div class="card-body">
     <div class="chips">
-      <a class="chip" href="/backup/export/deposits"><%- icon('download', 13) %> <%= _t('Deposits (CSV)') %></a>
-      <a class="chip" href="/backup/export/clients"><%- icon('download', 13) %> <%= _t('Clients + totals (CSV)') %></a>
-      <a class="chip" href="/backup/export/followups"><%- icon('download', 13) %> <%= _t('Follow-ups (CSV)') %></a>
       <a class="chip" href="/backup/export/settings"><%- icon('download', 13) %> <%= _t('Settings + levels (JSON)') %></a>
     </div>
-    <p class="muted tiny" style="margin:14px 0 0"><%= _t('Download the "Deposits" CSV once a week and keep it on your own drive or pen drive.') %></p>
+    <p class="muted tiny" style="margin:14px 0 0"><%= _t('This file holds settings and levels only, no customer data.') %></p>
   </div>
 </div>
 

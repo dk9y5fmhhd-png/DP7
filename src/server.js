@@ -131,6 +131,10 @@ app.use(async (req, res, next) => {
   next();
 });
 
+// Before the routes: no role can download or export customer data.
+const noExport = require('./lib/no-export');
+app.use(noExport.PATHS, noExport.refuse);
+
 // Routes
 app.use('/', require('./routes/language'));
 app.use('/', require('./routes/auth'));

@@ -161,31 +161,5 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
   }
 });
 
-// CSV — sirf Super Admin
-router.get('/export', auth.requireSuperAdmin, async (req, res, next) => {
-  try {
-    const ym = parseMonth(req.query.m);
-    const rows = await db.rows(
-      `SELECT username, mobile, first_deposit::text AS d, deposit_count,
-              deposit_amount::float8 AS amt, status, vip_category
-         FROM customers
-        WHERE first_deposit >= $1::date AND first_deposit < ($1::date + INTERVAL '1 month')
-        ORDER BY first_deposit, username`,
-      [ym + '-01']
-    );
-    const cell = (v) => {
-      const s = v === null || v === undefined ? '' : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const head = ['date', 'username', 'mobile', 'deposits', 'total_amount', 'status', 'vip'];
-    const body = rows.map((r) => [r.d, r.username, r.mobile, r.deposit_count, r.amt, r.status, r.vip_category].map(cell).join(','));
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="new-clients-${ym}.csv"`);
-    res.send('\ufeff' + head.join(',') + '\n' + body.join('\n') + '\n');
-  } catch (err) {
-    next(err);
-  }
-});
-
 module.exports = router;
 

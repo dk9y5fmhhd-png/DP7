@@ -579,11 +579,10 @@ details[open] > summary { border-bottom: 1px solid var(--border); }
   .page-head h1 { font-size: 19px; }
 }
 
+/* Printing (and "Save as PDF") is off: customer data must not leave the CRM. */
 @media print {
-  .sidebar, .topbar, .filter-bar, .pagination, .btn { display: none !important; }
-  body { background: #fff; color: #000; }
-  .card { border: 1px solid #ddd; box-shadow: none; }
-  thead th { background: #eee; color: #000; position: static; }
+  body > * { display: none !important; }
+  body::after { content: attr(data-t-no-print); display: block; padding: 40px; font-size: 16px; color: #000; background: #fff; }
 }
 
 /* ---------------------- New Clients calendar ---------------------- */

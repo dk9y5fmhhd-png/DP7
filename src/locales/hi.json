@@ -1536,5 +1536,15 @@
  "{username} marked Fake and deleted permanently ({n} record).": "{username} को Fake लगाकर हमेशा के लिए हटाया गया ({n} रिकॉर्ड)।",
  "{username} marked Deposited — moved out of No deposit, same caller kept.": "{username} को Deposited लगाया — No deposit से हटा, कॉलर वही।",
  "Remark saved — {username}: {action}. Next touch {date}.": "टिप्पणी सहेजी — {username}: {action}। अगला संपर्क {date}।",
- "Remark saved — {username}: {action}. No follow-up.": "टिप्पणी सहेजी — {username}: {action}। कोई फ़ॉलो-अप नहीं।"
+ "Remark saved — {username}: {action}. No follow-up.": "टिप्पणी सहेजी — {username}: {action}। कोई फ़ॉलो-अप नहीं।",
+ "Download the blank template → fill <code>username</code> and <code>caller</code> → upload → Preview → Apply. Usernames not found in the database are skipped and listed in the preview.": "खाली टेम्पलेट डाउनलोड करें → <code>username</code> और <code>caller</code> भरें → अपलोड करें → प्रीव्यू → लागू करें। जो यूज़रनेम डेटाबेस में नहीं मिलते, वे छोड़ दिए जाते हैं और प्रीव्यू में दिखते हैं।",
+ "Nobody can download or export customer data. This applies to every role.": "कोई भी ग्राहक डेटा डाउनलोड या एक्सपोर्ट नहीं कर सकता। यह हर भूमिका पर लागू है।",
+ "This action is permanent and cannot be undone.": "यह कार्रवाई स्थायी है और वापस नहीं ली जा सकती।",
+ "Backup": "बैकअप",
+ "Customer data cannot be downloaded or exported.": "ग्राहक डेटा डाउनलोड या एक्सपोर्ट नहीं किया जा सकता।",
+ "Settings backup": "सेटिंग्स बैकअप",
+ "This file holds settings and levels only, no customer data.": "इस फ़ाइल में सिर्फ़ सेटिंग्स और लेवल हैं, कोई ग्राहक डेटा नहीं।",
+ "Export is turned off": "एक्सपोर्ट बंद है",
+ "Customer data cannot be downloaded or exported. This applies to every role.": "ग्राहक डेटा डाउनलोड या एक्सपोर्ट नहीं किया जा सकता। यह हर भूमिका पर लागू है।",
+ "Printing is turned off. Customer data cannot be printed or saved as PDF.": "प्रिंट बंद है। ग्राहक डेटा प्रिंट या PDF के रूप में सेव नहीं किया जा सकता।"
 }

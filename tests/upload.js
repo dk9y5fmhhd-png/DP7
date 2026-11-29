@@ -164,8 +164,8 @@ async function main() {
   check('.xls par "Save As .xlsx" message', xls.status === 302 || /Save As/i.test(xls.text), 'status ' + xls.status);
 
   // reports me naya data dikhta hai
-  const rep = await req('/reports/export?type=level');
-  check('Naya data Level Report (CSV) me aa gaya', /xl_test_a/.test(rep.text));
+  const rep = await req('/reports/level');
+  check('Naya data Level Report me aa gaya', /xl_test_a/.test(rep.text));
 
   // cleanup
   await db.query("DELETE FROM deposits WHERE username LIKE 'xl\\_test\\_%' OR username LIKE 'csv\\_test\\_%'");

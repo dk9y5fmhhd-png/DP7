@@ -95,7 +95,7 @@ async function main() {
     ['/users', /Existing users/i],
     ['/settings', /Level bands/i],
     ['/security', /Change password/i],
-    ['/backup', /Backup &amp; Export|Backup & Export/i],
+    ['/backup', /Settings backup/i],
   ];
   for (const [path, re] of pages) {
     const r = await req(path);
@@ -110,15 +110,12 @@ async function main() {
   const cohortDup = await req('/reports/weekly?dups=1');
   check('GET /reports/weekly?dups=1', cohortDup.status === 200);
 
-  // exports
-  for (const t of ['client', 'level', 'weekly', 'daily', 'monthly']) {
-    const r = await req('/reports/export?type=' + t);
-    check(`GET /reports/export?type=${t}`, r.status === 200 && /text\/csv/.test(r.type || ''));
+  // customer data cannot be exported; settings can
+  for (const p of ['/reports/export?type=client', '/reports/export?type=level', '/backup/export/deposits', '/backup/export/clients', '/backup/export/followups', '/new-clients/export', '/assign/export']) {
+    const r = await req(p);
+    check(`GET ${p} refused`, r.status === 403);
   }
-  for (const what of ['deposits', 'clients', 'followups', 'settings']) {
-    const r = await req('/backup/export/' + what);
-    check(`GET /backup/export/${what}`, r.status === 200);
-  }
+  check('GET /backup/export/settings', (await req('/backup/export/settings')).status === 200);
 
   // add data (dry run then real)
   const today = new Date().toISOString().slice(0, 10);

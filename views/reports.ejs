@@ -5,14 +5,6 @@
     <h1><%= _t('Client Reports') %></h1>
     <div class="sub"> <%= _t('Clients who did not deposit on {date} but were active before. This is today\'s follow-up list.', { date: (helpers.prettyDateLong(filters.date)) }) %> </div>
   </div>
-  <div class="chips">
-    <% if (user.role === 'super_admin') { %>
-    <a class="chip" href="/reports/export?type=client&date=<%= filters.date %>&quiet=<%= filters.quiet %><%= filters.level ? '&level=' + filters.level : '' %><%= filters.dups ? '&dups=1' : '' %>">
-      <%- icon('download', 13) %> CSV
-    </a>
-    <a class="chip" href="#" data-print><%- icon('file', 13) %> <%= _t('Print') %></a>
-    <% } %>
-  </div>
 </div>
 
 <div class="card">

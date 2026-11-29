@@ -217,13 +217,12 @@ async function main() {
   check('non-admin /approvals → 403', (await reporter.req('/approvals')).status === 403);
   check('non-admin /approvals/pending.json → 403', (await reporter.req('/approvals/pending.json')).status === 403);
 
-  /* ---------------------- 9. admin ko download milta hai ---------------------- */
+  /* ---------------------- 9. admin ko bhi download nahi ---------------------- */
   const adminExp = await admin.req('/reports/export?type=level');
-  check('admin ko CSV milti hai', adminExp.status === 200 && /text\/csv/.test(adminExp.type || ''),
-    adminExp.status + ' ' + (adminExp.type || ''));
+  check('admin ko bhi CSV nahi (403)', adminExp.status === 403, 'status ' + adminExp.status);
 
   const adminRep = await admin.req('/reports/level');
-  check('admin ko CSV chip dikhti hai', /reports\/export/.test(adminRep.text));
+  check('admin ko CSV chip nahi dikhti', !/reports\/export|data-print/.test(adminRep.text));
 
   /* ---------------------- 10. pending user ka koi data access nahi ---------------------- */
   const pend = newBrowser();

@@ -238,11 +238,8 @@ async function buildTemplate() {
   // Do sample rows — asli callers ke saath
   const a = users[0] ? users[0].login_id : 'arun';
   const b = users[1] ? users[1].login_id : 'kamal';
-  const sample = await db.rows(
-    `SELECT username FROM customers WHERE assigned_to IS NULL ORDER BY id LIMIT 2`
-  );
-  ws.addRow([sample[0] ? sample[0].username : 'rahul123', a]);
-  ws.addRow([sample[1] ? sample[1].username : 'priya_s', b]);
+  ws.addRow(['rahul123', a]);
+  ws.addRow(['priya_s', b]);
 
   ws.addRow([]);
   ws.addRow(['Caller login_ids (use these in the file):']).font = { bold: true };
@@ -276,49 +273,5 @@ async function buildTemplate() {
   return wb.xlsx.writeBuffer();
 }
 
-/** Abhi ka assignment state — username + caller ki CSV/Excel. */
-async function buildExport({ unassignedOnly = false } = {}) {
-  const ExcelJS = require('exceljs');
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'DP7';
-
-  const rows = await db.rows(
-    `SELECT b.username, b.caller_name, u.login_id AS caller_login,
-            b.status, b.vip_category, b.deposit_count, b.first_deposit::text AS first_deposit
-       FROM customer_board b
-       LEFT JOIN users u ON u.id = b.assigned_to
-      ${unassignedOnly ? 'WHERE b.assigned_to IS NULL' : ''}
-      ORDER BY b.username`
-  );
-
-  const ws = wb.addWorksheet(unassignedOnly ? 'Unassigned' : 'Assignment');
-  ws.columns = [
-    { header: 'username', width: 26 },
-    { header: 'caller', width: 20 },
-    { header: 'caller name', width: 22 },
-    { header: 'status', width: 14 },
-    { header: 'vip', width: 16 },
-    { header: 'deposits', width: 12 },
-    { header: 'first deposit', width: 16 },
-  ];
-  const head = ws.getRow(1);
-  head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A1A1A' } };
-
-  for (const r of rows) {
-    ws.addRow([
-      r.username,
-      r.caller_login || '',
-      r.caller_name || '',
-      r.status,
-      r.vip_category,
-      r.deposit_count,
-      r.first_deposit || '',
-    ]);
-  }
-
-  return { buffer: await wb.xlsx.writeBuffer(), count: rows.length };
-}
-
-module.exports = { parse, apply, buildTemplate, buildExport, detectColumns };
+module.exports = { parse, apply, buildTemplate, detectColumns };
 

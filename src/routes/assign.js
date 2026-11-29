@@ -199,20 +199,6 @@ router.get('/template', async (req, res, next) => {
   }
 });
 
-router.get('/export', async (req, res, next) => {
-  try {
-    const unassignedOnly = req.query.only === 'unassigned';
-    const { buffer, count } = await A.buildExport({ unassignedOnly });
-    await auth.audit(req, 'assign_export', `only=${unassignedOnly ? 'unassigned' : 'all'} rows=${count}`);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition',
-      `attachment; filename="dp7-assignment-${unassignedOnly ? 'unassigned-' : ''}${D.todayISO()}.xlsx"`);
-    res.send(Buffer.from(buffer));
-  } catch (err) {
-    next(err);
-  }
-});
-
 router.post('/import', upload.single('file'), async (req, res, next) => {
   try {
     if (!auth.verifyCsrf(req)) return auth.rejectCsrf(res);

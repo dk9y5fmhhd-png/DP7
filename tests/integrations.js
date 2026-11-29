@@ -205,6 +205,31 @@ function client() {
   const exp = (await admin.req('/backup/export/settings')).text;
   check('settings export has no secrets', !/delete_pin|telecmi_|SECRET-XYZ/.test(exp));
 
+  console.log('--- No downloads of customer data');
+  const blocked = ['/reports/export?type=client', '/reports/export?type=level', '/reports/export?type=daily',
+    '/Reports/Export/?type=level', '/new-clients/export', '/assign/export', '/assign/export?only=unassigned',
+    '/backup/export/deposits', '/backup/export/clients/', '/backup/export/followups'];
+  for (const [role, who] of [['Super Admin', admin], ['caller', owner]]) {
+    const open = [];
+    for (const p of blocked) {
+      const r = await who.req(p);
+      if (r.status !== 403 || !r.text.includes('Export is turned off') || r.text.includes('IntCust1')) open.push(`${p} ${r.status}`);
+    }
+    check(`${role}: every export address refused`, !open.length, open.join(', '));
+  }
+  check('signed out: export asks to sign in', (await client().req('/reports/export?type=level')).location === '/login');
+  check('blocked attempts are in the audit log', (await db.value("SELECT COUNT(*)::int FROM audit_log WHERE action = 'export_blocked'")) >= blocked.length * 2);
+  const buttons = [];
+  for (const p of ['/reports', '/reports/level', '/reports/daily', '/new-clients', '/assign', '/backup']) {
+    const r = await admin.req(p);
+    if (r.status !== 200 || /\/export(?!\/settings)|data-print/.test(r.text)) buttons.push(`${p} ${r.status}`);
+  }
+  check('no export or print buttons on any page', !buttons.length, buttons.join(', '));
+  const template = Buffer.from(await require('../src/lib/assign').buildTemplate());
+  const ExcelJS = require('exceljs'); const book = new ExcelJS.Workbook(); await book.xlsx.load(template);
+  const cells = []; book.eachSheet((ws) => ws.eachRow((row) => cells.push(JSON.stringify(row.values))));
+  check('blank assignment template has no real customers', !cells.join().includes('IntCust1'));
+
   console.log('--- WhatsApp');
   await admin.post('/whatsapp/numbers', { label: 'Retention 1', daily_cap: '3' });
   const sid = await db.value('SELECT id FROM whatsapp_sessions');

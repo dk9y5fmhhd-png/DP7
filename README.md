@@ -92,9 +92,9 @@ Matlab naye deployment par Console me `npm run migrate` chalane ki zaroorat nahi
 | **Users** | Staff accounts, role (Admin / Super Admin), page-level access, unlock |
 | **Settings** | Level bands, active window, retention lookback, cohort limits, delete T-PIN |
 | **Security** | Apna password, 2FA (authenticator app), activity log |
-| **Backup & Export** | Deposits / clients / follow-ups CSV, settings JSON |
+| **Backup** | Settings + levels JSON; T-PIN se din delete. Customer data export band |
 
-Baaki: login throttle (5 galat password = 15 min lock), CSRF protection, session DB me, har action ka audit log, mobile-friendly layout, print/CSV export.
+Baaki: login throttle (5 galat password = 15 min lock), CSRF protection, session DB me, har action ka audit log, mobile-friendly layout. Customer data download, export aur print kisi bhi role ke liye nahi hai.
 
 `screenshots/` folder me asli chalte hue system ke screenshots hain (demo data ke saath) — deploy karne se pehle dekh lijiye.
 
@@ -118,7 +118,7 @@ FORCE_DEMO=1 node scripts/demo-data.js 500 70
 Tests:
 
 ```bash
-npm test                      # 46 checks: sab pages, imports, exports, 2FA
+npm test                      # 46 checks: sab pages, imports, export block, 2FA
 node tests/permissions.js     # 13 checks: page-access rules
 ```
 
@@ -219,8 +219,8 @@ Ye definitions code me fix hain, taaki numbers par sabki samajh ek ho:
 
 ## 6. Backup
 
-Hafte me ek baar **Backup & Export → Deposits (CSV)** download karke apne paas
-(Drive / pen drive) rakhein. CSV Excel me seedha khulti hai.
+App se customer data download nahi hota (koi bhi role). Database ka backup
+sirf server par, `pg_dump` se, lein aur file surakshit rakhein.
 
 ---
 
@@ -497,10 +497,11 @@ Badalna ho to env variable: `SESSION_HOURS=10`
 
 | Kya | Super Admin | Baaki sab |
 |---|---|---|
-| Report CSV (`/reports/export`) | Haan | **403** |
-| Backup CSV (`/backup/export/*`) | Haan | **403** |
-| CSV / Print buttons | Dikhte hain | **Gayab** |
-| Mobile number | Poora | **Masked** (••••3210) |
+| Report CSV (`/reports/export`) | **403** | **403** |
+| Data CSV (`/backup/export/deposits`, `clients`, `followups`) | **403** | **403** |
+| New Clients CSV, Assignment export | **403** | **403** |
+| Print / Save as PDF | Band | Band |
+| Mobile number | **Masked** | **Masked** |
 | Login Approvals page | Haan | **403** |
 
 ### Security audit (v3.9)
@@ -529,7 +530,6 @@ Ek naya page: **New Clients** — mahine ke har din kitne naye clients aaye, 1 s
 - **Kisi din par click** → us din ke saare naye clients ki table (username, mobile,
   deposits, total, level, status, caller, last remark)
 - Left/right arrows se koi bhi mahina — "Pichhla mahina" chip bhi hai
-- **CSV** (sirf Super Admin)
 
 ### Mahina auto-reset
 
@@ -555,7 +555,7 @@ Ye warning ab Daily Upload page par bhi dikhti hai.
 
 - Page access key: `newclients` (Users page se grant karein)
 - Mobile number non-admin ko masked
-- CSV aur export sirf Super Admin
+- CSV aur export kisi ke liye nahi
 
 ---
 
@@ -797,9 +797,7 @@ Tick wala form 2,000+ checkbox bhi le sakta hai (body parser ka `parameterLimit`
 **Template** ( `/assign/template` ) — do column: `username`, `caller`.
 Doosri sheet me saare callers ke login_id.
 
-**Export** (`/assign/export`) — abhi ka poora assignment, `username` + `caller`
-column ke saath. Ise Excel me khol ke `caller` column badal dein aur wapas upload
-kar dein — bas.
+**Export nahi hai** — blank template me `username` aur `caller` bhar kar upload karein.
 
 **Upload** — .xlsx ya .csv, 20 MB tak, 5,000 rows tak.
 
@@ -829,7 +827,7 @@ Diksha ka login_id **`dikshadp7`** hai — `Diksha` likhne par "caller galat" ho
 
 ### Suraksha
 
-- `/assign` non-admin ke liye **403** (template, export bhi)
+- `/assign` non-admin ke liye **403** (template bhi)
 - Preview session me 30 minute tak valid
 - DNC wale queue me kabhi nahi aate
 - Purani assignment file **badal** deti hai — preview me "Badlegi" column wahi ginti hai

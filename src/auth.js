@@ -27,7 +27,7 @@ const PAGES = [
   { key: 'assign', label: 'Assignment', url: '/assign', icon: 'check', group: 'admin', superOnly: true },
   { key: 'callers', label: 'Caller Load', url: '/callers', icon: 'layers', group: 'admin', superOnly: true },
   { key: 'approvals', label: 'Login Approvals', url: '/approvals', icon: 'shield', group: 'admin', superOnly: true },
-  { key: 'backup', label: 'Backup & Export', url: '/backup', icon: 'download', group: 'admin', superOnly: true },
+  { key: 'backup', label: 'Backup', url: '/backup', icon: 'download', group: 'admin', superOnly: true },
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
   { key: 'security', label: 'Security', url: '/security', icon: 'shield', group: 'account' },

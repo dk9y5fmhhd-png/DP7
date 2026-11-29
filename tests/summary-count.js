@@ -114,8 +114,8 @@ async function main() {
   check('mix total = 21200', c4 && Number(c4.deposit_amount) === 21200, c4 ? String(c4.deposit_amount) : 'none');
 
   /* ---- 5. Level Report ka count bhi txn_count se ---- */
-  const lvl = await req('/reports/export?type=level');
-  check('level report CSV me count 25', /SumTest01/.test(lvl.text));
+  const lvl = await req('/reports/level');
+  check('level report me SumTest01', /SumTest01/.test(lvl.text));
   const stats = await db.value("SELECT deposit_count FROM client_stats WHERE username='SumTest01'");
   check('client_stats view count 25', Number(stats) === 25, String(stats));
 
