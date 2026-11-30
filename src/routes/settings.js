@@ -13,11 +13,24 @@ router.get('/', async (req, res, next) => {
     if (req.query.tab === 'telecmi') return res.redirect('/settings/calling');
     const cfg = await settings.all();
     const levels = await settings.levels();
+    // Notifications tab: which key is stored (never the key itself).
+    let fcmKey = null;
+    if (cfg.fcm_service_account_enc) {
+      try {
+        const sa = require('../lib/fcm').parseServiceAccount(require('../lib/crypto').decrypt(cfg.fcm_service_account_enc));
+        fcmKey = { project: sa.project_id, email: sa.client_email };
+      } catch { fcmKey = { broken: true }; }
+    }
+    delete cfg.fcm_service_account_enc;
     res.render('settings', {
       title: 'Settings',
       page: 'settings',
       cfg,
       levels,
+      fcmKey,
+      notifyEvents: require('../lib/notify').EVENTS,
+      encryptionReady: require('../lib/crypto').isConfigured(),
+      pushDevices: Number(await require('../db').value('SELECT COUNT(*)::int FROM push_tokens').catch(() => 0)),
       saved: req.query.saved === '1',
       tab: req.query.tab || 'general',
     });
@@ -112,6 +125,62 @@ router.post('/security', async (req, res, next) => {
       `security approval=${cfg.require_login_approval} approvers=${cfg.login_approvers} ttl=${cfg.approval_ttl_minutes}`);
     req.session.flash = { type: 'success', message: 'Settings saved.' };
     res.redirect('/settings?tab=security&saved=1');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Notifications: which events notify, and FCM push (keys stored encrypted).
+router.post('/notifications', async (req, res, next) => {
+  try {
+    const back = '/settings?tab=notifications';
+    const s = (v, max = 300) => String(v || '').trim().slice(0, max);
+    const { EVENTS } = require('../lib/notify');
+    const events = {};
+    for (const k of Object.keys(EVENTS)) events[k] = req.body[`event_${k}`] === '1';
+
+    const web = {
+      apiKey: s(req.body.fcm_api_key, 120),
+      authDomain: s(req.body.fcm_auth_domain, 200),
+      projectId: s(req.body.fcm_project_id, 120),
+      messagingSenderId: s(req.body.fcm_sender_id, 40),
+      appId: s(req.body.fcm_app_id, 120),
+    };
+    const cfg = {
+      notify_events: events,
+      push_enabled: req.body.push_enabled === '1',
+      fcm_web_config: web,
+      fcm_vapid_key: s(req.body.fcm_vapid_key, 200),
+    };
+
+    const pasted = String(req.body.fcm_service_account || '').trim();
+    if (pasted) {
+      const secrets = require('../lib/crypto');
+      if (!secrets.isConfigured()) {
+        req.session.flash = { type: 'error', message: 'CREDENTIALS_ENCRYPTION_KEY is not set on the server, so the key cannot be stored safely.' };
+        return res.redirect(back);
+      }
+      let sa;
+      try {
+        sa = require('../lib/fcm').parseServiceAccount(pasted);
+      } catch (err) {
+        req.session.flash = { type: 'error', message: err.message };
+        return res.redirect(back);
+      }
+      cfg.fcm_service_account_enc = secrets.encrypt(pasted);
+      require('../lib/fcm').resetCache();
+      if (!web.projectId) web.projectId = sa.project_id;
+    } else if (req.body.fcm_remove_key === '1') {
+      cfg.fcm_service_account_enc = '';
+      require('../lib/fcm').resetCache();
+    }
+
+    await settings.setMany(cfg);
+    await auth.audit(req, 'update_settings',
+      `notifications push=${cfg.push_enabled} events=${Object.entries(events).filter(([, v]) => v).map(([k]) => k).join(',')}`
+        + (pasted ? ' key=replaced' : req.body.fcm_remove_key === '1' ? ' key=removed' : ''));
+    req.session.flash = { type: 'success', message: 'Settings saved.' };
+    res.redirect(`${back}&saved=1`);
   } catch (err) {
     next(err);
   }

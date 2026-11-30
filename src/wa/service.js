@@ -268,12 +268,13 @@ class WhatsappService {
       ) : null;
       const at = m.messageTimestamp ? new Date(b.toNumber(m.messageTimestamp) * 1000) : new Date();
       // The unique (session, provider id) pair makes a redelivery a no-op.
-      await db.query(
+      const saved = await db.query(
         `INSERT INTO whatsapp_messages
            (session_id, customer_id, direction, remote_jid, number, conversation_key, body, media_type, provider_message_id, message_at)
          VALUES ($1,$2,'in',$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (session_id, provider_message_id) DO NOTHING`,
         [id, customerId, jid, number, number ?? jid, d.body, d.mediaType, messageId, at]
       );
+      if (saved.rowCount && customerId) await this.notifyCaller(customerId, d.body).catch(() => null);
       if (isOptOutMessage(d.body)) {
         if (!number) console.warn('[wa] an opt-out came from a contact whose number is unknown; add it by hand.');
         else {
@@ -284,6 +285,21 @@ class WhatsappService {
         }
       }
     }
+  }
+
+  // A customer wrote in: tell their caller (only someone allowed to see them).
+  async notifyCaller(customerId, body) {
+    const c = await db.row('SELECT id, username, assigned_to, vip_category FROM customers WHERE id = $1', [customerId]);
+    if (!c || !c.assigned_to) return;
+    const V = require('../lib/vip-access');
+    if (!V.canSee(await V.viewer({ id: c.assigned_to }), c)) return;
+    const text = String(body || '').replace(/\s+/g, ' ').trim();
+    await require('../lib/notify').notify({
+      userIds: [c.assigned_to], kind: 'whatsapp_reply',
+      title: `WhatsApp reply from ${c.username}`,
+      body: text ? (text.length > 90 ? `${text.slice(0, 90)}…` : text) : 'Sent a message.',
+      link: `/whatsapp/customer/${encodeURIComponent(c.username)}`,
+    });
   }
 
   // WhatsApp often reports a contact by an opaque LID instead of the number.

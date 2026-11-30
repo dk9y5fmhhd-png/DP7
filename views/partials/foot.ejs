@@ -1,4 +1,24 @@
     </div><!-- /.content -->
+<% if (typeof user !== 'undefined' && user) { %>
+  <script>
+    // 🔔 keep the unread count fresh without reloading.
+    (function () {
+      var bell = document.querySelector('[data-unread]');
+      if (!bell) return;
+      setInterval(function () {
+        if (document.hidden) return;
+        fetch('/notifications/unread.json', { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d) return;
+            bell.textContent = d.count > 99 ? '99+' : (d.count || '');
+            bell.style.display = d.count ? '' : 'none';
+          })
+          .catch(function () {});
+      }, 20000);
+    })();
+  </script>
+<% } %>
 <% if (typeof user !== 'undefined' && user && user.approver) { %>
   <script>
     // Approvers: keep the "Login Approvals" count fresh without reloading.

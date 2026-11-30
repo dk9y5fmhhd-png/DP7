@@ -12,6 +12,7 @@
     <a class="chip" href="/whatsapp"><%- icon('whatsapp', 13) %> WhatsApp</a>
     <a class="chip <%= tab === 'levels' ? 'on' : '' %>" href="/settings?tab=levels"><%- icon('award', 13) %> <%= _t('Level bands') %></a>
     <a class="chip <%= tab === 'security' ? 'on' : '' %>" href="/settings?tab=security"><%- icon('shield', 13) %> <%= _t('Security') %></a>
+    <a class="chip <%= tab === 'notifications' ? 'on' : '' %>" href="/settings?tab=notifications"><%- icon('alert', 13) %> <%= _t('Notifications') %></a>
   </div>
 </div>
 
@@ -68,6 +69,67 @@
       </form>
     </div>
   </div>
+<% } %>
+
+<% if (tab === 'notifications') {
+     const ev = cfg.notify_events && typeof cfg.notify_events === 'object' ? cfg.notify_events : {};
+     const web = cfg.fcm_web_config && typeof cfg.fcm_web_config === 'object' ? cfg.fcm_web_config : {};
+     const pushOn = cfg.push_enabled === true || cfg.push_enabled === 'true'; %>
+  <form method="post" action="/settings/notifications" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div class="card">
+      <div class="card-header"><h3><%- icon('alert', 15) %> <%= _t('Who gets notified') %></h3></div>
+      <div class="card-body">
+        <% Object.keys(notifyEvents).forEach(function (k) { const e = notifyEvents[k]; %>
+          <div class="form-group">
+            <label class="check-pill"><input type="checkbox" name="event_<%= k %>" value="1" <%= ev[k] === false ? '' : 'checked' %>> <span><%= _t(e.label) %></span></label>
+            <span class="field-help"><%= _t('Goes to {who}.', { who: _t(e.to) }) %></span>
+          </div>
+        <% }); %>
+        <p class="muted tiny" style="margin:0"><%= _t('Every notification appears in the 🔔 bell. With push on, it also reaches the devices people have allowed.') %></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3><%- icon('phone', 15) %> <%= _t('Push (Firebase Cloud Messaging)') %></h3>
+        <span class="muted tiny" style="margin-left:auto"><%= _t('{n} devices registered', { n: pushDevices }) %></span>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="check-pill"><input type="checkbox" name="push_enabled" value="1" <%= pushOn ? 'checked' : '' %>> <span><%= _t('Send push notifications') %></span></label>
+          <span class="field-help"><%= _t('Needs every field below. People then turn push on for their own device from the 🔔 page.') %></span>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label>apiKey</label><input type="text" name="fcm_api_key" value="<%= web.apiKey || '' %>"></div>
+          <div class="form-group"><label>authDomain</label><input type="text" name="fcm_auth_domain" value="<%= web.authDomain || '' %>"></div>
+          <div class="form-group"><label>projectId</label><input type="text" name="fcm_project_id" value="<%= web.projectId || '' %>"></div>
+          <div class="form-group"><label>messagingSenderId</label><input type="text" name="fcm_sender_id" value="<%= web.messagingSenderId || '' %>"></div>
+          <div class="form-group"><label>appId</label><input type="text" name="fcm_app_id" value="<%= web.appId || '' %>"></div>
+          <div class="form-group"><label><%= _t('Web push certificate key (VAPID)') %></label><input type="text" name="fcm_vapid_key" value="<%= cfg.fcm_vapid_key || '' %>"></div>
+        </div>
+        <span class="field-help"><%= _t('Firebase console → Project settings → General (web app config) and Cloud Messaging (Web Push certificates).') %></span>
+
+        <div class="form-group" style="margin-top:16px">
+          <label><%= _t('Service-account key (JSON)') %></label>
+          <% if (fcmKey && !fcmKey.broken) { %>
+            <div class="tiny" style="margin-bottom:6px"><span class="badge badge-success"><%= _t('Stored') %></span> <%= fcmKey.email %> · <%= fcmKey.project %></div>
+          <% } else if (fcmKey && fcmKey.broken) { %>
+            <div class="tiny" style="margin-bottom:6px"><span class="badge badge-danger"><%= _t('Stored key cannot be read — paste it again') %></span></div>
+          <% } %>
+          <% if (!encryptionReady) { %>
+            <div class="flash flash-error"><span><%= _t('CREDENTIALS_ENCRYPTION_KEY is not set on the server, so the key cannot be stored safely.') %></span></div>
+          <% } %>
+          <textarea name="fcm_service_account" rows="4" placeholder="<%= fcmKey ? _t('Leave empty to keep the stored key') : _t('Paste the JSON file from Firebase → Project settings → Service accounts → Generate new private key') %>"></textarea>
+          <span class="field-help"><%= _t('Stored encrypted. It is never shown again.') %></span>
+          <% if (fcmKey) { %><label class="check-pill" style="margin-top:8px"><input type="checkbox" name="fcm_remove_key" value="1"> <span><%= _t('Remove the stored key') %></span></label><% } %>
+        </div>
+      </div>
+      <div class="card-footer" style="text-align:right">
+        <button type="submit" class="btn btn-primary"><%- icon('check', 15) %> <%= _t('Save') %></button>
+      </div>
+    </div>
+  </form>
 <% } %>
 
 <% if (tab === 'security') {

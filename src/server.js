@@ -68,7 +68,7 @@ app.use(
 // Newest change among the stylesheet and scripts, so their addresses change
 // whenever they do and a cached copy is never reused.
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const assetVersion = () => Math.max(...['style.css', 'ui.js', 'app.js', 'wa.js', 'popups.js', 'users.js']
+const assetVersion = () => Math.max(...['style.css', 'ui.js', 'app.js', 'wa.js', 'popups.js', 'users.js', 'push.js']
   .map((f) => fs.statSync(path.join(PUBLIC_DIR, f)).mtimeMs)).toString(36).replace('.', '');
 const bootAssetVersion = assetVersion();
 
@@ -123,13 +123,23 @@ app.use(async (req, res, next) => {
 
 app.use(auth.checkCsrf);
 
+// FCM service worker: fetched by the browser itself, from the site root.
+app.use('/', require('./routes/notifications').sw);
+
 // HR accounts reach only the staff activity report and their own security page.
 app.use(auth.hrFence);
 
-// Approvers see how many logins are waiting, next to "Login Approvals".
+// Approvers see how many logins are waiting, next to "Login Approvals";
+// everyone sees their unread notifications on the 🔔 bell.
 app.use(async (req, res, next) => {
   res.locals.pendingApprovals = 0;
+  res.locals.unreadNotifications = 0;
   const u = req.session.user;
+  if (req.method === 'GET' && u) {
+    res.locals.unreadNotifications = Number(await db.value(
+      'SELECT COUNT(*)::int FROM notifications WHERE user_id = $1 AND read_at IS NULL', [u.id]
+    ).catch(() => 0));
+  }
   if (req.method === 'GET' && u && u.approver) {
     res.locals.pendingApprovals = Number(await db.value(
       `SELECT COUNT(*)::int FROM login_requests
@@ -160,6 +170,7 @@ app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/dashboard'));
 app.use('/daily', require('./routes/daily'));
 app.use('/hr', require('./routes/hr'));
+app.use('/notifications', require('./routes/notifications').router);
 app.use('/assign', require('./routes/assign'));
 app.use('/cadence', require('./routes/cadence'));
 app.use('/callers', require('./routes/callers'));

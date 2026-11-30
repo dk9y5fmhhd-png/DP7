@@ -825,3 +825,17 @@ dialog.call-dialog { width: min(440px, calc(100vw - 32px)); }
 .more-send { margin-top: 12px; }
 .more-send > summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight: 600; }
 .more-send > form { margin-top: 12px; }
+
+/* ---------------------- Notifications (bell + list) ---------------------- */
+.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; color: var(--fg); text-decoration: none; }
+.bell:hover { background: var(--hover, rgba(127,127,127,.12)); }
+.bell-count { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; }
+.notif-list { display: flex; flex-direction: column; }
+.notif-item { margin: 0; border-bottom: 1px solid var(--border); }
+.notif-item:last-child { border-bottom: 0; }
+.notif-item button { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 14px 18px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.notif-item button:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.notif-dot { width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; flex: none; }
+.notif-item.unread .notif-dot { background: var(--accent, #d4a017); }
+.notif-item.unread strong { font-weight: 800; }
+.notif-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }

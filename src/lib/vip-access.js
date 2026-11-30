@@ -144,6 +144,14 @@ async function autoAssign() {
       if (!ids.length) continue;
       const out = await db.query('UPDATE customers SET assigned_to = $1 WHERE id = ANY($2::int[])', [uid, ids]);
       moved += out.rowCount;
+      if (out.rowCount) {
+        await require('./notify').notify({
+          userIds: [uid], kind: 'vip_assigned',
+          title: out.rowCount === 1 ? `1 new ${t.label} customer assigned to you` : `${out.rowCount} new ${t.label} customers assigned to you`,
+          body: `Open ${t.label} to call them.`,
+          link: `/vip/${t.slug}`,
+        });
+      }
     }
     byTier[t.category] = waiting.length;
   }

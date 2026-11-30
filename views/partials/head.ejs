@@ -58,6 +58,10 @@
     <header class="topbar">
       <div class="today"><%- icon('clock', 13) %> <%= helpers.prettyDateLong(helpers.today()) %></div>
       <div class="spacer"></div>
+      <% const unread = typeof unreadNotifications !== 'undefined' ? unreadNotifications : 0; %>
+      <a class="bell" href="/notifications" title="<%= _t('Notifications') %>" aria-label="<%= _t('Notifications') %>">
+        <%- icon('alert', 17) %><span class="bell-count" data-unread style="<%= unread ? '' : 'display:none' %>"><%= unread > 99 ? '99+' : unread %></span>
+      </a>
       <%- include('lang_switch') %>
       <div class="user-chip">
         <div class="avatar"><%= (user.name || 'U').slice(0, 1).toUpperCase() %></div>

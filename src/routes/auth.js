@@ -82,6 +82,15 @@ async function createApproval(req, user) {
         auth.clientIp(req), String(req.get('user-agent') || '').slice(0, 200)]
     );
     return out.rows[0];
+  }).then((row) => {
+    const { notify, approverIds } = require('../lib/notify');
+    approverIds().then((ids) => notify({
+      userIds: ids, kind: 'login_approval',
+      title: `Login waiting: ${user.name} (${user.login_id})`,
+      body: 'Open Login Approvals to allow or reject.',
+      link: '/approvals',
+    })).catch(() => null);
+    return row;
   });
 }
 

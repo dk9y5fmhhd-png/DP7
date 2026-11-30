@@ -47,7 +47,7 @@ const HR_PAGES = ['hr_report', 'wa_numbers', 'wa_history', 'security'];
 // so a route that forgets its own check still cannot leak data to HR.
 // WhatsApp history and single chats are read-only for HR: the routes refuse
 // every POST from an HR session.
-const HR_PATHS = /^\/(hr(\/.*)?|approvals(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+const HR_PATHS = /^\/(hr(\/.*)?|notifications(\/.*)?|approvals(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
 
 const ROLES = ['admin', 'super_admin', 'hr'];
 const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };

@@ -1,0 +1,72 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('alert', 18) %> <%= _t('Notifications') %></h1>
+    <div class="sub"><%= _t('Everything the CRM has told you, newest first.') %></div>
+  </div>
+  <div class="chips">
+    <% if (rows.some(function (n) { return !n.read_at; })) { %>
+      <form method="post" action="/notifications/read-all" style="margin:0">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <button class="chip" type="submit"><%- icon('check', 13) %> <%= _t('Mark all read') %></button>
+      </form>
+    <% } %>
+    <form method="post" action="/notifications/test" style="margin:0">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <button class="chip" type="submit"><%= _t('Send me a test') %></button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('phone', 15) %> <%= _t('Push on this device') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('{n} of your devices get push', { n: devices }) %></span>
+  </div>
+  <div class="card-body">
+    <% if (!push.enabled) { %>
+      <p class="muted" style="margin:0"><%= _t('Push notifications are not switched on yet. You still get every notification here and in the bell.') %></p>
+    <% } else { %>
+      <p class="muted tiny" style="margin-top:0"><%= _t('Get a notification on this computer or phone even when the CRM tab is closed. Your browser will ask for permission once.') %></p>
+      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" id="pushOn" data-ok="<%= _t('Push is on for this device.') %>" data-denied="<%= _t('The browser blocked notifications. Allow them in the site settings and try again.') %>" data-fail="<%= _t('Could not turn push on here.') %>"><%- icon('check', 14) %> <%= _t('Turn on push for this device') %></button>
+        <% if (devices) { %>
+          <form method="post" action="/notifications/devices/remove" style="margin:0">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <button class="btn" type="submit"><%= _t('Turn off on all my devices') %></button>
+          </form>
+        <% } %>
+        <span class="tiny" id="pushMsg"></span>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<div class="card">
+  <% if (!rows.length) { %>
+    <div class="empty"><span class="big"><%- icon('alert', 26) %></span><%= _t('No notifications yet.') %></div>
+  <% } else { %>
+    <div class="notif-list">
+      <% rows.forEach(function (n) { %>
+        <form method="post" action="/notifications/<%= n.id %>/open" class="notif-item <%= n.read_at ? '' : 'unread' %>">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <button type="submit">
+            <span class="notif-dot"></span>
+            <span class="notif-main">
+              <strong><%= n.title %></strong>
+              <% if (n.body) { %><span class="muted"><%= n.body %></span><% } %>
+            </span>
+            <span class="muted tiny nowrap"><%= helpers.prettyDateTime(n.created_at) %></span>
+          </button>
+        </form>
+      <% }); %>
+    </div>
+  <% } %>
+</div>
+
+<% if (push.enabled) { %>
+  <script src="/push.js?v=<%= assetVersion %>"></script>
+<% } %>
+
+<%- include('partials/foot') %>
