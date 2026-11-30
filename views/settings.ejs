@@ -73,7 +73,9 @@
 <% } %>
 
 <% if (tab === 'roles') {
-     const current = roles.find(function (r) { return r.key === editRole; }) || null; %>
+     // Opens on a role that can be edited, so the permissions show straight away.
+     const current = roles.find(function (r) { return r.key === editRole; })
+       || roles.find(function (r) { return !r.locked; }) || null; %>
   <div class="grid-2" style="grid-template-columns: 1fr 1.6fr; align-items:start">
     <div>
       <div class="card">
