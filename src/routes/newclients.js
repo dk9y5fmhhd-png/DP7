@@ -10,6 +10,7 @@
 // last month khud window se hat jata hai (uska data mit-ta nahi, bas dikhna band).
 
 const express = require('express');
+const V = require('../lib/vip-access');
 const db = require('../db');
 const auth = require('../auth');
 const D = require('../lib/dates');
@@ -118,7 +119,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
            LEFT JOIN users u ON u.id = c.assigned_to
            LEFT JOIN latest_followup lf ON lf.uname = LOWER(c.username)
           WHERE c.first_deposit = $1::date
-            ${admin ? '' : ' AND c.assigned_to = $2'}
+            ${admin ? '' : ` AND c.assigned_to = $2 AND ${V.ownedVisibleSql('c', '$2')}`}
           ORDER BY c.deposit_amount DESC, c.username`,
         admin ? [dateStr] : [dateStr, me.id]
       );

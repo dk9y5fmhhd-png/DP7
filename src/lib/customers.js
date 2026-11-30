@@ -158,6 +158,15 @@ async function syncCustomers() {
     cleared++;
   }
 
+  // Naya VIP / Premium / High Value → seedha VIP office staff ke paas.
+  let vip = null;
+  try {
+    vip = await require('./vip-access').autoAssign();
+  } catch (e) {
+    console.error('[vip auto-assign]', e.message);
+  }
+  void vip;
+
   // Deposit badla → status/VIP badla → cadence tier bhi badal sakta hai.
   // (schema v4.3 se pehle ye column nahi hota, isliye silent fail.)
   let cadence = null;

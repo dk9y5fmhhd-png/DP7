@@ -52,6 +52,9 @@
         <% if (preview.stats.badCaller) { %>
           <div><div class="muted tiny"><%= _t('Wrong caller') %></div><div style="font-size:20px;font-weight:800;color:var(--danger)"><%= preview.stats.badCaller %></div></div>
         <% } %>
+        <% if (preview.stats.vipBlocked) { %>
+          <div><div class="muted tiny"><%= _t('VIP — caller has no access') %></div><div style="font-size:20px;font-weight:800;color:var(--danger)"><%= preview.stats.vipBlocked %></div></div>
+        <% } %>
       </div>
 
       <div class="table-wrapper" style="border:1px solid var(--border);border-radius:10px;margin-bottom:14px">

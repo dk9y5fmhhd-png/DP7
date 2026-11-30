@@ -313,7 +313,8 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
           for (const [uname, cid] of callerFor) {
             const out = await db.query(
               `UPDATE customers SET assigned_to = $1
-                WHERE LOWER(username) = $2 AND assigned_to IS NULL`,
+                WHERE LOWER(username) = $2 AND assigned_to IS NULL
+                  AND ${require('../lib/vip-access').assignableSql('customers', '$1')}`,
               [cid, uname]
             );
             autoAssigned += out.rowCount;

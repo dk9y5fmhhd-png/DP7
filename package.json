@@ -17,6 +17,7 @@
     "test": "node tests/smoke.js",
     "test:permissions": "node tests/permissions.js",
     "test:hr": "node tests/hr.js",
+    "test:vip": "node tests/vip.js",
     "screenshots": "node tests/screenshot.js"
   },
   "dependencies": {

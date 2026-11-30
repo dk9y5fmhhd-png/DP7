@@ -59,8 +59,14 @@
           <label><%= _t('Page access') %></label>
           <div class="check-row" data-check-scope>
             <label class="check-pill"><input type="checkbox" name="page_access" value="all" data-check-all> <span><%= _t('All pages') %></span></label>
-            <% grantable.filter(function (p) { return p.key !== 'security'; }).forEach(function (p) { %>
+            <% grantable.filter(function (p) { return p.key !== 'security' && !p.vipTier; }).forEach(function (p) { %>
               <label class="check-pill"><input type="checkbox" name="page_access" value="<%= p.key %>" data-checkable> <span><%= _t(p.label) %></span></label>
+            <% }); %>
+          </div>
+          <label style="margin-top:10px"><%= _t('VIP access') %> <span class="muted tiny"><%= _t('— tick by name; "All pages" does not include these') %></span></label>
+          <div class="check-row">
+            <% grantable.filter(function (p) { return p.vipTier; }).forEach(function (p) { %>
+              <label class="check-pill"><input type="checkbox" name="page_access" value="<%= p.key %>"> <span><%= _t(p.label) %></span></label>
             <% }); %>
           </div>
         </div>
@@ -204,10 +210,19 @@
           <div class="check-row" data-check-scope>
             <label class="check-pill"><input type="checkbox" name="page_access" value="all" data-check-all
               <%= (u.page_access || []).includes('all') ? 'checked' : '' %>> <span><%= _t('All pages') %></span></label>
-            <% grantable.filter(function (p) { return p.key !== 'security'; }).forEach(function (p) { %>
+            <% grantable.filter(function (p) { return p.key !== 'security' && !p.vipTier; }).forEach(function (p) { %>
               <label class="check-pill">
                 <input type="checkbox" name="page_access" value="<%= p.key %>" data-checkable
                   <%= (u.page_access || []).includes(p.key) ? 'checked' : '' %>>
+                <span><%= _t(p.label) %></span>
+              </label>
+            <% }); %>
+          </div>
+          <label style="margin-top:10px"><%= _t('VIP access') %> <span class="muted tiny"><%= _t('— tick by name; "All pages" does not include these') %></span></label>
+          <div class="check-row">
+            <% grantable.filter(function (p) { return p.vipTier; }).forEach(function (p) { %>
+              <label class="check-pill">
+                <input type="checkbox" name="page_access" value="<%= p.key %>" <%= (u.page_access || []).includes(p.key) ? 'checked' : '' %>>
                 <span><%= _t(p.label) %></span>
               </label>
             <% }); %>

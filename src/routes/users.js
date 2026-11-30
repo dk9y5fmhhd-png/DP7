@@ -143,6 +143,7 @@ router.post('/create', async (req, res, next) => {
         teamOf(req.body.team)]
     );
     if (agent?.agentId) await telecmi.saveAgent(created.id, agent.agentId, agent.password);
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'create_user', `${loginId} (${role})`);
     req.session.flash = { type: 'success', message: `User "${loginId}" created.` };
     res.redirect('/users');
@@ -205,6 +206,7 @@ router.post('/:id/update', async (req, res, next) => {
       await auth.audit(req, 'reset_password', target.login_id);
     }
 
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'update_user', `${target.login_id} → ${role}`);
     req.session.flash = { type: 'success', message: `User "${target.login_id}" updated.` };
     res.redirect('/users');
@@ -240,6 +242,7 @@ router.post('/:id/delete', async (req, res, next) => {
       }
     }
     await db.query('DELETE FROM users WHERE id = $1', [id]);
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'delete_user', target ? target.login_id : `id=${id}`);
     req.session.flash = { type: 'success', message: 'User deleted.' };
     res.redirect('/users');

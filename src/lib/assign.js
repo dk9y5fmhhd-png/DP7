@@ -11,6 +11,7 @@
 // (jaise Diksha ka login_id `dikshadp7` hai).
 
 const db = require('../db');
+const V = require('./vip-access');
 
 // Header ke mumkin naam — Excel me koi bhi chale
 const USER_KEYS = ['username', 'user', 'user name', 'customer', 'customer name', 'client', 'id'];
@@ -93,6 +94,7 @@ async function parse(rowsMatrix) {
   let unmatched = 0;
   let badCaller = 0;
   let duplicates = 0;
+  let vipBlocked = 0;
 
   for (let i = startIdx; i < clean.length; i++) {
     const lineNo = i + 1;
@@ -131,6 +133,15 @@ async function parse(rowsMatrix) {
       continue;
     }
 
+    // VIP tiers go only to staff with that tier's access.
+    const tier = V.TIERS.find((t) => t.category === cust.vip_category);
+    if (tier && !(caller.page_access || []).includes(tier.key)) {
+      vipBlocked++;
+      errors.push({ line: lineNo, type: 'vip_no_access',
+        message: `Line ${lineNo}: ${uName} is ${tier.label} — "${cName}" has no ${tier.label} access.` });
+      continue;
+    }
+
     rows.push({
       line: lineNo,
       id: cust.id,
@@ -163,6 +174,7 @@ async function parse(rowsMatrix) {
       valid: rows.length,
       unmatched,
       badCaller,
+      vipBlocked,
       duplicates,
       changes: rows.filter((r) => r.wasAssignedTo !== r.callerId).length,
     },
@@ -189,7 +201,8 @@ async function apply(rows, meta = {}) {
       }
       for (const [cid, idList] of groups) {
         const out = await client.query(
-          `UPDATE customers SET assigned_to = $1 WHERE id = ANY($2::int[])`,
+          `UPDATE customers SET assigned_to = $1
+            WHERE id = ANY($2::int[]) AND ${V.assignableSql('customers', '$1')}`,
           [cid, idList]
         );
         applied += out.rowCount;

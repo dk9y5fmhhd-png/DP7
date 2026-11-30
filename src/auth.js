@@ -8,6 +8,9 @@ const PAGES = [
   { key: 'dashboard', label: 'Dashboard', url: '/', icon: 'grid', group: 'main' },
   { key: 'customers', label: 'Customers', url: '/customers', icon: 'team', group: 'main' },
   { key: 'newclients', label: 'New Clients', url: '/new-clients', icon: 'day', group: 'main' },
+  { key: 'vip_customers', label: 'VIP Customer', url: '/vip/vip', icon: 'award', group: 'vip', vipTier: true },
+  { key: 'premium_vip', label: 'Premium VIP', url: '/vip/premium', icon: 'award', group: 'vip', vipTier: true },
+  { key: 'high_value', label: 'High Value', url: '/vip/high-value', icon: 'award', group: 'vip', vipTier: true },
   { key: 'priority', label: 'Calling List', url: '/calling', icon: 'alert', group: 'main' },
   { key: 'mycalls', label: 'My Calls', url: '/calling/my', icon: 'phone', group: 'main' },
   { key: 'calls', label: 'Call Log', url: '/calls', icon: 'clock', group: 'main' },
@@ -63,6 +66,8 @@ function can(user, page) {
   // HR-only pages are never granted to an ordinary account.
   if (PAGES.some((p) => p.key === page && p.hrOnly)) return false;
   const grant = user.page_access || [];
+  // VIP tiers are given by name only — "All pages" does not open them.
+  if (PAGES.some((p) => p.key === page && p.vipTier)) return grant.includes(page);
   return grant.includes('all') || grant.includes(page);
 }
 

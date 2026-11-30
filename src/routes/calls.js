@@ -7,6 +7,7 @@ const C = require('../lib/customers');
 const telecmi = require('../lib/telecmi');
 const access = require('../lib/access');
 const D = require('../lib/dates');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -54,6 +55,8 @@ router.get('/', auth.requirePage('calls'), async (req, res, next) => {
     } else {
       params.push(me.id);
       extra = ` AND k.caller_id = $${params.length}`;
+      // A customer who became VIP (or was moved to a VIP caller) leaves this log.
+      extra += ` AND ${V.visibleSql(await V.viewer(me), 'k.username', params)}`;
     }
 
     const rows = await db.rows(

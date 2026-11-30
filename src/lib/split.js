@@ -8,6 +8,7 @@
 // karte hain — har caller ko har bucket se barabar hissa milta hai.
 
 const db = require('../db');
+const V = require('./vip-access');
 
 const PRIORITY_ORDER = ['PD', 'P1', 'P2', 'P3', 'P4'];
 
@@ -44,6 +45,8 @@ async function buildPlan({ callerIds, scope = 'unassigned', priority = '', perCa
   }
   // P0 (Do Not Contact) kabhi assign nahi
   if (scope !== 'all') where += " AND b.do_not_contact = FALSE";
+  // VIP tiers are assigned on their own pages, only to staff with access.
+  where += " AND b.vip_category = 'normal'";
 
   // Priority ke hisaab se order — P1 pehle, phir zyada deposits wale
   const rows = await db.rows(
@@ -134,7 +137,8 @@ async function applyPlan({ plan, runBy, scope, callers, perCaller, total }) {
       for (let i = 0; i < usernames.length; i += CHUNK) {
         const slice = usernames.slice(i, i + CHUNK).map((u) => u.toLowerCase());
         const out = await client.query(
-          `UPDATE customers SET assigned_to = $1 WHERE LOWER(username) = ANY($2::text[])`,
+          `UPDATE customers SET assigned_to = $1
+            WHERE LOWER(username) = ANY($2::text[]) AND ${V.assignableSql('customers', '$1')}`,
           [callerId, slice]
         );
         applied += out.rowCount;

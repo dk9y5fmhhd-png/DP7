@@ -4,6 +4,7 @@ const express = require('express');
 const auth = require('../auth');
 const R = require('../lib/reports');
 const D = require('../lib/dates');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -25,6 +26,7 @@ async function buildClientReport(req) {
     dupsOnly: req.query.dups === '1',
     page: intOr(req.query.page, 1),
     perPage: PER_PAGE,
+    viewer: await V.viewer(req.session.user),
   }).then((data) => ({ ...data, date }));
 }
 
@@ -58,6 +60,7 @@ async function buildLevelReport(req) {
     sort: req.query.sort || 'total_desc',
     page: intOr(req.query.page, 1),
     perPage: PER_PAGE,
+    viewer: await V.viewer(req.session.user),
   });
 }
 
@@ -96,6 +99,7 @@ for (const [path, cfg] of Object.entries(COHORT_ROUTES)) {
         dupsOnly: req.query.dups === '1',
         page: intOr(req.query.page, 1),
         perPage: PER_PAGE,
+        viewer: await V.viewer(req.session.user),
       });
       res.render('cohort', {
         title: data.meta.title,

@@ -1,0 +1,145 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('award', 18) %> <%= _t(tier.label) %></h1>
+    <div class="sub">
+      <% if (isAdmin) { %>
+        <%= _t('Every {tier} customer. Only staff with {tier} access can be given these customers, and each of them sees only their own.', { tier: _t(tier.label) }) %>
+      <% } else { %>
+        <%= _t('Your {tier} customers — only the ones assigned to you.', { tier: _t(tier.label) }) %>
+      <% } %>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip"><%- icon('shield', 13) %> <%= _t('Restricted') %></span>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat"><div class="label"><%= _t('Customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= isAdmin ? _t('in this tier') : _t('assigned to you') %></div></div>
+  <div class="stat ok"><div class="label"><%= _t('Active') %></div><div class="value"><%= totals.active_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('deposit within 7 days') %></div></div>
+  <div class="stat bad"><div class="label"><%= _t('Inactive') %></div><div class="value"><%= totals.inactive_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('call these first') %></div></div>
+  <% if (isAdmin) { %>
+    <div class="stat <%= totals.unassigned ? 'warn' : 'ok' %>"><div class="label"><%= _t('Unassigned') %></div><div class="value"><%= totals.unassigned.toLocaleString('en-IN') %></div><div class="hint"><%= _t('nobody is calling them') %></div></div>
+    <div class="stat <%= totals.no_access ? 'bad' : 'ok' %>"><div class="label"><%= _t('With staff lacking access') %></div><div class="value"><%= totals.no_access.toLocaleString('en-IN') %></div><div class="hint"><%= _t('hidden from that caller — reassign') %></div></div>
+  <% } %>
+</div>
+
+<% if (isAdmin && !staff.length) { %>
+  <div class="flash flash-error" style="margin-bottom:18px">
+    <span><%= _t('No staff has {tier} access yet. Open Users, edit a staff account and tick "{tier}" under VIP access.', { tier: _t(tier.label) }) %> <a href="/users"><%= _t('Users') %></a></span>
+  </div>
+<% } %>
+
+<div class="card">
+  <form method="get" action="/vip/<%= tier.slug %>" class="filter-bar">
+    <div style="flex:1 1 200px">
+      <label><%= _t('Search') %></label>
+      <input type="search" name="q" value="<%= filters.q %>" placeholder="<%= _t('username or mobile…') %>" style="width:100%">
+    </div>
+    <div>
+      <label><%= _t('Status') %></label>
+      <select name="status" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <% ['active', 'new', 'reactivated', 'inactive'].forEach(function (k) { %>
+          <option value="<%= k %>" <%= filters.status === k ? 'selected' : '' %>><%= _t(labels.STATUS_LABEL[k]) %></option>
+        <% }); %>
+      </select>
+    </div>
+    <% if (isAdmin) { %>
+      <div>
+        <label><%= _t('Caller') %></label>
+        <select name="caller" data-autosubmit>
+          <option value=""><%= _t('All') %></option>
+          <option value="none" <%= filters.caller === 'none' ? 'selected' : '' %>><%= _t('Unassigned') %></option>
+          <% staff.forEach(function (s) { %>
+            <option value="<%= s.id %>" <%= String(filters.caller) === String(s.id) ? 'selected' : '' %>><%= s.name %></option>
+          <% }); %>
+        </select>
+      </div>
+    <% } %>
+    <div><button class="btn btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('Filter') %></button></div>
+  </form>
+
+  <% if (isAdmin) { %>
+    <form id="vipAssign" method="post" action="/vip/<%= tier.slug %>/assign" class="filter-bar" style="border-top:1px solid var(--border)">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div>
+        <label><%= _t('Assign ticked customers to') %></label>
+        <select name="caller_id" required>
+          <option value=""><%= _t('Choose staff…') %></option>
+          <% staff.forEach(function (s) { %><option value="<%= s.id %>"><%= s.name %> (<%= s.login_id %>)</option><% }); %>
+          <option value="none"><%= _t('— Unassign —') %></option>
+        </select>
+      </div>
+      <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('check', 13) %> <%= _t('Assign') %></button></div>
+      <span class="muted tiny"><%= _t('Only staff with {tier} access are listed.', { tier: _t(tier.label) }) %></span>
+    </form>
+  <% } %>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <% if (isAdmin) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
+          <th><%= _t('Username') %></th>
+          <th><%= _t('Mobile') %></th>
+          <th><%= _t('Deposits') %></th>
+          <th class="right"><%= _t('Total') %></th>
+          <th><%= _t('Status') %></th>
+          <th><%= _t('Last deposit') %></th>
+          <% if (isAdmin) { %><th><%= _t('Caller') %></th><% } %>
+          <th><%= _t('Last remark') %></th>
+          <th><%= _t('Next follow-up') %></th>
+        </tr>
+      </thead>
+      <tbody data-check-scope>
+        <% if (!rows.length) { %>
+          <tr><td colspan="<%= isAdmin ? 10 : 8 %>"><div class="empty"><span class="big">—</span>
+            <%= isAdmin ? _t('No customers match this filter.') : _t('No {tier} customers are assigned to you yet.', { tier: _t(tier.label) }) %>
+          </div></td></tr>
+        <% } %>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <% if (isAdmin) { %><td><input type="checkbox" name="username" value="<%= r.username %>" form="vipAssign" data-checkable></td><% } %>
+            <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a>
+              <% if (r.do_not_contact) { %><span class="badge badge-danger"><%= _t('DNC') %></span><% } %>
+            </td>
+            <td class="num nowrap"><%= r.mobile_shown %></td>
+            <td class="num"><strong><%= r.deposit_count %></strong></td>
+            <td class="money right"><%= helpers.money(r.deposit_amount) %></td>
+            <td>
+              <span class="badge <%= r.status === 'active' ? 'badge-success' : (r.status === 'inactive' ? 'badge-danger' : (r.status === 'new' ? 'badge-info' : 'badge-warn')) %>">
+                <%= _t(labels.STATUS_LABEL[r.status] || r.status) %>
+              </span>
+              <% if (r.status === 'inactive' && r.days_inactive < 9999) { %><span class="muted tiny"><%= r.days_inactive %>d</span><% } %>
+            </td>
+            <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
+            <% if (isAdmin) { %>
+              <td class="tiny">
+                <% if (!r.caller_name) { %><span class="muted">—</span>
+                <% } else { %>
+                  <%= r.caller_name %>
+                  <% if (!r.caller_has_access) { %><span class="badge badge-danger" title="<%= _t('This caller cannot see the customer. Reassign.') %>"><%= _t('no access') %></span><% } %>
+                <% } %>
+              </td>
+            <% } %>
+            <td class="muted tiny"><%= _t(r.last_remark || '—') %></td>
+            <td class="muted tiny nowrap"><%= r.follow_up_on || '—' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if (pages > 1) { %>
+    <div class="pagination">
+      <% for (let p = 1; p <= pages; p++) { %>
+        <a class="<%= p === page ? 'active' : '' %>" href="?q=<%= encodeURIComponent(filters.q) %>&status=<%= filters.status %>&caller=<%= filters.caller %>&page=<%= p %>"><%= p %></a>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/foot') %>
