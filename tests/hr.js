@@ -105,8 +105,8 @@ async function main() {
   check('Staff Activity opens', r.status === 200);
   check('  shows the employee and their calls', r.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(r.text));
   check('  shows no customer usernames', !r.text.includes('hrtest_cust'));
-  check('  menu has only Staff Activity, WhatsApp numbers and Security',
-    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /security');
+  check('  menu has only Staff Activity, WhatsApp numbers, WhatsApp history and Security',
+    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /whatsapp/history /security');
   check('  no date picker or earlier days', !/name="d"|Previous day|last 7 days/i.test(r.text));
   const old = await h.req('/hr?d=2026-01-05');
   check('  an earlier date in the address still shows today',
@@ -115,7 +115,7 @@ async function main() {
   check('Security page opens', (await h.req('/security')).status === 200);
 
   const closed = ['/customers', '/customers/hrtest_cust', '/calling', '/calling/my', '/calls', '/new-clients',
-    '/vip/vip', '/whatsapp', '/whatsapp/history', '/whatsapp/templates', '/whatsapp/customer/hrtest_cust', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
+    '/vip/vip', '/whatsapp', '/whatsapp/templates', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
     '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup', '/approvals',
     '/HR/../customers', '//customers', '/hrx'];
   const open = [];
@@ -149,6 +149,69 @@ async function main() {
   check('HR cannot add message templates', (await h.post('/whatsapp/templates', { name: 'x', language: 'en', body: 'x' }, wt)).status === 403);
   check('Adding a number is in the audit log', Number(await db.value(
     "SELECT COUNT(*)::int FROM audit_log WHERE action = 'whatsapp_number_add' AND login_id = 't_hr'")) >= 1);
+  console.log('--- callers on a number get Click-to-WhatsApp');
+  // Test customers and messages on the test number (existing tables only).
+  await db.query("DELETE FROM customers WHERE username IN ('hrtest_wa', 'hrtest_vip')");
+  const waCust = await db.row(
+    "INSERT INTO customers (username, mobile, status, assigned_to) VALUES ('hrtest_wa', '9876543210', 'no_deposit', $1) RETURNING id", [staff.id]);
+  const vipCust = await db.row(
+    "INSERT INTO customers (username, mobile, status) VALUES ('hrtest_vip', '9876543211', 'active') RETURNING id");
+  await db.query("UPDATE customers SET vip_category = 'vip' WHERE id = $1", [vipCust.id]);
+  const msg = (cust, dir, body, key, n) => db.row(
+    `INSERT INTO whatsapp_messages (session_id, customer_id, direction, remote_jid, number, conversation_key, body,
+                                    provider_message_id, message_at, sent_by, sent_by_name)
+     VALUES ($1, $2, $3, $4, $5, $4, $6, $7, NOW(), $8, $9) RETURNING id`,
+    [num.id, cust, dir, key, n, body, `hrtest-${key}-${dir}-${body}`, dir === 'out' ? staff.id : null, dir === 'out' ? 't_hr_staff' : null]);
+  await msg(waCust.id, 'out', 'hrtest hello normal', '919876543210@s.whatsapp.net', '919876543210');
+  const inNormal = await msg(waCust.id, 'in', 'hrtest reply normal', '919876543210@s.whatsapp.net', '919876543210');
+  await msg(vipCust.id, 'in', 'hrtest hello vip', '919876543211@s.whatsapp.net', '919876543211');
+  const stranger = await msg(null, 'in', 'hrtest from a stranger', '919800000001@s.whatsapp.net', '919800000001');
+
+  // As on the live system: the phone is linked and a first-message template exists.
+  await db.query("UPDATE whatsapp_sessions SET status = 'connected' WHERE id = $1", [num.id]);
+  await db.query("DELETE FROM whatsapp_templates WHERE name = 'hrtest_tpl'");
+  await db.query("INSERT INTO whatsapp_templates (name, language, body) VALUES ('hrtest_tpl', 'en', 'Hello {1}')");
+  // staff (page access: My Calls only) is ticked on the number above
+  const sc = await login('t_hr_staff', 'test1234');
+  let x = await sc.req('/whatsapp');
+  check('Caller on a number opens WhatsApp without a separate tick', x.status === 200);
+  x = await sc.req('/calling/my?tab=nodep&all=1&full=1');
+  check('  My Calls shows the WhatsApp button for their customer', x.text.includes('/whatsapp/customer/hrtest_wa'));
+  x = await sc.req('/whatsapp/customer/hrtest_wa');
+  check('  chat page opens with the reply and template send boxes', x.status === 200 && /class="wa-reply"/.test(x.text) && /hrtest_tpl/.test(x.text));
+  check('  not for a customer who is not theirs', (await sc.req('/whatsapp/customer/hrtest_vip')).status === 403);
+  await h.post(`/whatsapp/numbers/${num.id}`, { label: 'T HR phone 1b', daily_cap: '90' }, wt); // HR unticks the caller
+  check('Unticked from every number: WhatsApp closes again', (await sc.req('/whatsapp')).status === 403);
+  await h.post(`/whatsapp/numbers/${num.id}`, { label: 'T HR phone 1b', daily_cap: '90', user_id: String(staff.id) }, wt);
+
+  console.log('--- HR reads WhatsApp history (read only)');
+  x = await h.req('/whatsapp/history');
+  check('HR opens WhatsApp history', x.status === 200);
+  check('  sees normal customers\' and unknown contacts\' messages',
+    x.text.includes('hrtest hello normal') && x.text.includes('hrtest reply normal') && x.text.includes('hrtest from a stranger'));
+  check('  not VIP customers\' messages', !x.text.includes('hrtest hello vip'));
+  check('  no full mobile numbers', !x.text.includes('9876543210') && !x.text.includes('919800000001'));
+  x = await h.req(`/whatsapp/chat/${inNormal.id}`);
+  check('Opening a chat goes to the read-only customer chat', x.status === 302 && /\/whatsapp\/customer\/hrtest_wa/.test(x.location || ''));
+  x = await h.req('/whatsapp/customer/hrtest_wa');
+  check('  read-only chat shows the messages and no send box',
+    x.status === 200 && x.text.includes('hrtest reply normal') && /Read only/.test(x.text) && !/name="text"|class="wa-send"|name="template_id"/.test(x.text));
+  check('  VIP customer\'s chat refused', (await h.req('/whatsapp/customer/hrtest_vip')).status === 403);
+  x = await h.req(`/whatsapp/chat/${stranger.id}`);
+  check('  unknown contact\'s chat: read only', x.status === 200 && /Read only/.test(x.text) && !/name="text"/.test(x.text));
+  const before = Number(await db.value('SELECT COUNT(*)::int FROM whatsapp_messages WHERE session_id = $1', [num.id]));
+  const r1 = await h.post(`/whatsapp/chat/${stranger.id}`, { text: 'hr reply' }, wt);
+  const r2 = await h.post('/whatsapp/customer/hrtest_wa', { session_id: String(num.id), template_id: '1' }, wt);
+  const after = Number(await db.value('SELECT COUNT(*)::int FROM whatsapp_messages WHERE session_id = $1', [num.id]));
+  check('HR cannot reply or send (both refused, nothing sent)', r1.status === 403 && r2.status === 403 && before === after, `${r1.status} ${r2.status}`);
+  check('HR still cannot open the inbox', (await h.req('/whatsapp')).status === 403);
+  check('Opening a chat is in the audit log', Number(await db.value(
+    "SELECT COUNT(*)::int FROM audit_log WHERE action = 'whatsapp_chat_view' AND login_id = 't_hr'")) >= 2);
+
+  await db.query('DELETE FROM whatsapp_messages WHERE session_id = $1', [num.id]);
+  await db.query("DELETE FROM whatsapp_templates WHERE name = 'hrtest_tpl'");
+  await db.query("UPDATE whatsapp_sessions SET status = 'disconnected' WHERE id = $1", [num.id]);
+  await db.query("DELETE FROM customers WHERE username IN ('hrtest_wa', 'hrtest_vip')");
   const sw = await sa.req('/whatsapp/numbers');
   check('Super Admin still sees the full page', /Do-not-contact list/.test(sw.text) && sw.text.includes('T HR phone 1b'));
   await db.query("DELETE FROM whatsapp_session_users WHERE session_id = $1", [num.id]);

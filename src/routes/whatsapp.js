@@ -22,10 +22,14 @@ const router = express.Router();
 // HR manages the numbers (add, link, edit, log out, remove) and nothing else
 // here: no inbox, history, templates or do-not-contact list.
 const isHr = (req) => Boolean(req.session.user && req.session.user.role === 'hr');
+const HR_READ = /^\/(history|chat\/\d+|customer\/[^/]+)\/?$/;
 router.use((req, res, next) => {
   if (isHr(req) && /^\/numbers(\/|$)/.test(req.path)) return next();
+  // HR reads chats; any POST falls through to the page check and is refused.
+  if (isHr(req) && req.method === 'GET' && HR_READ.test(req.path)) return next();
   return auth.requirePage('whatsapp')(req, res, next);
 });
+const V = require('../lib/vip-access');
 
 const PER_PAGE = 100;
 const wantsJson = (req) => String(req.get('accept') || '').includes('application/json');
@@ -102,7 +106,9 @@ router.get('/history', handle(async (req, res) => {
   const add = (v) => { params.push(v); return `$${params.length}`; };
   const where = [];
   // Staff: what they sent, plus replies from their own customers.
-  if (!admin) { const me = add(req.session.user.id); where.push(`(m.sent_by = ${me} OR (m.direction = 'in' AND c.assigned_to = ${me}))`); }
+  // HR: every conversation, read only, except VIP-tier customers'.
+  if (isHr(req)) where.push(V.visibleSql(await V.viewer(req.session.user), 'c.username', params));
+  else if (!admin) { const me = add(req.session.user.id); where.push(`(m.sent_by = ${me} OR (m.direction = 'in' AND c.assigned_to = ${me}))`); }
   if (filters.direction) where.push(`m.direction = ${add(filters.direction)}`);
   if (filters.number) where.push(`m.session_id = ${add(filters.number)}`);
   if (filters.q) {
@@ -114,7 +120,7 @@ router.get('/history', handle(async (req, res) => {
      ORDER BY m.message_at DESC, m.id DESC LIMIT ${PER_PAGE + 1} OFFSET ${(filters.page - 1) * PER_PAGE}`, params
   );
   res.render('whatsapp_list', {
-    title: 'WhatsApp history', page: 'whatsapp', tab: 'history', isAdmin: admin, filters,
+    title: 'WhatsApp history', page: isHr(req) ? 'wa_history' : 'whatsapp', tab: 'history', isAdmin: admin, isHr: isHr(req), filters,
     more: rows.length > PER_PAGE, rows: rows.slice(0, PER_PAGE).map(present),
     allNumbers: await db.rows('SELECT id, label FROM whatsapp_sessions ORDER BY label'),
   });
@@ -152,6 +158,19 @@ router.get('/customer/:username/dialog', handle(async (req, res) => {
 }));
 
 router.get('/customer/:username', handle(async (req, res) => {
+  if (isHr(req)) {
+    const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [req.params.username]);
+    if (!c || !V.canSee(await V.viewer(req.session.user), c)) {
+      return res.status(403).render('error', { title: 'Access denied', heading: 'Access denied', message: 'This chat is not available.' });
+    }
+    const messages = await db.rows(
+      `${MESSAGE_SELECT} WHERE m.customer_id = $1 ORDER BY m.message_at DESC, m.id DESC LIMIT ${PER_PAGE}`, [c.id]);
+    await auth.audit(req, 'whatsapp_chat_view', c.username);
+    return res.render('whatsapp_chat', {
+      title: `WhatsApp · ${c.username}`, page: 'wa_history', readOnly: true, isAdmin: false,
+      customer: c, mobileShown: C.maskMobile(c.mobile), messages: messages.reverse().map(present), me: req.session.user.id,
+    });
+  }
   const customer = await access.ownCustomer(req.session.user, req.params.username);
   if (!customer) {
     return res.status(403).render('error', { title: 'Access denied', heading: 'This customer is not yours', message: 'You can only message customers assigned to you.' });
@@ -211,7 +230,10 @@ async function conversation(req, messageId) {
   const last = [...messages].reverse().find((x) => x.customer_id);
   const customer = last ? await db.row('SELECT * FROM customers WHERE id = $1', [last.customer_id]) : null;
   const user = req.session.user;
-  if (!isAdmin(req) && (!customer || customer.assigned_to !== user.id)) return null;
+  if (isHr(req)) {
+    if (req.method !== 'GET') return null; // HR never answers
+    if (customer && !V.canSee(await V.viewer(user), customer)) return null;
+  } else if (!isAdmin(req) && (!customer || customer.assigned_to !== user.id)) return null;
   const incoming = [...messages].reverse().find((x) => x.direction === 'in');
   return { sessionId: m.session_id, messages, customer, number: incoming?.number || null, hasReply: Boolean(incoming) };
 }
@@ -222,8 +244,9 @@ router.get('/chat/:id', handle(async (req, res) => {
   // A known customer has one chat page, whichever way it was opened.
   if (chat.customer) return res.redirect(`/whatsapp/customer/${encodeURIComponent(chat.customer.username)}`);
   const incoming = [...chat.messages].reverse().find((m) => m.direction === 'in' && m.number);
+  if (isHr(req)) await auth.audit(req, 'whatsapp_chat_view', `chat=${req.params.id}`);
   res.render('whatsapp_chat', {
-    title: 'WhatsApp chat', page: 'whatsapp', isAdmin: isAdmin(req), customer: null,
+    title: 'WhatsApp chat', page: isHr(req) ? 'wa_history' : 'whatsapp', readOnly: isHr(req), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
     reply: incoming ? { id: incoming.id, ...(await db.row('SELECT label, status FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,

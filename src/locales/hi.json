@@ -1658,5 +1658,10 @@
  "Total row — not a deposit": "कुल की पंक्ति — जमा नहीं",
  "Count column": "गिनती कॉलम",
  "ignored — the same customer appears more than once on a day, so each row is one deposit": "अनदेखा किया — एक ही ग्राहक एक दिन में एक से ज़्यादा बार है, इसलिए हर पंक्ति एक जमा है",
- "The HR account can only open Staff Activity and WhatsApp numbers.": "HR खाता सिर्फ़ स्टाफ़ गतिविधि और WhatsApp नंबर खोल सकता है।"
+ "The HR account can only open Staff Activity and WhatsApp numbers.": "HR खाता सिर्फ़ स्टाफ़ गतिविधि और WhatsApp नंबर खोल सकता है।",
+ "The HR account can only open Staff Activity and WhatsApp numbers and history.": "HR खाता सिर्फ़ स्टाफ़ गतिविधि और WhatsApp नंबर व इतिहास खोल सकता है।",
+ "Read only": "सिर्फ़ पढ़ने के लिए",
+ "Read only — HR can read chats but cannot send messages.": "सिर्फ़ पढ़ने के लिए — HR चैट पढ़ सकता है पर संदेश नहीं भेज सकता।",
+ "Ticked staff get the WhatsApp button for their own customers. Super Admins can always send. Start with a low daily limit.": "चुने गए स्टाफ़ को अपने ग्राहकों के लिए WhatsApp बटन मिलता है। सुपर एडमिन हमेशा भेज सकते हैं। रोज़ की सीमा कम रखें।",
+ "This chat is not available.": "यह चैट उपलब्ध नहीं है।"
 }
