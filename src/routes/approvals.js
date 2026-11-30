@@ -91,21 +91,35 @@ router.get('/pending.json', async (req, res, next) => {
   }
 });
 
+// HR and the Super Admin work the same queue. Every decision is one UPDATE
+// that only matches a request still pending and still inside its waiting
+// time, so when two approvers click at once exactly one wins; the other is
+// told who decided.
+const requestId = (v) => (/^\d{1,15}$/.test(String(v)) ? String(v) : '0');
+
+async function alreadyDecided(id) {
+  const r = await db.row(
+    `SELECT lr.status, lr.login_id, to_char(lr.decided_at, 'HH24:MI') AS at, u.name AS by_name
+       FROM login_requests lr LEFT JOIN users u ON u.id = lr.decided_by WHERE lr.id = $1`, [id]);
+  if (!r) return 'This request no longer exists.';
+  if (r.status === 'pending' || r.status === 'expired') return `The login request from ${r.login_id} has expired — they need to log in again.`;
+  return `${r.login_id} was already ${r.status} by ${r.by_name || 'someone'} at ${r.at}.`;
+}
+
 router.post('/:id/approve', async (req, res, next) => {
   try {
+    const id = requestId(req.params.id);
     const out = await db.query(
       `UPDATE login_requests
           SET status = 'approved', decided_at = NOW(), decided_by = $2
-        WHERE id = $1 AND status = 'pending'
+        WHERE id = $1 AND status = 'pending' AND requested_at > NOW() - make_interval(mins => $3)
         RETURNING login_id`,
-      [req.params.id, req.session.user.id]
+      [id, req.session.user.id, await auth.approvalTtlMinutes()]
     );
-    await auth.audit(req, 'login_approve', `request=${req.params.id} rows=${out.rowCount}`);
+    await auth.audit(req, 'login_approve', `request=${id} rows=${out.rowCount}`);
     req.session.flash = {
       type: out.rowCount ? 'success' : 'error',
-      message: out.rowCount
-        ? `Login permitted for ${out.rows[0].login_id}.`
-        : 'This request was already decided or has expired.',
+      message: out.rowCount ? `Login permitted for ${out.rows[0].login_id}.` : await alreadyDecided(id),
     };
     res.redirect('/approvals');
   } catch (err) {
@@ -115,19 +129,19 @@ router.post('/:id/approve', async (req, res, next) => {
 
 router.post('/:id/reject', async (req, res, next) => {
   try {
+    const id = requestId(req.params.id);
+    // Rejecting stays possible past the waiting time: it only closes the door.
     const out = await db.query(
       `UPDATE login_requests
           SET status = 'rejected', decided_at = NOW(), decided_by = $2, note = $3
         WHERE id = $1 AND status = 'pending'
         RETURNING login_id`,
-      [req.params.id, req.session.user.id, String(req.body.reason || '').slice(0, 200)]
+      [id, req.session.user.id, String(req.body.reason || '').slice(0, 200)]
     );
-    await auth.audit(req, 'login_reject', `request=${req.params.id} rows=${out.rowCount}`);
+    await auth.audit(req, 'login_reject', `request=${id} rows=${out.rowCount}`);
     req.session.flash = {
       type: out.rowCount ? 'success' : 'error',
-      message: out.rowCount
-        ? `Login rejected for ${out.rows[0].login_id}.`
-        : 'This request was already decided.',
+      message: out.rowCount ? `Login rejected for ${out.rows[0].login_id}.` : await alreadyDecided(id),
     };
     res.redirect('/approvals');
   } catch (err) {
@@ -135,17 +149,29 @@ router.post('/:id/reject', async (req, res, next) => {
   }
 });
 
-// Sab pending ek saath
+// "Approve all" approves the requests that were on the approver's screen —
+// never one that arrived after the page was loaded.
 router.post('/approve-all', async (req, res, next) => {
   try {
+    const ids = [].concat(req.body.ids || []).map(requestId).filter((v) => v !== '0');
+    if (!ids.length) {
+      req.session.flash = { type: 'error', message: 'Nothing to approve — reload the page.' };
+      return res.redirect('/approvals');
+    }
     const out = await db.query(
       `UPDATE login_requests
           SET status = 'approved', decided_at = NOW(), decided_by = $1
-        WHERE status = 'pending'`,
-      [req.session.user.id]
+        WHERE id = ANY($2::bigint[]) AND status = 'pending'
+          AND requested_at > NOW() - make_interval(mins => $3)`,
+      [req.session.user.id, ids, await auth.approvalTtlMinutes()]
     );
-    await auth.audit(req, 'login_approve_all', `rows=${out.rowCount}`);
-    req.session.flash = { type: 'success', message: `${out.rowCount} requests approved.` };
+    await auth.audit(req, 'login_approve_all', `rows=${out.rowCount} of ${ids.length} shown`);
+    const left = ids.length - out.rowCount;
+    req.session.flash = {
+      type: 'success',
+      message: `${out.rowCount} requests approved.`
+        + (left ? ` ${left} had already been decided by someone else or had expired.` : ''),
+    };
     res.redirect('/approvals');
   } catch (err) {
     next(err);

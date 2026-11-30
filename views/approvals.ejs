@@ -28,6 +28,7 @@
     <% if (rows.length > 1) { %>
       <form method="post" action="/approvals/approve-all" style="margin:0 0 0 auto">
         <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <% rows.forEach(function (r) { %><input type="hidden" name="ids" value="<%= r.id %>"><% }); %>
         <button class="btn btn-sm btn-primary" type="submit"
                 data-confirm="<%= _t('Approve all {n} requests?', { n: (rows.length) }) %>">
           <%- icon('check', 13) %> <%= _t('Approve all') %> </button>

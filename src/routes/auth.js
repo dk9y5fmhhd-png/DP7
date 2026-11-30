@@ -65,20 +65,24 @@ async function needsApproval(user) {
 }
 
 async function createApproval(req, user) {
-  // purani pending requests expire kar do
-  await db.query(
-    `UPDATE login_requests SET status = 'expired', decided_at = NOW()
-      WHERE user_id = $1 AND status = 'pending'`,
-    [user.id]
-  );
-
-  const row = await db.row(
-    `INSERT INTO login_requests (user_id, login_id, name, role, ip, user_agent)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, requested_at`,
-    [user.id, user.login_id, user.name, user.role,
-      auth.clientIp(req), String(req.get('user-agent') || '').slice(0, 200)]
-  );
-  return row;
+  // One pending request per person: the user's row is locked while the old
+  // request is expired and the new one added, so two logins at the same
+  // moment cannot both leave a request in the approvers' queue.
+  return db.tx(async (client) => {
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await client.query(
+      `UPDATE login_requests SET status = 'expired', decided_at = NOW()
+        WHERE user_id = $1 AND status = 'pending'`,
+      [user.id]
+    );
+    const out = await client.query(
+      `INSERT INTO login_requests (user_id, login_id, name, role, ip, user_agent)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, requested_at`,
+      [user.id, user.login_id, user.name, user.role,
+        auth.clientIp(req), String(req.get('user-agent') || '').slice(0, 200)]
+    );
+    return out.rows[0];
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -254,8 +258,18 @@ router.post('/login/complete', async (req, res, next) => {
     const user = await db.row('SELECT * FROM users WHERE id = $1 AND id = $2', [pa.userId, r.user_id]);
     if (!user) return res.redirect('/login');
 
+    // One approval opens one session: claim it in a single UPDATE, so a
+    // double-click or a second tab cannot use the same approval again.
+    const claimed = await db.query(
+      `UPDATE login_requests SET note = 'session created'
+        WHERE id = $1 AND status = 'approved' AND note IS DISTINCT FROM 'session created'`,
+      [r.id]
+    );
+    if (!claimed.rowCount) {
+      delete req.session.pendingApproval;
+      return res.redirect('/login');
+    }
     delete req.session.pendingApproval;
-    await db.query('UPDATE login_requests SET note = $2 WHERE id = $1', [r.id, 'session created']);
     const to = await finishLogin(req, user);
     return res.redirect(to);
   } catch (err) {

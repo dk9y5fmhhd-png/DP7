@@ -1674,5 +1674,7 @@
  "A request waits for (minutes)": "अनुरोध कितनी देर रुकेगा (मिनट)",
  "After this the request expires and the person has to log in again. 1 to 60.": "इसके बाद अनुरोध ख़त्म हो जाता है और व्यक्ति को फिर से लॉगिन करना होगा। 1 से 60।",
  "To let a single trusted account log in without approval, use <a href=\"/approvals\">Login Approvals</a> (Super Admin only).": "किसी एक भरोसेमंद खाते को बिना अप्रूवल लॉगिन देने के लिए <a href=\"/approvals\">लॉगिन अप्रूवल</a> देखें (सिर्फ़ सुपर एडमिन)।",
- "Only the people who approve logins can open this page.": "यह पेज सिर्फ़ लॉगिन अप्रूव करने वाले खोल सकते हैं।"
+ "Only the people who approve logins can open this page.": "यह पेज सिर्फ़ लॉगिन अप्रूव करने वाले खोल सकते हैं।",
+ "Nothing to approve — reload the page.": "अप्रूव करने को कुछ नहीं — पेज फिर से लोड करें।",
+ "This request no longer exists.": "यह अनुरोध अब मौजूद नहीं है।"
 }
