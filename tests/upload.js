@@ -111,14 +111,15 @@ async function main() {
 
   // real upload
   const real = await upload({ token, playDate: '2026-11-20', dry: '0' }, { buffer: xlsx, name: 'data.xlsx' });
-  check('XLSX upload save', real.status === 200 && /save ho gaye/.test(real.text));
+  check('XLSX upload save', real.status === 200 && /rows saved/.test(real.text) && /matches the file/.test(real.text));
   check('Headers pehchane gaye', /Username → column|Date → column/.test(real.text));
 
   const rows = await db.rows(
     `SELECT username, play_date::text AS d, mobile, amount::float8 AS amount
        FROM deposits WHERE username LIKE 'xl\\_test\\_%' ORDER BY username, play_date`
   );
-  check('5 valid rows insert hue', rows.length === 5, rows.length + ' rows');
+  // 6: a deposit with a short / missing mobile now counts (saved without the number)
+  check('6 valid rows insert hue', rows.length === 6, rows.length + ' rows');
   check('Date column se dates li gayi (form date nahi)',
     rows.some((r) => r.d === '2026-11-15') && rows.some((r) => r.d === '2026-11-16') && rows.some((r) => r.d === '2026-11-17'),
     rows.map((r) => r.d).join(','));
@@ -132,18 +133,19 @@ async function main() {
   check('dd/mm/yyyy date parse hui', c && c.d === '2026-11-16', c ? c.d : 'missing');
   check('Blank amount = 0', c && c.amount === 0, c ? String(c.amount) : 'missing');
 
-  check('Galat rows skip hui (no username / short mobile)', !rows.some((r) => r.username === 'xl_test_d'));
-  check('Error list page par dikhi', /Mobile number galat ya missing/.test(real.text));
+  const d = rows.find((r) => r.username === 'xl_test_d');
+  check('Short mobile: deposit saved, number left out', d && d.mobile === '', d ? JSON.stringify(d) : 'missing');
+  check('Row with no username skipped and listed', /Username is empty/.test(real.text));
 
   // duplicate re-upload → skip
   const again = await upload({ token, playDate: '2026-11-20', dry: '0' }, { buffer: xlsx, name: 'data.xlsx' });
   const afterAgain = Number(await db.value("SELECT COUNT(*)::int FROM deposits WHERE username LIKE 'xl\\_test\\_%'"));
-  check('Dobara upload = duplicate skip', afterAgain === 5 && /skip hue/.test(again.text), afterAgain + ' rows');
+  check('Dobara upload = refused, nothing added', afterAgain === 6 && again.status === 409 && /already uploaded/.test(again.text), afterAgain + ' rows');
 
   // CSV upload (no date column → form date use ho)
   const csv = await makeCsv();
   const csvRes = await upload({ token, playDate: '2026-11-19', dry: '0' }, { buffer: csv, name: 'data.csv' });
-  check('CSV upload save', csvRes.status === 200 && /save ho gaye/.test(csvRes.text));
+  check('CSV upload save', csvRes.status === 200 && /rows saved/.test(csvRes.text));
   const csvRows = await db.rows("SELECT play_date::text AS d, username FROM deposits WHERE username LIKE 'csv\\_test\\_%'");
   check('CSV rows form date par gayi', csvRows.length === 2 && csvRows.every((r) => r.d === '2026-11-19'), JSON.stringify(csvRows));
 
