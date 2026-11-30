@@ -11,11 +11,15 @@
 </div>
 
 <% if (result) { %>
-  <div class="flash flash-<%= result.blocked ? 'error' : (result.errors && result.errors.length ? 'info' : 'success') %>">
+  <div class="flash flash-<%= result.blocked || result.needsConfirm || result.empty ? 'error' : (result.errors && result.errors.length ? 'info' : 'success') %>">
     <%- icon(result.dryRun ? 'alert' : 'check', 15) %>
     <span>
       <% if (result.blocked) { %>
         <%- _th('<strong>This exact file was already uploaded</strong> — {n} rows on {at}. Nothing was saved, so no deposit is counted twice. To upload it again, first delete that day below.', { n: result.batchRows, at: helpers.prettyDateTime(result.batchAt) }) %>
+      <% } else if (result.needsConfirm) { %>
+        <%- _th('<strong>Not saved yet.</strong> {n} of these deposits ({amount}) look exactly like deposits already in the CRM for the same day, customer and amount. Check the list below — if they are genuinely new deposits, tick the box and save.', { n: result.overlap.rows, amount: helpers.moneyExact(result.overlap.amount) }) %>
+      <% } else if (result.empty && result.noHeader) { %>
+        <%- _th('<strong>No column names found.</strong> The first row of the file must name the columns — at least <code>username</code> and <code>amount</code> (also <code>deposit date</code>, <code>mobile</code>). Nothing was saved.') %>
       <% } else if (result.empty) { %>
         <strong><%= _t('No valid row found.') %></strong>
         <% if (result.mode === 'file') { %> <%- _th('Could not read the data in this file. Use these columns: <code>date, username, mobile, amount</code>.') %> <% } else { %> <%- _th('Check the format: <code>username mobile amount</code>') %>
@@ -48,6 +52,15 @@
             <% } else { %><span class="badge badge-danger"><%= _t('does not match the file') %></span><% } %>
           </dd>
         <% } %>
+        <% if (result.rejectedTotal) { %>
+          <dt><%= _t('Not saved (skipped lines)') %></dt><dd><strong class="money" style="color:var(--danger)"><%= helpers.moneyExact(result.rejectedTotal) %></strong> <span class="muted tiny"><%= _t('see Skipped lines below') %></span></dd>
+        <% } %>
+        <% if (result.overlap && result.overlap.rows) { %>
+          <dt><%= _t('Already in CRM?') %></dt><dd><span class="badge badge-danger"><%= _t('{n} deposits ({amount}) match ones already saved for the same day', { n: result.overlap.rows, amount: helpers.moneyExact(result.overlap.amount) }) %></span></dd>
+        <% } %>
+        <% if (result.noMobile) { %>
+          <dt><%= _t('Without mobile') %></dt><dd class="muted"><%= _t('{n} deposits have no mobile number — they are still saved', { n: result.noMobile }) %></dd>
+        <% } %>
         <% if (result.alreadyUploaded) { %>
           <dt><%= _t('Warning') %></dt><dd><span class="badge badge-danger"><%= _t('This file was already uploaded — Save will be refused') %></span></dd>
         <% } %>
@@ -79,15 +92,84 @@
     </div>
   </div>
 
+  <% if (result.days && result.days.length) { %>
+    <div class="card">
+      <div class="card-header">
+        <h3><%- icon('day', 15) %> <%= result.dryRun ? _t('What will be saved — by day') : _t('Saved — by day') %></h3>
+        <span class="muted tiny" style="margin-left:auto"><%= _t('the Dashboard and reports add up the same deposits') %></span>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th><%= _t('Day') %></th><th class="right"><%= _t('Customers') %></th><th class="right"><%= _t('Deposits') %></th>
+            <th class="right"><%= _t('In this file') %></th>
+            <th class="right"><%= _t('Already in CRM') %></th>
+            <th class="right"><%= result.dryRun ? _t('CRM after saving') : _t('CRM now') %></th>
+          </tr></thead>
+          <tbody>
+            <% result.days.forEach(function (d) { %>
+              <tr>
+                <td class="nowrap"><strong><%= helpers.prettyDate(d.date) %></strong></td>
+                <td class="num right"><%= d.users %></td>
+                <td class="num right"><%= d.deposits %></td>
+                <td class="money right"><strong><%= helpers.moneyExact(d.amount) %></strong></td>
+                <td class="money right muted"><%= helpers.moneyExact(d.crmBefore) %></td>
+                <td class="money right"><strong><%= helpers.moneyExact(result.dryRun ? d.crmBefore + d.amount : d.crmNow) %></strong></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% if (result.dryRun && result.pending) { %>
+        <form method="post" action="/add-data" class="card-footer" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <input type="hidden" name="pending" value="<%= result.pending %>">
+          <input type="hidden" name="play_date" value="<%= result.playDate %>">
+          <input type="hidden" name="dry" value="0">
+          <% if (result.overlap && result.overlap.rows) { %>
+            <label class="tiny" style="display:flex;gap:6px;align-items:center;color:var(--danger)">
+              <input type="checkbox" name="confirm_overlap" value="1" required>
+              <%= _t('I checked: these {n} matching deposits are new, not a second copy', { n: result.overlap.rows }) %>
+            </label>
+          <% } %>
+          <button type="submit" class="btn btn-primary"><%- icon('check', 15) %> <%= _t('Save these {n} deposits ({amount})', { n: result.totalRows, amount: helpers.moneyExact(result.fileTotal) }) %></button>
+        </form>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3><%- icon('users', 15) %> <%= _t('By customer and day') %></h3>
+        <span class="muted tiny" style="margin-left:auto"><%= _t('{n} customers · each line = one customer on one day', { n: result.people.length }) %></span>
+      </div>
+      <div class="table-wrapper" style="max-height:420px;overflow:auto">
+        <table>
+          <thead><tr><th><%= _t('Day') %></th><th><%= _t('Username') %></th><th class="right"><%= _t('Deposits') %></th><th class="right"><%= _t('Total') %></th></tr></thead>
+          <tbody>
+            <% result.people.slice(0, 1000).forEach(function (p) { %>
+              <tr>
+                <td class="nowrap muted"><%= p.date %></td>
+                <td><strong><%= p.username %></strong></td>
+                <td class="num right"><%= p.deposits %></td>
+                <td class="money right"><%= helpers.moneyExact(p.amount) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <% if (result.people.length > 1000) { %><div class="card-footer muted tiny"><%= _t('Showing the first 1000 customers.') %></div><% } %>
+    </div>
+  <% } %>
+
   <% if (result.errors && result.errors.length) { %>
     <div class="card">
       <div class="card-header"><h3><%- icon('alert', 15) %> <%= _t('Skipped lines') %></h3></div>
       <div class="table-wrapper">
         <table>
-          <thead><tr><th style="width:70px"><%= _t('Line') %></th><th><%= _t('Content') %></th><th><%= _t('Reason') %></th></tr></thead>
+          <thead><tr><th style="width:70px"><%= _t('Line') %></th><th><%= _t('Content') %></th><th class="right"><%= _t('Amount') %></th><th><%= _t('Reason') %></th></tr></thead>
           <tbody>
             <% result.errors.slice(0, 50).forEach(function (e) { %>
-              <tr><td class="num"><%= e.line %></td><td><code><%= e.text %></code></td><td><span class="badge badge-danger"><%= _t(e.reason) %></span></td></tr>
+              <tr><td class="num"><%= e.line %></td><td><code><%= e.text %></code></td><td class="money right"><%= e.amount ? helpers.moneyExact(e.amount) : '—' %></td><td><span class="badge badge-danger"><%= _t(e.reason) %></span></td></tr>
             <% }); %>
           </tbody>
         </table>
