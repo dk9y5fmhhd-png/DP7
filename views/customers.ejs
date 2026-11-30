@@ -8,7 +8,7 @@
     </div>
   </div>
   <div class="chips">
-    <% if (isAdmin) { %>
+    <% if (canManage) { %>
       <form method="post" action="/customers/sync" style="margin:0">
         <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
         <button class="chip" type="submit"><%- icon('refresh', 13) %> <%= _t('Sync from deposits') %></button>
@@ -98,7 +98,7 @@
       <span class="muted tiny"><%= _t('{n} unassigned', { n: ((totals.unassigned || 0).toLocaleString('en-IN')) }) %></span>
       <% } %>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <% if (isAdmin) { %>
+      <% if (canManage) { %>
         <%# yahi filter bulk assign par lagta hai — inke bina WHERE TRUE ban jata tha %>
         <input type="hidden" name="f_status" value="<%= filters.status %>">
         <input type="hidden" name="f_vip" value="<%= filters.vip %>">
@@ -130,7 +130,7 @@
       <table>
         <thead>
           <tr>
-            <% if (isAdmin) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
+            <% if (canManage) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
             <th><%= _t('Username') %></th>
             <th><%= _t('Mobile') %></th>
             <th><%= _t('Deposits') %></th>
@@ -141,16 +141,16 @@
             <th><%= _t('Caller') %></th>
             <th><%= _t('Last deposit') %></th>
             <th><%= _t('Last remark') %></th>
-            <% if (isAdmin) { %><th style="width:44px"></th><% } %>
+            <% if (canManage) { %><th style="width:44px"></th><% } %>
           </tr>
         </thead>
         <tbody data-check-scope>
           <% if (!rows.length) { %>
-            <tr><td colspan="<%= isAdmin ? 12 : 10 %>"><div class="empty"><span class="big">—</span><%= _t('No customers match this filter.') %></div></td></tr>
+            <tr><td colspan="<%= canManage ? 12 : 10 %>"><div class="empty"><span class="big">—</span><%= _t('No customers match this filter.') %></div></td></tr>
           <% } %>
           <% rows.forEach(function (r) { %>
             <tr>
-              <% if (isAdmin) { %><td><input type="checkbox" name="username" value="<%= r.username %>" data-checkable></td><% } %>
+              <% if (canManage) { %><td><input type="checkbox" name="username" value="<%= r.username %>" data-checkable></td><% } %>
               <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a>
                 <% if (r.do_not_contact) { %><span class="badge badge-danger"><%= _t('DNC') %></span><% } %>
               </td>
@@ -179,7 +179,7 @@
               <td class="tiny"><% if (r.caller_name) { %><%= r.caller_name %><% } else { %><span class="muted">—</span><% } %></td>
               <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
               <td class="muted tiny"><%= _t(r.last_remark || '—') %></td>
-              <% if (isAdmin) { %><td class="right">
+              <% if (canManage) { %><td class="right">
                 <button class="btn btn-sm btn-danger btn-icon" type="submit" form="delOne"
                         name="username" value="<%= r.username %>"
                         data-confirm="<%= _t('{username} will be deleted. Their remarks and calls go too.', { username: (r.username) }) %>">
@@ -201,7 +201,7 @@
   </div>
 </div>
 
-<% if (isAdmin) { %>
+<% if (canManage) { %>
 <div class="card" style="border-color:rgba(255,90,118,0.35)">
   <div class="card-header" style="background:rgba(255,90,118,0.07)">
     <h3><%- icon('trash', 15) %> <%= _t('Customer data') %></h3>

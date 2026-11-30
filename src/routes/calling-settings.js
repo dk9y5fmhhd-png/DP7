@@ -9,7 +9,7 @@ const secrets = require('../lib/crypto');
 const telecmi = require('../lib/telecmi');
 
 const router = express.Router();
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('settings'));
 
 const clean = (v, max) => String(v || '').trim().slice(0, max);
 const idOf = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : 0);

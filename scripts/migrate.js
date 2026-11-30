@@ -57,6 +57,9 @@ async function main() {
     ['schema-v5.1.sql', 'schema v5.1 (HR role)'],
     ['schema-v5.2.sql', 'schema v5.2 (every deposit row counts)'],
     ['schema-v5.3.sql', 'schema v5.3 (notifications + push tokens)'],
+    ['schema-v5.4.sql', 'schema v5.4 (roles and permissions)'],
+    ['schema-v5.5.sql', 'schema v5.5 (access through roles only)'],
+    ['schema-v5.6.sql', 'schema v5.6 (more than one role per person)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

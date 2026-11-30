@@ -192,6 +192,7 @@ async function main() {
 
   fcm.fail = true;
   const stillWaits = await login('ntest_staff', 'test1234');
+  await wait(1500); // the notification is sent in the background, after the login answers
   fcm.fail = false;
   check('If FCM is down, the login still works (and the bell still gets it)',
     stillWaits.location === '/login/waiting' && (await notes(hrU.id, 'login_approval')).length >= 3);

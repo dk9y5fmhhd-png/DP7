@@ -11,7 +11,18 @@ const router = express.Router();
 
 const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && !p.hrOnly && p.key !== 'security');
 
-const roleOf = (v) => (auth.ROLES.includes(v) ? v : 'admin');
+const rbac = require('../lib/rbac');
+// Any role from Settings → Roles & permissions; unknown → Staff.
+const roleOf = async (v) => ((await rbac.role(String(v || ''))) ? String(v) : 'admin');
+// Access comes from roles only (Settings → Roles & permissions); nothing is
+// ticked per person any more.
+const accessFor = async () => [];
+
+// Extra roles from the form: tick "extra_role" = key, optional "until_<key>".
+const extrasFrom = (body) => [].concat(body.extra_role || []).map(String)
+  .map((key) => ({ role: key, until: String(body[`until_${key}`] || '').slice(0, 10) || null }));
+const sameExtras = (a, b) => JSON.stringify(a.map((x) => `${x.role}:${x.until || ''}`).sort())
+  === JSON.stringify(b.map((x) => `${x.role}:${x.until || ''}`).sort());
 
 // Daily call target — 0 se 500. 0 = koi limit nahi.
 function targetOf(v, fallback = 40) {
@@ -25,7 +36,7 @@ function teamOf(v, fallback = 'retention') {
   return v === 'acquisition' ? 'acquisition' : (v === 'retention' ? 'retention' : fallback);
 }
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('users'));
 
 async function listUsers() {
   return db.rows(
@@ -44,6 +55,8 @@ router.get('/', async (req, res, next) => {
       page: 'users',
       users,
       grantable: GRANTABLE,
+      roles: await rbac.roles(),
+      extras: Object.fromEntries(await Promise.all(users.map(async (u) => [u.id, await rbac.extraRoles(u.id, { includeExpired: true })]))),
       telecmiAccounts: await db.rows('SELECT app_id, label, is_active FROM telecmi_accounts ORDER BY id'),
       encryptionReady: secrets.isConfigured(),
       flash: req.session.flash || null,
@@ -113,9 +126,9 @@ router.post('/create', async (req, res, next) => {
     const name = String(req.body.name || '').trim();
     const loginId = String(req.body.login_id || '').trim();
     const password = String(req.body.password || '');
-    const role = roleOf(req.body.role);
+    const role = await roleOf(req.body.role);
     // Super Admin sees everything and HR is fixed to its report: no page grants.
-    const access = role === 'admin' ? normaliseAccess(req.body) : [];
+    const access = await accessFor(role, req.body);
 
     if (!name || !loginId || password.length < 6) {
       req.session.flash = { type: 'error', message: 'Enter a name, a login ID and a password of at least 6 characters.' };
@@ -143,6 +156,7 @@ router.post('/create', async (req, res, next) => {
         teamOf(req.body.team)]
     );
     if (agent?.agentId) await telecmi.saveAgent(created.id, agent.agentId, agent.password);
+    await rbac.setExtraRoles(created.id, extrasFrom(req.body), req.session.user.id);
     await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'create_user', `${loginId} (${role})`);
     req.session.flash = { type: 'success', message: `User "${loginId}" created.` };
@@ -162,7 +176,7 @@ router.post('/:id/update', async (req, res, next) => {
     }
 
     const name = String(req.body.name || '').trim() || target.name;
-    const role = roleOf(req.body.role);
+    const role = await roleOf(req.body.role);
     const password = String(req.body.password || '');
 
     // Ek hi super admin ko demote mat hone do — warna system lock ho jayega.
@@ -175,7 +189,7 @@ router.post('/:id/update', async (req, res, next) => {
     }
 
     // Super Admin sees everything and HR is fixed to its report: no page grants.
-    const access = role === 'admin' ? normaliseAccess(req.body) : [];
+    const access = await accessFor(role, req.body);
     const agent = agentFields(req.body);
     if (agent?.error) {
       req.session.flash = { type: 'error', message: agent.error };
@@ -194,6 +208,13 @@ router.post('/:id/update', async (req, res, next) => {
         teamOf(req.body.team, target.team)]
     );
 
+    const extrasBefore = await rbac.extraRoles(id, { includeExpired: true });
+    // Only a form that shows the extra-roles section may change them.
+    const extrasAfter = req.body.extra_roles_form === '1'
+      ? await rbac.setExtraRoles(id, extrasFrom(req.body), req.session.user.id)
+      : extrasBefore;
+    let accessChanged = target.role !== role || !sameExtras(extrasBefore, extrasAfter);
+
     if (password) {
       if (password.length < 6) {
         req.session.flash = { type: 'error', message: 'The password needs at least 6 characters.' };
@@ -204,6 +225,12 @@ router.post('/:id/update', async (req, res, next) => {
         await bcrypt.hash(password, 10),
       ]);
       await auth.audit(req, 'reset_password', target.login_id);
+      accessChanged = true;
+    }
+    // Their open sessions end; they sign in again with the new access.
+    if (accessChanged) await rbac.signOut([id], req.session.user.id);
+    if (target.role !== role || !sameExtras(extrasBefore, extrasAfter)) {
+      await auth.audit(req, 'user_roles_change', `${target.login_id}: ${target.role} → ${role}; extra [${extrasAfter.map((x) => x.role + (x.until ? ' until ' + x.until : '')).join(', ')}]`);
     }
 
     await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));

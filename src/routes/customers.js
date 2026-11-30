@@ -14,7 +14,7 @@ const PER_PAGE = 100;
 // Super Admin sab dekhta hai (assign/DNC/delete bhi usi ke haath me).
 // Baaki har user (caller) sirf apne assigned customers dekhta hai.
 function isAdminUser(user) {
-  return user && user.role === 'super_admin';
+  return auth.seesAll(user);
 }
 function ownScopeSql(user, params) {
   if (isAdminUser(user)) return 'TRUE';
@@ -25,7 +25,7 @@ function ownScopeSql(user, params) {
 async function callers() {
   return db.rows(
     `SELECT id, name, login_id, role FROM users
-      WHERE role IN ('super_admin','admin') OR page_access && ARRAY['mycalls','all']
+      WHERE role = 'super_admin' OR is_staff_role(role) OR page_access && ARRAY['mycalls','all']
       ORDER BY name`
   );
 }
@@ -107,8 +107,9 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
       page: 'customers',
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       totals, count, page: safe, pages,
-      callers: admin ? await callers() : [],
+      callers: admin || auth.can(me, 'customers.manage') ? await callers() : [],
       isAdmin: admin,
+      canManage: auth.can(me, 'customers.manage'),
       vipCounts: new Map(vipCounts.map((v) => [v.vip_category, v.c])),
       filters: { status, vip, priority, caller, q },
       labels: { STATUS_LABEL: C.STATUS_LABEL, VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
@@ -177,7 +178,8 @@ router.get('/:username', customerPageAccess, async (req, res, next) => {
       page: 'customers',
       c, deposits, remarks, calls,
       isAdmin: admin,
-      callers: admin ? await callers() : [],
+      canManage: auth.can(me, 'customers.manage'),
+      callers: admin || auth.can(me, 'customers.manage') ? await callers() : [],
       REMARKS: require('../lib/remarks').REMARKS,
       labels: { STATUS_LABEL: C.STATUS_LABEL, VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
       mobileShown: C.maskMobile(c.mobile),
@@ -208,7 +210,7 @@ function bulkWhere(body, params) {
   return conds.length ? conds.join(' AND ') : 'TRUE';
 }
 
-router.post('/assign', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     const unassign = req.body.unassign === '1';
     const rawCaller = String(req.body.caller_id || '').trim();
@@ -286,7 +288,7 @@ router.post('/assign', auth.requireSuperAdmin, async (req, res, next) => {
   }
 });
 
-router.post('/:id/flags', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/:id/flags', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     const dnc = req.body.do_not_contact === '1';
     await db.query('UPDATE customers SET do_not_contact = $2 WHERE id = $1', [req.params.id, dnc]);
@@ -306,7 +308,7 @@ router.post('/:id/flags', auth.requireSuperAdmin, async (req, res, next) => {
 /* ------------------------------ delete ------------------------------ */
 
 // Ek customer delete (uske remarks aur calls bhi saath jaate hain)
-router.post('/:id/delete', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/:id/delete', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     const c = await db.row('SELECT id, username FROM customers WHERE id = $1', [req.params.id]);
     if (!c) {
@@ -324,7 +326,7 @@ router.post('/:id/delete', auth.requireSuperAdmin, async (req, res, next) => {
 });
 
 // Chune hue customers delete
-router.post('/delete-selected', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/delete-selected', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     if (String(req.body.confirm || '').trim().toUpperCase() !== 'DELETE') {
       req.session.flash = { type: 'error', message: 'Type DELETE in the confirm box — nothing was deleted.' };
@@ -352,7 +354,7 @@ router.post('/delete-selected', auth.requireSuperAdmin, async (req, res, next) =
 });
 
 // Poora customer master khaali — deposits bhi (kyunki sync dobara bana dega)
-router.post('/clear', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/clear', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     if (String(req.body.confirm || '').trim().toUpperCase() !== 'DELETE') {
       req.session.flash = { type: 'error', message: 'Type DELETE in the confirm box — nothing was deleted.' };
@@ -389,7 +391,7 @@ router.post('/clear', auth.requireSuperAdmin, async (req, res, next) => {
   }
 });
 
-router.post('/sync', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/sync', auth.requirePerm('customers.manage'), async (req, res, next) => {
   try {
     const r = await C.syncCustomers();
     await auth.audit(req, 'customer_sync', JSON.stringify(r));

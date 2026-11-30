@@ -40,7 +40,7 @@ function tierGuard(req, res, next) {
 async function tierStaff(tier) {
   return db.rows(
     `SELECT id, name, login_id FROM users
-      WHERE role = 'admin' AND $1 = ANY(page_access)
+      WHERE is_staff_role(role) AND user_has_perm(id, $1)
       ORDER BY name`,
     [tier.key]
   );
@@ -76,8 +76,8 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
               COUNT(*) FILTER (WHERE b.status = 'inactive')::int AS inactive_c,
               COUNT(*) FILTER (WHERE b.assigned_to IS NULL)::int AS unassigned,
               COUNT(*) FILTER (WHERE b.assigned_to IS NOT NULL AND NOT EXISTS (
-                SELECT 1 FROM users u WHERE u.id = b.assigned_to AND u.role = 'admin'
-                   AND $${scopeParams.length + 1} = ANY(u.page_access)))::int AS no_access,
+                SELECT 1 FROM users u WHERE u.id = b.assigned_to
+                   AND user_has_perm(u.id, $${scopeParams.length + 1})))::int AS no_access,
               COALESCE(SUM(b.deposit_amount), 0)::float8 AS amount
          FROM customer_board b
         WHERE ${scope}`,
@@ -90,7 +90,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
 
     const rows = await db.rows(
       `SELECT b.*, lf.action_type AS last_remark, lf.follow_up_on,
-              (u.role = 'admin' AND $${params.length + 1} = ANY(u.page_access)) AS caller_has_access
+              user_has_perm(u.id, $${params.length + 1}) AS caller_has_access
          FROM customer_board b
          LEFT JOIN users u ON u.id = b.assigned_to
          LEFT JOIN latest_followup lf ON lf.uname = LOWER(b.username)
@@ -105,7 +105,8 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
       title: tier.label,
       page: tier.key,
       tier,
-      isAdmin: v.admin,
+      isAdmin: v.admin && auth.can(req.session.user, 'vip.assign'),
+      seesAll: v.admin,
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       totals, count, page: safe, pages,
       staff: v.admin ? await tierStaff(tier) : [],
@@ -117,7 +118,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
   }
 });
 
-router.post('/:slug/assign', tierGuard, auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/:slug/assign', tierGuard, auth.requirePerm('vip.assign'), async (req, res, next) => {
   const tier = req.tier;
   const back = `/vip/${tier.slug}`;
   try {

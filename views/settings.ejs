@@ -13,6 +13,7 @@
     <a class="chip <%= tab === 'levels' ? 'on' : '' %>" href="/settings?tab=levels"><%- icon('award', 13) %> <%= _t('Level bands') %></a>
     <a class="chip <%= tab === 'security' ? 'on' : '' %>" href="/settings?tab=security"><%- icon('shield', 13) %> <%= _t('Security') %></a>
     <a class="chip <%= tab === 'notifications' ? 'on' : '' %>" href="/settings?tab=notifications"><%- icon('alert', 13) %> <%= _t('Notifications') %></a>
+    <a class="chip <%= tab === 'roles' ? 'on' : '' %>" href="/settings?tab=roles"><%- icon('team', 13) %> <%= _t('Roles & permissions') %></a>
   </div>
 </div>
 
@@ -67,6 +68,99 @@
           <button class="btn btn-primary" type="submit"><%- icon('check', 15) %> <%= _t('Save VIP rules') %></button>
         </div>
       </form>
+    </div>
+  </div>
+<% } %>
+
+<% if (tab === 'roles') {
+     const groups = [];
+     permissions.forEach(function (p) { let g = groups.find(function (x) { return x.name === p.group; }); if (!g) { g = { name: p.group, items: [] }; groups.push(g); } g.items.push(p); });
+     const current = roles.find(function (r) { return r.key === editRole; }) || null; %>
+  <div class="grid-2" style="grid-template-columns: 1fr 1.6fr; align-items:start">
+    <div>
+      <div class="card">
+        <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Roles') %></h3></div>
+        <div class="table-wrapper">
+          <table style="min-width:0">
+            <thead><tr><th><%= _t('Role') %></th><th class="right"><%= _t('People') %></th><th class="right"><%= _t('Permissions') %></th></tr></thead>
+            <tbody>
+              <% roles.forEach(function (r) { %>
+                <tr class="<%= current && current.key === r.key ? 'row-on' : '' %>">
+                  <td class="who"><a href="/settings?tab=roles&role=<%= encodeURIComponent(r.key) %>"><strong><%= _t(r.name) %></strong></a>
+                    <% if (r.locked) { %><span class="badge badge-accent"><%= _t('locked') %></span><% } else if (r.built_in) { %><span class="badge badge-neutral"><%= _t('built-in') %></span><% } %>
+                    <% if (r.takes_customers) { %><span class="badge badge-info"><%= _t('callers') %></span><% } %>
+                    <div class="muted tiny"><%= r.description %></div></td>
+                  <td class="right num"><%= r.users %><% if (r.extra_users) { %> <span class="muted tiny" title="<%= _t('as an extra role') %>">+<%= r.extra_users %></span><% } %></td>
+                  <td class="right num"><%= r.locked ? _t('all') : (r.permissions || []).length %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <form method="post" action="/settings/roles" class="card">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div class="card-header"><h3><%- icon('plus', 15) %> <%= _t('New role') %></h3></div>
+        <div class="card-body">
+          <div class="form-group"><label><%= _t('Name') %></label><input type="text" name="name" maxlength="60" required placeholder="<%= _t('e.g. Team Lead') %>"></div>
+          <div class="form-group"><label><%= _t('Description') %></label><input type="text" name="description" maxlength="200"></div>
+          <div class="form-group"><label><%= _t('Start from') %></label>
+            <select name="copy_from"><option value=""><%= _t('Nothing ticked') %></option>
+              <% roles.filter(function (r) { return !r.locked; }).forEach(function (r) { %><option value="<%= r.key %>"><%= _t(r.name) %></option><% }); %>
+            </select></div>
+        </div>
+        <div class="card-footer" style="text-align:right"><button class="btn btn-primary" type="submit"><%- icon('check', 14) %> <%= _t('Create role') %></button></div>
+      </form>
+    </div>
+
+    <div>
+      <% if (!current) { %>
+        <div class="card"><div class="empty"><span class="big"><%- icon('shield', 26) %></span><%= _t('Choose a role on the left to see and change what it may do.') %></div></div>
+      <% } else if (current.locked) { %>
+        <div class="card">
+          <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t(current.name) %></h3></div>
+          <div class="card-body"><p style="margin:0"><%= _t('The Super Admin role always has every permission. It cannot be changed or deleted.') %></p></div>
+        </div>
+      <% } else { %>
+        <form method="post" action="/settings/roles/<%= encodeURIComponent(current.key) %>" class="card">
+          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+          <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t(current.name) %></h3>
+            <span class="muted tiny" style="margin-left:auto"><%= _t('{n} people have this role', { n: current.users }) %></span></div>
+          <div class="card-body">
+            <div class="grid-2">
+              <div class="form-group"><label><%= _t('Name') %></label><input type="text" name="name" maxlength="60" value="<%= current.name %>" required></div>
+              <div class="form-group"><label><%= _t('Description') %></label><input type="text" name="description" maxlength="200" value="<%= current.description %>"></div>
+            </div>
+            <div class="form-group">
+              <label class="check-pill"><input type="checkbox" name="takes_customers" value="1" <%= current.takes_customers ? 'checked' : '' %>> <span><%= _t('People with this role can be given customers (callers)') %></span></label>
+              <span class="field-help"><%= _t('They appear in assignment, auto-split and Caller Load, and can have extra pages ticked for them on the Users page.') %></span>
+            </div>
+            <% groups.forEach(function (g) { %>
+              <div class="form-group">
+                <label><%= _t(g.name) %></label>
+                <div class="check-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+                  <% g.items.forEach(function (p) { %>
+                    <% if (p.superOnly) { %>
+                      <span class="check-pill" style="opacity:.6" title="<%= _t('Only the Super Admin: giving it would let someone make themselves Super Admin.') %>"><input type="checkbox" disabled> <span><%= _t(p.label) %> — <%= _t('Super Admin only') %></span></span>
+                    <% } else { %>
+                      <label class="check-pill"><input type="checkbox" name="perm" value="<%= p.key %>" <%= (current.permissions || []).includes(p.key) ? 'checked' : '' %>> <span><%= _t(p.label) %></span></label>
+                    <% } %>
+                  <% }); %>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+          <div class="card-footer" style="display:flex;gap:9px;justify-content:flex-end">
+            <button class="btn btn-primary" type="submit"><%- icon('check', 14) %> <%= _t('Save role') %></button>
+          </div>
+        </form>
+        <% if (!current.built_in) { %>
+          <form method="post" action="/settings/roles/<%= encodeURIComponent(current.key) %>/delete" style="text-align:right;margin-top:-6px">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <button class="btn btn-sm btn-danger" type="submit" data-confirm="<%= _t('Delete the role {name}?', { name: current.name }) %>"><%- icon('trash', 13) %> <%= _t('Delete role') %></button>
+          </form>
+        <% } %>
+      <% } %>
     </div>
   </div>
 <% } %>
@@ -134,7 +228,7 @@
 
 <% if (tab === 'security') {
      const approvalOn = cfg.require_login_approval !== false && cfg.require_login_approval !== 'false';
-     const approvers = cfg.login_approvers === 'super_admin' ? 'super_admin' : 'both';
+     const approvers = hrApproves ? 'both' : 'super_admin';
      const ttl = Number(cfg.approval_ttl_minutes) || 5; %>
   <form method="post" action="/settings/security">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">

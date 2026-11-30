@@ -49,9 +49,9 @@ async function conversations({ ownerId = null, staffId = null, q = '', needsRepl
 
 // Chats whose last message is from the customer.
 async function waitingFor(userId) {
-  const me = await db.row('SELECT role FROM users WHERE id = $1', [userId]);
+  const me = await db.row("SELECT user_has_perm(id, 'customers.all') AS all_c FROM users WHERE id = $1", [userId]);
   if (!me) return 0;
-  const mine = me.role !== 'super_admin';
+  const mine = !me.all_c;
   return db.value(
     `SELECT COUNT(*)::int FROM (${latest(mine ? `AND c.assigned_to = $1 AND ${V.ownedVisibleSql('c', '$1')}` : '')}) t WHERE t.direction = 'in'`,
     mine ? [userId] : []

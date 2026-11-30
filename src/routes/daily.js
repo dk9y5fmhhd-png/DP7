@@ -21,7 +21,7 @@ const D = require('../lib/dates');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('daily'));
 
 router.get('/', async (req, res, next) => {
   try {
@@ -86,7 +86,7 @@ router.get('/', async (req, res, next) => {
          LEFT JOIN marks m        ON m.caller_id = u.id
          LEFT JOIN tomorrow_due t ON t.caller_id = u.id
          LEFT JOIN booked b       ON b.caller_id = u.id
-        WHERE u.role = 'admin'
+        WHERE is_staff_role(u.role)
         ORDER BY u.team, u.name`,
       [date, tomorrow]
     );

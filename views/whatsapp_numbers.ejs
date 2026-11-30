@@ -12,7 +12,7 @@
     <div class="sub"><%= _t('Company phones linked by QR code. This is an unofficial connection: WhatsApp can restrict or ban a number, so keep the daily limit low.') %></div>
   </div>
   <div class="page-actions">
-    <% if (!isHr) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+    <% if (showSettings) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
     <button type="button" class="btn btn-primary" data-open="numNew"><%- icon('plus', 14) %> <%= _t('Add a number') %></button>
   </div>
 </div>
@@ -79,7 +79,7 @@
   </div>
 <% } %>
 
-<% if (!isHr) { %>
+<% if (showOptOuts) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('alert', 15) %> <%= _t('Do-not-contact list') %></h3>

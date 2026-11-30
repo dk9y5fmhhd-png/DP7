@@ -20,6 +20,7 @@
     "test:approval-race": "node tests/approval-race.js",
     "test:notifications": "node tests/notifications.js",
     "test:vip": "node tests/vip.js",
+    "test:rbac": "node tests/rbac.js",
     "test:deposits": "node tests/deposit-upload.js",
     "screenshots": "node tests/screenshot.js"
   },

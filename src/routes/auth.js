@@ -48,7 +48,10 @@ function finishLogin(req, user) {
         } catch (e) {
           console.error('[login]', e.message);
         }
-        resolve(returnTo || auth.landingPage(publicUser(user)));
+        // Permissions now, so the first page is one this person may open.
+        const first = publicUser(user);
+        first.perms = await auth.loadPerms(first).catch(() => []);
+        resolve(returnTo || auth.landingPage(first));
       });
     });
   });
@@ -105,6 +108,7 @@ router.get('/login', (req, res) => {
     error: null,
     loginId: '',
     expired: req.query.expired === '1',
+    changed: req.query.changed === '1',
   });
 });
 
@@ -298,6 +302,30 @@ router.post('/login/cancel', async (req, res, next) => {
     delete req.session.pendingApproval;
   }
   res.redirect('/login');
+});
+
+/* ---------------------- my permissions ---------------------- */
+
+// What the signed-in person may do: main role, extra roles, every permission
+// key and the pages to show. Pages and buttons are already built from the same
+// check on the server; this is for screens or apps that load it themselves.
+router.get('/me/permissions', auth.requireLogin, async (req, res, next) => {
+  try {
+    const rbac = require('../lib/rbac');
+    const u = req.session.user;
+    const main = await rbac.role(u.role);
+    const extra = await rbac.extraRoles(u.id);
+    res.set('Cache-Control', 'no-store').json({
+      user: { id: u.id, name: u.name, login_id: u.login_id },
+      role: main ? { key: main.key, name: main.name, takes_customers: main.takes_customers } : null,
+      extra_roles: extra.map((x) => ({ key: x.role, name: x.name, until: x.until })),
+      all: auth.isSuper(u),
+      permissions: auth.isSuper(u) ? rbac.KEYS : rbac.KEYS.filter((k) => auth.can(u, k)),
+      pages: auth.PAGES.filter((p) => auth.can(u, p.key)).map((p) => ({ key: p.key, label: p.label, url: p.url })),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 /* ---------------------- logout ---------------------- */

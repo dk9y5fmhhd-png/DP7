@@ -12,7 +12,11 @@ async function ownCustomer(user, username) {
   if (!me) return null;
   const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [username]);
   if (!c) return null;
-  if (me.role === 'super_admin') return c;
+  // "See all customers" (the Super Admin always) — VIP tiers still need their own access.
+  if (require('../auth').seesAll(user)) {
+    const V = require('./vip-access');
+    return V.canSee(await V.viewer(user), c) ? c : null;
+  }
   if (c.assigned_to !== me.id) return null;
   // VIP tiers also need that tier's access on the account.
   const V = require('./vip-access');
@@ -24,7 +28,7 @@ async function ownCustomer(user, username) {
 async function canTouch(user, username) {
   const me = user && (await db.row('SELECT id, role FROM users WHERE id = $1', [user.id]));
   if (!me) return false;
-  if (me.role === 'super_admin') return true;
+  if (require('../auth').seesAll(user)) return true;
   return Boolean(await ownCustomer(user, username));
 }
 

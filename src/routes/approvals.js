@@ -71,8 +71,8 @@ router.get('/', async (req, res, next) => {
       page: 'approvals',
       rows, history, stats,
       // Trusted accounts (no approval) are a Super Admin decision.
-      usersOff: req.session.user.role === 'super_admin' ? usersOff : null,
-      isSuper: req.session.user.role === 'super_admin',
+      usersOff: auth.can(req.session.user, 'approvals.exempt') ? usersOff : null,
+      isSuper: auth.can(req.session.user, 'users'),
       ttl: await auth.approvalTtlMinutes(),
       today: D.todayISO(),
     });
@@ -179,7 +179,7 @@ router.post('/approve-all', async (req, res, next) => {
 });
 
 // Kisi user ke liye approval hamesha band (trusted account)
-router.post('/user/:id/toggle', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/user/:id/toggle', auth.requirePerm('approvals.exempt'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const target = await db.row('SELECT id, login_id, role, require_approval FROM users WHERE id = $1', [id]);

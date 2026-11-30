@@ -39,18 +39,35 @@ const PAGES = [
   { key: 'security', label: 'Security', url: '/security', icon: 'shield', group: 'account' },
 ];
 
-// HR sees staff activity and manages the company WhatsApp numbers — never
-// customers, deposits or settings.
-const HR_PAGES = ['hr_report', 'wa_numbers', 'wa_history', 'security'];
+// Fallback names for the built-in roles; the real names come from the roles
+// table (Settings → Roles & permissions) and are put on every page.
+const ROLE_LABEL = { admin: 'Staff', super_admin: 'Super Admin', hr: 'HR' };
 
-// Anything an HR session may open. Everything else is refused in server.js,
-// so a route that forgets its own check still cannot leak data to HR.
-// WhatsApp history and single chats are read-only for HR: the routes refuse
-// every POST from an HR session.
-const HR_PATHS = /^\/(hr(\/.*)?|notifications(\/.*)?|approvals(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+// Addresses that belong to one permission. Checked for every role except the
+// Super Admin before any route runs, so a route that forgets its own check
+// still cannot leak data. Routes shared by several pages (customers, calling,
+// calls, follow-ups, WhatsApp chats) check permissions themselves.
+const ROUTE_RULES = [
+  [/^\/hr(\/|$)/i, ['hr_report']],
+  [/^\/approvals(\/|$)/i, ['approvals']],
+  [/^\/whatsapp\/numbers(\/|$)/i, ['wa_numbers']],
+  [/^\/whatsapp\/templates(\/|$)/i, ['whatsapp.templates']],
+  [/^\/whatsapp\/opt-outs(\/|$)/i, ['whatsapp.optouts']],
+  [/^\/users(\/|$)/i, ['users']],
+  [/^\/settings(\/|$)/i, ['settings']],
+  [/^\/backup(\/|$)/i, ['backup']],
+  [/^\/assign(\/|$)/i, ['assign']],
+  [/^\/callers(\/|$)/i, ['callers']],
+  [/^\/cadence(\/|$)/i, ['cadence']],
+  [/^\/daily(\/|$)/i, ['daily']],
+  [/^\/upload(\/|$)/i, ['upload']],
+  [/^\/add-data(\/|$)/i, ['adddata']],
+  [/^\/new-clients(\/|$)/i, ['newclients']],
+  [/^\/vip(\/|$)/i, ['vip_customers', 'premium_vip', 'high_value']],
+  [/^\/reports(\/|$)/i, ['reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report']],
+];
 
-const ROLES = ['admin', 'super_admin', 'hr'];
-const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };
+const ROLES = ['admin', 'super_admin', 'hr']; // built-in; custom roles live in the table
 
 const PAGE_KEYS = PAGES.map((p) => p.key);
 
@@ -59,26 +76,25 @@ const PAGE_KEYS = PAGES.map((p) => p.key);
 function landingPage(user) {
   if (!user) return '/login';
   if (can(user, 'dashboard')) return '/';
+  // A role built around Staff Activity (HR) starts there.
+  if (can(user, 'hr_report') && !can(user, 'customers')) return '/hr';
   const first = PAGES.find((p) => p.key !== 'dashboard' && can(user, p.key));
   return first ? first.url : '/security';
 }
 
-function can(user, page) {
+// One question for every page and action: does this person hold the
+// permission? Their permissions are worked out on each request in
+// refreshUser (role + ticked pages; see lib/rbac.js).
+function can(user, key) {
   if (!user) return false;
-  if (user.role === 'super_admin') return true;
-  // Login approvals: HR too, when Settings → Security says "HR and Super Admin".
-  if (user.role === 'hr') return HR_PAGES.includes(page) || (page === 'approvals' && Boolean(user.approver));
-  if (!PAGE_KEYS.includes(page)) return false;
-  // HR-only pages are never granted to an ordinary account.
-  if (PAGES.some((p) => p.key === page && p.hrOnly)) return false;
-  const grant = user.page_access || [];
-  // Click-to-WhatsApp: a caller on a number's "Who may send" list gets the
-  // WhatsApp button and inbox for their own customers, without a separate tick.
-  if (page === 'whatsapp' && user.wa_sender) return true;
-  // VIP tiers are given by name only — "All pages" does not open them.
-  if (PAGES.some((p) => p.key === page && p.vipTier)) return grant.includes(page);
-  return grant.includes('all') || grant.includes(page);
+  if (key === 'security') return true; // everyone manages their own password / 2FA
+  const perms = user.perms || [];
+  return perms.includes('*') || perms.includes(key);
 }
+
+const isSuper = (user) => Boolean(user && (user.perms || []).includes('*'));
+// Sees every customer, not only the ones assigned to them.
+const seesAll = (user) => can(user, 'customers.all');
 
 // Session kitna lamba chalega — default 10 ghante (env se badal sakte hain)
 function sessionMs() {
@@ -102,6 +118,18 @@ function destroySession(req) {
   });
 }
 
+// A person's permissions: role + ticked pages, and the WhatsApp inbox when
+// they are on a number's "Who may send" list (Click-to-WhatsApp).
+async function loadPerms(user) {
+  const perms = await require('./lib/rbac').permissionsFor({ id: user.id, role: user.role, page_access: user.page_access || [] });
+  const sender = user.wa_sender !== undefined ? user.wa_sender : await db.value(
+    `SELECT EXISTS (SELECT 1 FROM whatsapp_session_users su
+                      JOIN whatsapp_sessions s ON s.id = su.session_id AND s.deleted_at IS NULL
+                     WHERE su.user_id = $1)`, [user.id]).catch(() => false);
+  if (sender) perms.add('whatsapp');
+  return [...perms];
+}
+
 // Role and page access are read from the database on every request, so a
 // change on the Users page (or a deleted account) applies at once instead of
 // at the next login.
@@ -110,7 +138,7 @@ async function refreshUser(req, res, next) {
   if (!u) return next();
   try {
     const row = await db.row(
-      `SELECT u.role, u.page_access, u.name,
+      `SELECT u.role, u.page_access, u.name, u.login_id, u.access_changed_at,
               EXISTS (SELECT 1 FROM whatsapp_session_users su
                         JOIN whatsapp_sessions s ON s.id = su.session_id AND s.deleted_at IS NULL
                        WHERE su.user_id = u.id) AS wa_sender
@@ -119,11 +147,18 @@ async function refreshUser(req, res, next) {
       await destroySession(req);
       return res.redirect('/login');
     }
+    // Access changed after this session began: sign in again with the new access.
+    const began = Number(req.session.loginAt || 0);
+    if (row.access_changed_at && (!began || new Date(row.access_changed_at).getTime() > began)) {
+      await destroySession(req);
+      return res.redirect('/login?changed=1');
+    }
     u.role = row.role;
     u.page_access = row.page_access || [];
     u.name = row.name;
     u.wa_sender = Boolean(row.wa_sender);
-    u.approver = await isApprover(row.role);
+    u.perms = await loadPerms(u);
+    u.approver = can(u, 'approvals');
   } catch (err) {
     return next(err);
   }
@@ -160,6 +195,7 @@ function requireLogin(req, res, next) {
   next();
 }
 
+// requirePerm is the same check for actions as for pages.
 function requirePage(page) {
   return function (req, res, next) {
     if (sessionExpired(req)) return destroySession(req).then(() => res.redirect('/login?expired=1'));
@@ -178,9 +214,12 @@ function requirePage(page) {
   };
 }
 
+const requirePerm = (key) => requirePage(key);
+
+// Only the Super Admin role (permission '*'): roles, and changing Super Admins.
 function requireSuperAdmin(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
-  if (req.session.user.role !== 'super_admin') {
+  if (!isSuper(req.session.user)) {
     return respond.fail(req, res, 403, {
       title: 'Access denied',
       heading: 'Super Admin only',
@@ -190,29 +229,26 @@ function requireSuperAdmin(req, res, next) {
   next();
 }
 
-// Locks an HR session to its own pages, before any route runs.
-function hrFence(req, res, next) {
+// Default deny by address, for every role except the Super Admin.
+function fence(req, res, next) {
   const u = req.session && req.session.user;
-  if (!u || u.role !== 'hr') return next();
-  if (HR_PATHS.test(req.path)) return next();
-  if (req.method === 'GET' && req.path === '/') return res.redirect('/hr');
+  if (!u || isSuper(u)) return next();
+  const rule = ROUTE_RULES.find(([re]) => re.test(req.path));
+  if (!rule || rule[1].some((k) => can(u, k))) return next();
   return respond.fail(req, res, 403, {
     title: 'Access denied',
     heading: 'Access denied',
-    message: 'The HR account can only open Staff Activity and WhatsApp numbers and history.',
+    message: 'Your role has no access to this page. Ask the Super Admin.',
   });
 }
+const hrFence = fence; // old name
 
 /* ------------------------------ login approvals ------------------------------ */
 
-// Who approves logins: always the Super Admin; HR as well unless Settings →
-// Security is set to "Super Admin only". Never HR alone, so logins can never
-// be stuck with nobody able to approve them.
-async function isApprover(role) {
-  if (role === 'super_admin') return true;
-  if (role !== 'hr') return false;
-  const who = await require('./settings').get('login_approvers', 'both').catch(() => 'both');
-  return who !== 'super_admin';
+// Who approves logins: anyone whose role has "Approve logins" — always the
+// Super Admin, so logins can never be stuck with nobody able to approve.
+async function isApprover(user) {
+  return can(user, 'approvals');
 }
 
 async function approvalTtlMinutes() {
@@ -222,7 +258,7 @@ async function approvalTtlMinutes() {
 
 async function requireApprover(req, res, next) {
   if (!req.session.user) return res.redirect('/login');
-  if (await isApprover(req.session.user.role)) return next();
+  if (can(req.session.user, 'approvals')) return next();
   return respond.fail(req, res, 403, {
     title: 'Access denied',
     heading: 'Access denied',
@@ -235,7 +271,7 @@ function requireHr(req, res, next) {
     req.session.returnTo = req.originalUrl;
     return res.redirect('/login');
   }
-  if (!['hr', 'super_admin'].includes(req.session.user.role)) {
+  if (!can(req.session.user, 'hr_report')) {
     return respond.fail(req, res, 403, {
       title: 'Access denied',
       heading: 'Access denied',
@@ -315,8 +351,13 @@ module.exports = {
   ROLES,
   ROLE_LABEL,
   hrFence,
+  fence,
   requireHr,
+  requirePerm,
+  isSuper,
+  seesAll,
   isApprover,
+  loadPerms,
   approvalTtlMinutes,
   requireApprover,
   landingPage,

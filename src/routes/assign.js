@@ -15,7 +15,7 @@ const sheet = require('../lib/sheet');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('assign'));
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -32,7 +32,7 @@ async function callerList() {
             (SELECT COUNT(*)::int FROM customers c
               WHERE c.assigned_to = u.id AND c.do_not_contact = FALSE) AS assigned
        FROM users u
-      WHERE u.role = 'admin'
+      WHERE is_staff_role(u.role)
       ORDER BY u.team, u.name`
   );
 }

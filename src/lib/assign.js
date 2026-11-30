@@ -59,7 +59,7 @@ async function parse(rowsMatrix) {
 
   // Callers — login_id aur naam dono se match karo (case-insensitive)
   const users = await db.rows(
-    `SELECT id, name, login_id, team, daily_target, page_access FROM users WHERE role = 'admin'`
+    `SELECT id, name, login_id, team, daily_target, page_access FROM users WHERE is_staff_role(role)`
   );
   const byKey = new Map();
   for (const u of users) {
@@ -245,7 +245,7 @@ async function buildTemplate() {
   head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A1A1A' } };
 
   const users = await db.rows(
-    `SELECT name, login_id FROM users WHERE role = 'admin' ORDER BY name`
+    `SELECT name, login_id FROM users WHERE is_staff_role(role) ORDER BY name`
   );
 
   // Do sample rows — asli callers ke saath

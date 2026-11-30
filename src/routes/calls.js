@@ -43,7 +43,7 @@ router.get('/', auth.requirePage('calls'), async (req, res, next) => {
     const from = D.isDate(req.query.from) ? req.query.from : D.addDays(D.todayISO(), -30);
     const to = D.isDate(req.query.to) ? req.query.to : D.todayISO();
     const me = req.session.user;
-    const admin = me.role === 'super_admin';
+    const admin = auth.seesAll(me);
 
     // Non-admin sirf apni calls dekhta hai — doosre callers ki nahi
     const caller = admin && req.query.caller ? Number(req.query.caller) : null;

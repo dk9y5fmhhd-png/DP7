@@ -91,13 +91,23 @@ app.use((req, res, next) => {
   res.locals.title = 'DP7';
   res.locals.mask = require('./lib/customers').maskMobile;
   res.locals.appVersion = pkg.version;
-  res.locals.ROLE_LABEL = auth.ROLE_LABEL;
+  res.locals.ROLE_LABEL = auth.ROLE_LABEL; // replaced by the names from the roles table below
   res.locals.icon = icon;
   res.locals.ACTION_TYPES = require('./lib/actions').ACTION_TYPES;
   next();
 });
 
 app.use(auth.refreshUser);
+// Role names as set in Settings → Roles & permissions.
+app.use(async (req, res, next) => {
+  try {
+    const list = await require('./lib/rbac').roles();
+    res.locals.ROLE_LABEL = { ...auth.ROLE_LABEL, ...Object.fromEntries(list.map((r) => [r.key, r.name])) };
+  } catch {
+    res.locals.ROLE_LABEL = auth.ROLE_LABEL;
+  }
+  next();
+});
 app.use(auth.attachUser);
 
 // Language: what was picked in this session, then the user's saved choice, then
@@ -127,6 +137,12 @@ app.use(auth.checkCsrf);
 app.use('/', require('./routes/notifications').sw);
 
 // HR accounts reach only the staff activity report and their own security page.
+// Before the routes: no role can download or export customer data.
+const noExport = require('./lib/no-export');
+app.use(noExport.PATHS, noExport.refuse);
+
+// Default deny by address for every role but the Super Admin (after the
+// download block, so an old download link still says why it is refused).
 app.use(auth.hrFence);
 
 // Approvers see how many logins are waiting, next to "Login Approvals";
@@ -154,15 +170,12 @@ app.use(async (req, res, next) => {
 // caller complains, so the Super Admin sees it on every page.
 app.use(async (req, res, next) => {
   res.locals.waAlerts = [];
-  if (req.method === 'GET' && req.session.user?.role === 'super_admin') {
+  if (req.method === 'GET' && auth.can(req.session.user, 'wa_numbers')) {
     res.locals.waAlerts = await require('./lib/whatsapp-inbox').numberAlerts().catch(() => []);
   }
   next();
 });
 
-// Before the routes: no role can download or export customer data.
-const noExport = require('./lib/no-export');
-app.use(noExport.PATHS, noExport.refuse);
 
 // Routes
 app.use('/', require('./routes/language'));

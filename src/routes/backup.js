@@ -8,7 +8,7 @@ const D = require('../lib/dates');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('backup'));
 
 router.get('/', async (req, res, next) => {
   try {

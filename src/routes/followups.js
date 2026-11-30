@@ -44,7 +44,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
     const to = D.isDate(req.query.to) ? req.query.to : D.todayISO();
 
     const callers = await db.rows(
-      `SELECT id, name, login_id FROM users WHERE role = 'admin' ORDER BY name`
+      `SELECT id, name, login_id FROM users WHERE is_staff_role(role) ORDER BY name`
     );
 
     /* ---------------- caller-wise summary ---------------- */
@@ -82,7 +82,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
               ${COLS.map((c) => `COALESCE(SUM(a.c) FILTER (WHERE a.action_type = '${c}'), 0)::int AS "${c}"`).join(',\n              ')}
          FROM users u
          LEFT JOIN all_marks a ON a.caller_id = u.id
-        WHERE u.role = 'admin'
+        WHERE is_staff_role(u.role)
         GROUP BY u.id, u.name, u.login_id, u.team
         ORDER BY total DESC, u.name`,
       [from, to]
@@ -294,7 +294,7 @@ router.post('/', auth.requireLogin, async (req, res, next) => {
 });
 
 // Log-only remark (customer delete ho gaya) — sirf event row delete hoti hai
-router.post('/event/:id/delete', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/event/:id/delete', auth.requirePerm('followups'), async (req, res, next) => {
   try {
     const out = await db.query('DELETE FROM remark_events WHERE id = $1', [req.params.id]);
     await auth.audit(req, 'delete_remark_event', `id=${req.params.id} rows=${out.rowCount}`);
@@ -305,7 +305,7 @@ router.post('/event/:id/delete', auth.requireSuperAdmin, async (req, res, next) 
   }
 });
 
-router.post('/:id/delete', auth.requireSuperAdmin, async (req, res, next) => {
+router.post('/:id/delete', auth.requirePerm('followups'), async (req, res, next) => {
   try {
     const out = await db.query('DELETE FROM followups WHERE id = $1', [req.params.id]);
     await auth.audit(req, 'delete_followup', `id=${req.params.id} rows=${out.rowCount}`);

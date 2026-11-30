@@ -4,7 +4,7 @@
   <div class="titles">
     <h1><%- icon('award', 18) %> <%= _t(tier.label) %></h1>
     <div class="sub">
-      <% if (isAdmin) { %>
+      <% if (seesAll) { %>
         <%= _t('Every {tier} customer. Only staff with {tier} access can be given these customers, and each of them sees only their own.', { tier: _t(tier.label) }) %>
       <% } else { %>
         <%= _t('Your {tier} customers — only the ones assigned to you.', { tier: _t(tier.label) }) %>
@@ -17,10 +17,10 @@
 </div>
 
 <div class="stat-grid">
-  <div class="stat"><div class="label"><%= _t('Customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= isAdmin ? _t('in this tier') : _t('assigned to you') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= seesAll ? _t('in this tier') : _t('assigned to you') %></div></div>
   <div class="stat ok"><div class="label"><%= _t('Active') %></div><div class="value"><%= totals.active_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('deposit within 7 days') %></div></div>
   <div class="stat bad"><div class="label"><%= _t('Inactive') %></div><div class="value"><%= totals.inactive_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('call these first') %></div></div>
-  <% if (isAdmin) { %>
+  <% if (seesAll) { %>
     <div class="stat <%= totals.unassigned ? 'warn' : 'ok' %>"><div class="label"><%= _t('Unassigned') %></div><div class="value"><%= totals.unassigned.toLocaleString('en-IN') %></div><div class="hint"><%= _t('nobody is calling them') %></div></div>
     <div class="stat <%= totals.no_access ? 'bad' : 'ok' %>"><div class="label"><%= _t('With staff lacking access') %></div><div class="value"><%= totals.no_access.toLocaleString('en-IN') %></div><div class="hint"><%= _t('hidden from that caller — reassign') %></div></div>
   <% } %>
@@ -89,15 +89,15 @@
           <th class="right"><%= _t('Total') %></th>
           <th><%= _t('Status') %></th>
           <th><%= _t('Last deposit') %></th>
-          <% if (isAdmin) { %><th><%= _t('Caller') %></th><% } %>
+          <% if (seesAll) { %><th><%= _t('Caller') %></th><% } %>
           <th><%= _t('Last remark') %></th>
           <th><%= _t('Next follow-up') %></th>
         </tr>
       </thead>
       <tbody data-check-scope>
         <% if (!rows.length) { %>
-          <tr><td colspan="<%= isAdmin ? 10 : 8 %>"><div class="empty"><span class="big">—</span>
-            <%= isAdmin ? _t('No customers match this filter.') : _t('No {tier} customers are assigned to you yet.', { tier: _t(tier.label) }) %>
+          <tr><td colspan="<%= seesAll ? 10 : 8 %>"><div class="empty"><span class="big">—</span>
+            <%= seesAll ? _t('No customers match this filter.') : _t('No {tier} customers are assigned to you yet.', { tier: _t(tier.label) }) %>
           </div></td></tr>
         <% } %>
         <% rows.forEach(function (r) { %>
@@ -116,7 +116,7 @@
               <% if (r.status === 'inactive' && r.days_inactive < 9999) { %><span class="muted tiny"><%= r.days_inactive %>d</span><% } %>
             </td>
             <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
-            <% if (isAdmin) { %>
+            <% if (seesAll) { %>
               <td class="tiny">
                 <% if (!r.caller_name) { %><span class="muted">—</span>
                 <% } else { %>

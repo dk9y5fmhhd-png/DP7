@@ -13,6 +13,7 @@
    Users page applies on the very next page load, not at the next login. */
 
 const db = require('../db');
+const rbac = require('./rbac');
 
 const TIERS = [
   { key: 'vip_customers', category: 'vip', slug: 'vip', label: 'VIP Customer' },
@@ -28,13 +29,13 @@ async function viewer(user) {
   if (!user) return { id: 0, admin: false, categories: [] };
   const row = await db.row('SELECT id, role, page_access FROM users WHERE id = $1', [user.id]);
   if (!row) return { id: 0, admin: false, categories: [] };
-  if (row.role === 'super_admin') return { id: row.id, admin: true, categories: TIERS.map((t) => t.category) };
-  if (row.role !== 'admin') return { id: row.id, admin: false, categories: [] };
-  const grants = row.page_access || [];
+  const perms = [...(await rbac.permissionsFor(row))];
+  // "See ALL VIP" (the Super Admin always): every tier, every customer.
+  if (rbac.has(perms, 'vip.all')) return { id: row.id, admin: true, categories: TIERS.map((t) => t.category) };
   return {
     id: row.id,
     admin: false,
-    categories: TIERS.filter((t) => grants.includes(t.key)).map((t) => t.category),
+    categories: TIERS.filter((t) => rbac.has(perms, t.key)).map((t) => t.category),
   };
 }
 
@@ -62,10 +63,8 @@ function visibleSql(v, usernameCol, params) {
  */
 function ownedVisibleSql(alias, meParam) {
   const cases = TIERS.map((t) => `WHEN '${t.category}' THEN '${t.key}'`).join(' ');
-  return `(${alias}.vip_category = 'normal' OR EXISTS (
-    SELECT 1 FROM users vu WHERE vu.id = ${meParam}
-       AND (vu.role = 'super_admin'
-            OR (vu.role = 'admin' AND (CASE ${alias}.vip_category ${cases} END) = ANY(vu.page_access)))))`;
+  return `(${alias}.vip_category = 'normal' OR user_has_perm(${meParam}::int, 'vip.all')
+    OR user_has_perm(${meParam}::int, CASE ${alias}.vip_category ${cases} END))`;
 }
 
 /**
@@ -75,10 +74,8 @@ function ownedVisibleSql(alias, meParam) {
  */
 function assignableSql(alias, callerParam) {
   const cases = TIERS.map((t) => `WHEN '${t.category}' THEN '${t.key}'`).join(' ');
-  return `(${alias}.vip_category = 'normal' OR ${callerParam}::int IS NULL OR EXISTS (
-    SELECT 1 FROM users au WHERE au.id = ${callerParam}::int
-       AND (au.role = 'super_admin'
-            OR (au.role = 'admin' AND (CASE ${alias}.vip_category ${cases} END) = ANY(au.page_access)))))`;
+  return `(${alias}.vip_category = 'normal' OR ${callerParam}::int IS NULL
+    OR user_has_perm(${callerParam}::int, CASE ${alias}.vip_category ${cases} END))`;
 }
 
 /** Lower-case usernames of VIP-tier customers `v` may not see ([] for Super Admin). */
@@ -121,7 +118,7 @@ async function autoAssign() {
               (SELECT COUNT(*)::int FROM customers c
                 WHERE c.vip_category = $1 AND c.assigned_to = u.id) AS load
          FROM users u
-        WHERE u.role = 'admin' AND $2 = ANY(u.page_access)
+        WHERE is_staff_role(u.role) AND user_has_perm(u.id, $2)
         ORDER BY u.id`,
       [t.category, t.key]
     );

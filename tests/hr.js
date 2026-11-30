@@ -55,8 +55,13 @@ async function main() {
   const cleanup = async () => {
     await db.query("DELETE FROM customers WHERE username = 'hrtest_cust'");
     await db.query("DELETE FROM users WHERE login_id IN ('t_hr','t_hr_staff')");
+    await db.query("DELETE FROM roles WHERE key = 't_hr_caller'");
   };
   await cleanup();
+
+  // A caller role that has My Calls and nothing else.
+  await db.query("INSERT INTO roles (key, name, permissions, takes_customers) VALUES ('t_hr_caller', 't_hr caller', '{mycalls}', TRUE)");
+  require('../src/lib/rbac').invalidate();
 
   const sa = await login(process.env.SMOKE_LOGIN || 'admin', process.env.SMOKE_PASSWORD || 'admin123');
   check('Super Admin signs in', sa.status === 302);
@@ -69,7 +74,7 @@ async function main() {
     name: 'T HR', login_id: 't_hr', password: 'test1234', role: 'hr', page_access: ['customers', 'all'],
   }, t);
   await sa.post('/users/create', {
-    name: 'T HR Staff', login_id: 't_hr_staff', password: 'test1234', role: 'admin', page_access: ['mycalls'],
+    name: 'T HR Staff', login_id: 't_hr_staff', password: 'test1234', role: 't_hr_caller',
   }, t);
   const hr = await db.row("SELECT id, role, page_access FROM users WHERE login_id = 't_hr'");
   check('HR account created with no page grants', hr && hr.role === 'hr' && hr.page_access.length === 0);

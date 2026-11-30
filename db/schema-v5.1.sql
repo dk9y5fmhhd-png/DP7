@@ -5,13 +5,19 @@
 -- employee). No customers, deposits or settings. Safe to run repeatedly.
 -- ============================================================
 
--- Drop every CHECK rule on users.role, whatever it is called: an older
--- database may name it differently, and a left-over rule that only allows
--- admin / super_admin would make creating an HR user fail.
+-- The fixed role list (admin / super_admin / hr). Once roles live in their own
+-- table (schema v5.4) users.role points at it instead, so this only runs on a
+-- database that does not have the roles table yet.
 DO $$
 DECLARE
   r RECORD;
 BEGIN
+  IF to_regclass('public.roles') IS NOT NULL THEN
+    RETURN;
+  END IF;
+  -- Drop every CHECK rule on users.role, whatever it is called: an older
+  -- database may name it differently, and a left-over rule that only allows
+  -- admin / super_admin would make creating an HR user fail.
   FOR r IN
     SELECT c.conname
       FROM pg_constraint c
@@ -22,10 +28,9 @@ BEGIN
   LOOP
     EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', r.conname);
   END LOOP;
+  ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('admin', 'super_admin', 'hr'));
 END $$;
-
-ALTER TABLE users ADD CONSTRAINT users_role_check
-  CHECK (role IN ('admin', 'super_admin', 'hr'));
 
 -- The HR report reads logins per day from the audit log.
 CREATE INDEX IF NOT EXISTS audit_log_action_day_idx ON audit_log (action, created_at DESC);
@@ -50,6 +55,7 @@ LANGUAGE sql IMMUTABLE AS $$
          END
 $$;
 
+-- Replaced in schema v5.4 by a permission-based version once roles exist.
 CREATE OR REPLACE FUNCTION customers_vip_assign_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

@@ -88,12 +88,9 @@ async function notify({ userIds, kind, title, body = '', link = '', force = fals
   }
 }
 
-/** Everyone who approves logins right now (Super Admins, and HR unless "Super Admin only"). */
+/** Everyone whose role may approve logins (the Super Admin always). */
 async function approverIds() {
-  const who = await settings.get('login_approvers', 'both').catch(() => 'both');
-  const rows = await db.rows(
-    `SELECT id FROM users WHERE role = 'super_admin' ${who === 'super_admin' ? '' : "OR role = 'hr'"}`
-  );
+  const rows = await db.rows("SELECT id FROM users WHERE user_has_perm(id, 'approvals')");
   return rows.map((r) => r.id);
 }
 

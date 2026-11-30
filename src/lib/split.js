@@ -196,7 +196,7 @@ async function callerLoad({ team = '' } = {}) {
              WHERE bb.assigned_to IS NOT NULL AND bb.do_not_contact = FALSE
              GROUP BY bb.assigned_to
        ) lf ON lf.assigned_to = u.id
-      WHERE u.role = 'admin'${teamWhere}
+      WHERE is_staff_role(u.role)${teamWhere}
       GROUP BY u.id, u.name, u.login_id, u.team, u.daily_target, u.last_login_at,
                u.require_approval, u.totp_enabled, cdw.customers, lf.pending, lf.overdue, lf.snoozed
       ORDER BY assigned DESC, u.name`,
