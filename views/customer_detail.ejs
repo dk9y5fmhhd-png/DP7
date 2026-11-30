@@ -13,7 +13,7 @@
     </div>
   </div>
   <div class="chips">
-    <a class="chip" href="/customers"><%- icon('left', 13) %> <%= _t('Customers') %></a>
+    <% if (canOpen('/customers')) { %><a class="chip" href="/customers"><%- icon('left', 13) %> <%= _t('Customers') %></a><% } %>
 <% if (can('calls.dial')) { %>
     <form method="post" action="/calls/call" style="margin:0">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
@@ -188,7 +188,7 @@
     <input type="hidden" name="back" value="detail">
     <div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <p class="muted tiny" style="margin:0;flex:1 1 260px">
-        <%- _th('<strong>{username}</strong> master record, all remarks and the call log are deleted. Deposit rows are separate — to clear those too, first use', { username: (c.username) }) %><a href="/upload"><%= _t('Daily Upload') %></a><%= _t('to remove them as well.') %></p>
+        <%- _th('<strong>{username}</strong> master record, all remarks and the call log are deleted. Deposit rows are separate — to clear those too, first use', { username: (c.username) }) %><a<%- linkTo('/upload') %>><%= _t('Daily Upload') %></a><%= _t('to remove them as well.') %></p>
       <button class="btn btn-danger" type="submit"
               data-confirm="<%= _t('Permanently delete {username}?', { username: (c.username) }) %>">
         <%- icon('trash', 15) %> <%= _t('Customer delete') %> </button>

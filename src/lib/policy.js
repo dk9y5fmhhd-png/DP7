@@ -165,4 +165,23 @@ function enforce(req, res, next) {
   });
 }
 
-module.exports = { enforce, lookup, RULES, PUBLIC, SELF };
+/** May this person open this address? The screens ask this before showing a link. */
+function allows(user, url) {
+  if (!user) return false;
+  const found = lookup('GET', String(url).split(/[?#]/)[0]);
+  if (found === 'public' || found === 'self' || auth.isSuper(user)) return true;
+  return Boolean(found && (!found.need || found.need.some((k) => auth.can(user, k))));
+}
+
+const attr = (v) => String(v).replace(/&(?!amp;)/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+// For views: canOpen(url) hides a button-like link; <a<%- linkTo(url) %>> keeps
+// the text (a customer's name) but only links it when it may be opened.
+function viewHelpers(req, res, next) {
+  const user = () => req.session && req.session.user;
+  res.locals.canOpen = (url) => allows(user(), url);
+  res.locals.linkTo = (url) => (allows(user(), url) ? ` href="${attr(url)}"` : '');
+  next();
+}
+
+module.exports = { enforce, lookup, allows, viewHelpers, RULES, PUBLIC, SELF };

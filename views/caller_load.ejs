@@ -69,7 +69,7 @@
       <tbody>
         <% if (!rows.length) { %>
           <tr><td colspan="10"><div class="empty">
-            <span class="big">—</span><%= _t('No caller accounts.') %><a href="/users"><%= _t('Users') %></a><%= _t('page to create one.') %></div></td></tr>
+            <span class="big">—</span><%= _t('No caller accounts.') %><a<%- linkTo('/users') %>><%= _t('Users') %></a><%= _t('page to create one.') %></div></td></tr>
         <% } %>
         <% rows.forEach(function (c) {
              const healthLabel = {

@@ -186,7 +186,7 @@
         <tbody>
           <% worst.forEach(function (r) { %>
             <tr>
-              <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a></td>
+              <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
               <td><span class="badge badge-neutral"><%= r.cadence_tier || '—' %></span></td>
               <td class="right num"><strong><%= r.deposit_count %></strong></td>
               <td class="money right"><%= helpers.money(r.deposit_amount) %></td>

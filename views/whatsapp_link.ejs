@@ -4,7 +4,7 @@
   <div class="titles">
     <h1><%= _t('Link {label}', { label: (number.label) }) %></h1>
   </div>
-  <div class="chips"><a class="chip" href="/whatsapp/numbers"><%- icon('left', 13) %> <%= _t('Numbers') %></a></div>
+  <div class="chips"><% if (canOpen('/whatsapp/numbers')) { %><a class="chip" href="/whatsapp/numbers"><%- icon('left', 13) %> <%= _t('Numbers') %></a><% } %></div>
 </div>
 
 <div class="card linked" id="waDone" hidden>
@@ -12,7 +12,7 @@
     <span class="linked-mark"><%- icon('check', 30) %></span>
     <h3><%= _t('Phone linked') %></h3>
     <p class="muted"><%= _t('This number is ready. Choose who may send from it.') %></p>
-    <a class="btn btn-primary" href="/whatsapp/numbers"><%= _t('Go to numbers') %></a>
+    <% if (canOpen('/whatsapp/numbers')) { %><a class="btn btn-primary" href="/whatsapp/numbers"><%= _t('Go to numbers') %></a><% } %>
   </div>
 </div>
 

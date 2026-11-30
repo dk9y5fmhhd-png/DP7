@@ -61,6 +61,7 @@ async function main() {
     ['schema-v5.5.sql', 'schema v5.5 (access through roles only)'],
     ['schema-v5.6.sql', 'schema v5.6 (more than one role per person)'],
     ['schema-v5.7.sql', 'schema v5.7 (permissions per page action)'],
+    ['schema-v5.8.sql', 'schema v5.8 (dashboard sections)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

@@ -6,8 +6,8 @@
     <div class="sub"><%- _th('Whenever a user logs in they wait for your approval. As soon as you approve, their login opens by itself. A request expires after <strong>{ttl} minutes</strong>.', { ttl: (ttl) }) %></div>
   </div>
   <div class="chips">
-    <% if (isSuper) { %><a class="chip" href="/users"><%- icon('team', 13) %> <%= _t('Users') %></a>
-    <a class="chip" href="/settings?tab=security"><%- icon('settings', 13) %> <%= _t('Approval settings') %></a><% } %>
+    <% if (isSuper) { %><% if (canOpen('/users')) { %><a class="chip" href="/users"><%- icon('team', 13) %> <%= _t('Users') %></a><% } %>
+    <% if (canOpen('/settings')) { %><a class="chip" href="/settings?tab=security"><%- icon('settings', 13) %> <%= _t('Approval settings') %></a><% } %><% } %>
   </div>
 </div>
 

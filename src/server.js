@@ -109,6 +109,7 @@ app.use(async (req, res, next) => {
   next();
 });
 app.use(auth.attachUser);
+app.use(require('./lib/policy').viewHelpers);
 
 // Language: what was picked in this session, then the user's saved choice, then
 // the system default. Runs before the CSRF check so its error page is translated.

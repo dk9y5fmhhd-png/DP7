@@ -99,7 +99,7 @@ async function main() {
   check('every rule names a permission that exists in the catalog', !unknown.length, some(unknown));
   const inRules = new Set(policy.RULES.flatMap((r) => [].concat(r[2] || [])));
   const sectionKeys = ['users', 'settings', 'backup'];
-  const INSIDE = ['dashboard', 'customers.all', 'vip.all', 'remarks.fake_delete', 'whatsapp.optouts']; // checked inside routes and screens
+  const INSIDE = ['dashboard', 'dashboard.queue', 'dashboard.vip', 'dashboard.totals', 'dashboard.cohorts', 'dashboard.trend', 'dashboard.followup_types', 'dashboard.top_clients', 'dashboard.followups', 'customers.all', 'vip.all', 'remarks.fake_delete', 'whatsapp.optouts']; // checked inside routes and screens
   const unused = rbac.KEYS.filter((k) => !inRules.has(k) && !sectionKeys.includes(k) && !INSIDE.includes(k));
   check('every permission in the catalog guards something', !unused.length, some(unused));
   check('an address nobody listed is not open', policy.lookup('POST', '/customers/export-everything/now') === null);
@@ -261,6 +261,9 @@ async function main() {
     if (found === 'public' || found === 'self') return true;
     return Boolean(found && (!found.need || found.need.some((k) => held.includes(k))));
   };
+  // Every link to a page of this app must be one this person can open.
+  const linksOn = (html) => [...html.matchAll(/<a\b[^>]*?\shref="(\/[^"]*)"/g)]
+    .map((m) => m[1].replace(/&amp;/g, '&').split(/[?#]/)[0]);
   const crawl = async (held) => {
     await setPerms(held);
     const bad = []; const seen = new Set(); const errors = [];
@@ -272,6 +275,9 @@ async function main() {
         const found = policy.lookup('POST', action);
         if (!allows(held, 'POST', action)) bad.push(`${url} shows ${action}`);
         else if (found && found.need) found.need.forEach((k) => seen.add(k));
+      }
+      for (const href of linksOn(res.text)) {
+        if (!allows(held, 'GET', href)) bad.push(`${url} links to ${href.replace(/mx_\w+/, ':name')}`);
       }
       for (const [re, key] of MARKERS) {
         if (!re.test(res.text)) continue;
@@ -286,6 +292,30 @@ async function main() {
   const viewOnly = await crawl(views);
   check(`every page opened with "View" only shows no action button (${views.length} pages)`, !viewOnly.bad.length && !viewOnly.errors.length, some([...viewOnly.bad, ...viewOnly.errors]));
 
+  const alone = [];
+  for (const view of views) {
+    const got = await crawl([view]);
+    alone.push(...got.bad, ...got.errors);
+  }
+  const uniq = [...new Set(alone)];
+  fs.writeFileSync(path.join(require('os').tmpdir(), 'rbac-links.txt'), uniq.join('\n'));
+  check('a role with a single page sees no link or button leading elsewhere it cannot go', !uniq.length, some(uniq));
+
+  console.log('--- dashboard sections');
+  const boxes = { queue: "Today&#39;s calling queue", vip: 'VIP customers (by count)', totals: 'Total clients', cohorts: 'Retention by habit group',
+    trend: 'Activity trend', followup_types: 'Follow-up types', top_clients: 'Top clients', followups: 'Recent follow-ups' };
+  const heading = (html, text) => html.includes(text) || html.includes(text.replace('&#39;', "'"));
+  const wrongBoxes = [];
+  for (const key of [null, ...Object.keys(boxes)]) {
+    await setPerms(key ? ['dashboard', `dashboard.${key}`] : ['dashboard']);
+    const html = (await s.req('/')).text;
+    for (const [other, text] of Object.entries(boxes)) {
+      if (heading(html, text) !== (other === key)) wrongBoxes.push(`[${key || 'none'}] ${other} ${other === key ? 'missing' : 'shown'}`);
+    }
+    if (key !== 'top_clients' && key !== 'followups' && html.includes('mx_own')) wrongBoxes.push(`[${key || 'none'}] customer name sent`);
+  }
+  check('each dashboard box shows only with its own permission (and its data is not sent otherwise)', !wrongBoxes.length, some(wrongBoxes));
+
   const badAll = []; const errorsAll = []; const missing = [];
   const actions = rbac.GRANTABLE.filter((k) => !views.includes(k) && !['customers.all', 'vip.all'].includes(k));
   // Buttons that only exist after a preview step, or have no button of their own.
@@ -295,7 +325,7 @@ async function main() {
     const got = await crawl(held);
     badAll.push(...got.bad.map((x) => `[${key}] ${x}`));
     errorsAll.push(...got.errors);
-    if (!got.seen.has(key) && !NO_BUTTON_AT_REST.includes(key)) missing.push(key);
+    if (!got.seen.has(key) && !NO_BUTTON_AT_REST.includes(key) && !key.startsWith('dashboard.')) missing.push(key);
   }
   check(`each of ${actions.length} actions: no page shows a button it should not`, !badAll.length, some(badAll));
   check('  and its own button appears when the permission is given', !missing.length, some(missing));

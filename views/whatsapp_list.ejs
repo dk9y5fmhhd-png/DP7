@@ -16,7 +16,7 @@
     <div class="sub"><%= tab === 'inbox' ? _t('Chats where the customer has replied.') : _t('All messages, newest first.') %> <%= _t('To start a chat, use the WhatsApp button on a customer.') %></div>
   </div>
   <div class="page-actions">
-    <% if (isAdmin) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a>
+    <% if (isAdmin) { %><% if (canOpen('/settings')) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
     <% } else if (can('mycalls')) { %><a class="btn" href="/calling/my"><%- icon('left', 13) %> <%= _t('My Calls') %></a><% } %>
   </div>
 </div>

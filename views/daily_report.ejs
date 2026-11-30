@@ -12,8 +12,8 @@
       <input type="date" name="d" value="<%= date %>" style="min-height:28px;font-size:12px">
       <button class="chip" type="submit"><%- icon('search', 13) %> <%= _t('View') %></button>
     </form>
-    <a class="chip" href="/calling/due"><%- icon('phone', 13) %> <%= _t('Follow-ups Due') %></a>
-    <a class="chip" href="/users"><%- icon('users', 13) %> <%= _t('Callers') %></a>
+    <% if (canOpen('/calling/due')) { %><a class="chip" href="/calling/due"><%- icon('phone', 13) %> <%= _t('Follow-ups Due') %></a><% } %>
+    <% if (canOpen('/users')) { %><a class="chip" href="/users"><%- icon('users', 13) %> <%= _t('Callers') %></a><% } %>
   </div>
 </div>
 

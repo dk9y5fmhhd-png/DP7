@@ -12,7 +12,7 @@
        href="/followups?from=<%= today %>&to=<%= today %>"><%= _t('Today') %></a>
     <a class="chip" href="/followups?from=<%= helpers.addDays(today, -6) %>&to=<%= today %>"><%= _t('Last 7 days') %></a>
     <a class="chip" href="/followups?from=<%= helpers.addDays(today, -29) %>&to=<%= today %>"><%= _t('Last 30 days') %></a>
-    <a class="chip" href="/daily"><%- icon('day', 13) %> <%= _t('Caller Daily') %></a>
+    <% if (canOpen('/daily')) { %><a class="chip" href="/daily"><%- icon('day', 13) %> <%= _t('Caller Daily') %></a><% } %>
   </div>
 </div>
 

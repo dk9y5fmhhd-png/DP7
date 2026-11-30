@@ -1,9 +1,22 @@
-// Roles screen: keeps the ticks consistent while editing. The server applies
-// the same rule when saving (an action without its page is dropped).
+// Roles screen: role picker, module tabs, and ticks that stay consistent while
+// editing. The server applies the same rule when saving.
 (function () {
-  var form = document.querySelector('[data-module]');
+  var picker = document.getElementById('rolePick');
+  var form = document.getElementById('roleForm');
+  var dirty = false;
+  if (picker) {
+    var shown = picker.value;
+    picker.addEventListener('change', function () {
+      if (dirty && !window.confirm(picker.getAttribute('data-leave') || 'Leave without saving your changes?')) {
+        picker.value = shown;
+        return;
+      }
+      dirty = false;
+      picker.form.submit();
+    });
+  }
   if (!form) return;
-  form = form.closest('form');
+
   var boxes = Array.prototype.slice.call(form.querySelectorAll('input[name="perm"]'));
   var byKey = {};
   boxes.forEach(function (b) { byKey[b.value] = b; });
@@ -37,16 +50,41 @@
       });
     }
   }
+  var panels = Array.prototype.slice.call(form.querySelectorAll('[data-module]'));
+  var tabs = Array.prototype.slice.call(form.querySelectorAll('[data-tab]'));
   function counts() {
-    Array.prototype.forEach.call(form.querySelectorAll('[data-module]'), function (m) {
+    panels.forEach(function (m) {
       var all = m.querySelectorAll('input[name="perm"]');
       var on = m.querySelectorAll('input[name="perm"]:checked');
-      m.querySelector('[data-count]').textContent = all.length ? on.length + ' / ' + all.length : '';
+      form.querySelector('[data-count-for="' + m.getAttribute('data-module') + '"]').textContent = on.length + '/' + all.length;
     });
   }
+  // One module at a time; all stay in the form, so Save keeps every tab.
+  function show(key) {
+    if (!panels.some(function (m) { return m.getAttribute('data-module') === key; })) key = panels[0].getAttribute('data-module');
+    panels.forEach(function (m) { m.hidden = m.getAttribute('data-module') !== key; });
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === key;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    try { window.sessionStorage.setItem('roleTab', key); } catch (e) { /* private mode */ }
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-tab')); }); });
+  var remembered = '';
+  try { remembered = window.sessionStorage.getItem('roleTab') || ''; } catch (e) { /* private mode */ }
+  show(remembered);
+
+  function changed() {
+    dirty = true;
+    var note = document.querySelector('[data-unsaved]');
+    if (note) note.hidden = false;
+  }
+  form.addEventListener('input', changed);
 
   form.addEventListener('change', function (e) {
     var b = e.target;
+    changed();
     if (b.name !== 'perm') return;
     if (b.checked) tickNeeds(b); else dropOrphans();
     counts();
@@ -58,6 +96,7 @@
     var mine = (all || none).closest('[data-module]').querySelectorAll('input[name="perm"]');
     Array.prototype.forEach.call(mine, function (b) { b.checked = Boolean(all); });
     if (all) Array.prototype.forEach.call(mine, tickNeeds); else dropOrphans();
+    changed();
     counts();
   });
   counts();

@@ -31,7 +31,7 @@ router.get('/', async (req, res, next) => {
       fcmKey,
       notifyEvents: require('../lib/notify').EVENTS,
       roles: await rbac.roles(),
-      modules: rbac.MODULES,
+      modules: rbac.MODULES.map((m) => ({ ...m, rows: rbac.rows(m) })),
       editRole: String(req.query.role || ''),
       // Security tab: "who approves" is the HR role's "Approve logins".
       hrApproves: rbac.has(((await rbac.role('hr')) || {}).permissions || [], 'approvals.decide'),

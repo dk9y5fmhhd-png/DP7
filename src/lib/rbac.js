@@ -30,13 +30,24 @@ const vipPage = (key, label) => ({
 
 const MODULES = [
   { key: 'retention', label: 'Retention', pages: [
-    { key: 'dashboard', label: 'Dashboard', actions: [] },
+    // Each box on the dashboard is its own permission; the quick links on it
+    // follow the access to the page they open.
+    { key: 'dashboard', label: 'Dashboard', actions: [
+      A('dashboard.queue', "Section: Today's calling queue", { needs: ['dashboard'] }),
+      A('dashboard.vip', "Section: VIP customer counts", { needs: ['dashboard'] }),
+      A('dashboard.totals', "Section: Client totals", { needs: ['dashboard'] }),
+      A('dashboard.cohorts', "Section: Retention by habit group", { needs: ['dashboard'] }),
+      A('dashboard.trend', "Section: Activity trend", { needs: ['dashboard'] }),
+      A('dashboard.followup_types', "Section: Follow-up types", { needs: ['dashboard'] }),
+      A('dashboard.top_clients', "Section: Top clients", { needs: ['dashboard'] }),
+      A('dashboard.followups', "Section: Recent follow-ups", { needs: ['dashboard'] }),
+    ] },
     { key: 'customers', label: 'Customers', actions: [
-      A('customers.all', 'See ALL customers (not only their own)', { scope: true }),
+      A('customers.all', 'See ALL customers (not only their own)', { scope: true, needs: ['customers'] }),
       A('customers.assign', 'Assign / unassign caller', { needs: ALL }),
-      A('customers.flag', 'Mark Do Not Contact', { needs: ALL }),
+      A('customers.flag', 'Mark Do Not Contact', { col: 'edit', short: 'Do Not Contact', needs: ALL }),
       A('customers.sync', 'Sync from deposits', { needs: ALL }),
-      A('customers.delete', 'Delete customers (one or selected)', { needs: ALL, danger: true }),
+      A('customers.delete', 'Delete customers (one or selected)', { col: 'delete', short: 'One or selected', needs: ALL, danger: true }),
       A('customers.delete_all', 'Delete ALL customers / all data', { needs: ALL, danger: true }),
     ] },
     { key: 'newclients', label: 'New Clients', actions: [] },
@@ -46,20 +57,20 @@ const MODULES = [
     { key: 'calls', label: 'Call Log', actions: [] },
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
-      A('remarks.add', 'Save a remark', { needsAny: [...CALL_PAGES, 'followups'] }),
+      A('remarks.add', 'Save a remark', { col: 'add', short: 'Remark', needsAny: [...CALL_PAGES, 'followups'] }),
       A('remarks.fake_delete', 'Use the "Fake" remark (permanently deletes the customer)', { needs: ['remarks.add'], danger: true }),
     ] },
     { key: 'whatsapp', label: 'WhatsApp inbox', actions: [
       A('whatsapp.send', 'Send messages and reply', { needs: ['whatsapp'] }),
     ] },
     { key: 'whatsapp.templates', label: 'WhatsApp message templates', actions: [
-      A('whatsapp.templates.save', 'Add / edit templates', { needs: ['whatsapp.templates'] }),
-      A('whatsapp.templates.delete', 'Delete templates', { needs: ['whatsapp.templates'], danger: true }),
+      A('whatsapp.templates.save', 'Add / edit templates', { col: 'edit', short: 'Add and edit', needs: ['whatsapp.templates'] }),
+      A('whatsapp.templates.delete', 'Delete templates', { col: 'delete', short: 'Template', needs: ['whatsapp.templates'], danger: true }),
     ] },
     { key: 'upload', label: 'Daily Upload', actions: [
       A('upload.customers', 'Upload new customers', { needs: ['upload'] }),
       A('upload.deposits', 'Upload deposits', { needs: ['upload'] }),
-      A('upload.clear', 'Delete uploaded data', { needs: ['upload'], danger: true }),
+      A('upload.clear', 'Delete uploaded data', { col: 'delete', short: 'Uploaded data', needs: ['upload'], danger: true }),
     ] },
   ] },
   { key: 'vip', label: 'VIP', pages: [
@@ -72,8 +83,8 @@ const MODULES = [
   ] },
   { key: 'data', label: 'Data', pages: [
     { key: 'adddata', label: 'Add Data', actions: [
-      A('adddata.save', 'Add deposits (file or paste)', { needs: ['adddata'] }),
-      A('adddata.delete_day', 'Delete a whole day', { needs: ['adddata'], danger: true }),
+      A('adddata.save', 'Add deposits (file or paste)', { col: 'add', short: 'Deposits', needs: ['adddata'] }),
+      A('adddata.delete_day', 'Delete a whole day', { col: 'delete', short: 'Whole day', needs: ['adddata'], danger: true }),
     ] },
   ] },
   { key: 'reports', label: 'Reports', pages: [
@@ -87,13 +98,13 @@ const MODULES = [
   { key: 'hr', label: 'HR', pages: [
     { key: 'hr_report', label: 'Staff Activity', actions: [] },
     { key: 'wa_numbers', label: 'WhatsApp numbers', actions: [
-      A('wa_numbers.add', 'Add a number', { needs: ['wa_numbers'] }),
-      A('wa_numbers.edit', 'Edit a number and who may send', { needs: ['wa_numbers'] }),
+      A('wa_numbers.add', 'Add a number', { col: 'add', short: 'Number', needs: ['wa_numbers'] }),
+      A('wa_numbers.edit', 'Edit a number and who may send', { col: 'edit', short: 'Number', needs: ['wa_numbers'] }),
       A('wa_numbers.link', 'Link (QR), reconnect and log out', { needs: ['wa_numbers'] }),
-      A('wa_numbers.delete', 'Remove a number', { needs: ['wa_numbers'], danger: true }),
+      A('wa_numbers.delete', 'Remove a number', { col: 'delete', short: 'Number', needs: ['wa_numbers'], danger: true }),
       A('whatsapp.optouts', 'See the do-not-contact list', { needs: ['wa_numbers'] }),
-      A('whatsapp.optouts.add', 'Block a number', { needs: ['whatsapp.optouts'] }),
-      A('whatsapp.optouts.remove', 'Unblock a number', { needs: ['whatsapp.optouts'], danger: true }),
+      A('whatsapp.optouts.add', 'Block a number', { col: 'add', short: 'Block', needs: ['whatsapp.optouts'] }),
+      A('whatsapp.optouts.remove', 'Unblock a number', { col: 'delete', short: 'Unblock', needs: ['whatsapp.optouts'], danger: true }),
     ] },
     { key: 'wa_history', label: 'WhatsApp history (read only, no VIP)', actions: [] },
     { key: 'approvals', label: 'Login Approvals', actions: [
@@ -104,7 +115,7 @@ const MODULES = [
   { key: 'admin', label: 'Admin', pages: [
     { key: 'daily', label: 'Caller Daily', actions: [] },
     { key: 'followups', label: 'Remarks Report', actions: [
-      A('followups.delete', 'Delete remarks', { needs: ['followups'], danger: true }),
+      A('followups.delete', 'Delete remarks', { col: 'delete', short: 'Remark', needs: ['followups'], danger: true }),
     ] },
     { key: 'assign', label: 'Assignment', actions: [
       A('assign.manual', 'Assign new IDs by hand', { needs: ['assign'] }),
@@ -123,6 +134,31 @@ const MODULES = [
     { key: 'backup', label: 'Backup', superOnly: true, actions: [] },
   ] },
 ];
+
+/* Rows of the Roles screen: one per page, with View / Add / Edit / Delete
+   columns; actions that are none of those go under "Other actions". The
+   do-not-contact list gets a row of its own although it opens from the
+   WhatsApp numbers page. */
+const OWN_ROW = { 'whatsapp.optouts': 'Do-not-contact list' };
+
+function rows(module) {
+  return module.pages.flatMap((page) => {
+    const row = (label, view, actions) => ({
+      label, view, superOnly: Boolean(page.superOnly),
+      add: actions.filter((a) => a.col === 'add'),
+      edit: actions.filter((a) => a.col === 'edit'),
+      delete: actions.filter((a) => a.col === 'delete'),
+      other: actions.filter((a) => !a.col),
+    });
+    const separate = page.actions.filter((a) => Object.keys(OWN_ROW).some((k) => a.key === k || a.key.startsWith(`${k}.`)));
+    const view = page.virtual ? null : { key: page.key, label: page.label };
+    return [
+      row(page.label, view, page.actions.filter((a) => !separate.includes(a))),
+      ...Object.entries(OWN_ROW).filter(([k]) => separate.some((a) => a.key === k)).map(([k, label]) => row(
+        label, separate.find((a) => a.key === k), separate.filter((a) => a.key.startsWith(`${k}.`)))),
+    ];
+  });
+}
 
 // The same catalog as one flat list.
 const PERMISSIONS = MODULES.flatMap((m) => m.pages.flatMap((p) => [
@@ -302,7 +338,7 @@ async function holders(key) {
 }
 
 module.exports = {
-  MODULES, PERMISSIONS, KEYS, GRANTABLE, ALL_PAGES, satisfied,
+  MODULES, rows, PERMISSIONS, KEYS, GRANTABLE, ALL_PAGES, satisfied,
   roles, role, invalidate, permissionsFor, has, extraRoles,
   createRole, updateRole, deleteRole, setExtraRoles, signOut, holders,
 };

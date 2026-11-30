@@ -7,20 +7,21 @@
       <%= _t('{today} · active window {windowDays} days', { today: (helpers.prettyDateLong(data.today)), windowDays: (data.windowDays) }) %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/add-data"><%- icon('plus', 13) %> <%= _t('Add data') %></a>
-    <a class="chip" href="/reports"><%- icon('list', 13) %> <%= _t('Client reports') %></a>
-    <a class="chip" href="/new-clients"><%- icon('day', 13) %> <%= _t('New clients') %></a>
-    <a class="chip" href="/reports/weekly"><%- icon('week', 13) %> <%= _t('This week') %></a>
+    <% if (can('adddata')) { %><a class="chip" href="/add-data"><%- icon('plus', 13) %> <%= _t('Add data') %></a><% } %>
+    <% if (can('reports')) { %><a class="chip" href="/reports"><%- icon('list', 13) %> <%= _t('Client reports') %></a><% } %>
+    <% if (can('newclients')) { %><a class="chip" href="/new-clients"><%- icon('day', 13) %> <%= _t('New clients') %></a><% } %>
+    <% if (can('weekly_report')) { %><a class="chip" href="/reports/weekly"><%- icon('week', 13) %> <%= _t('This week') %></a><% } %>
   </div>
 </div>
 
 
 <% if (data.crm && data.crm.total) { %>
   <div class="grid-2">
+    <% if (can('dashboard.queue')) { %>
     <div class="card">
       <div class="card-header">
         <h3><%- icon('alert', 15) %> <%= _t('Today\'s calling queue') %></h3>
-        <a href="/calling" class="tiny" style="margin-left:auto"><%= _t('Calling list →') %></a>
+        <% if (can('priority')) { %><a href="/calling" class="tiny" style="margin-left:auto"><%= _t('Calling list →') %></a><% } %>
       </div>
       <div class="card-body">
         <div class="stat-grid" style="margin-bottom:0">
@@ -42,8 +43,10 @@
           </div>
         </div>
         <div class="chips" style="margin-top:14px">
+          <% if (can('due')) { %>
           <a class="chip <%= data.crm.overdue ? 'on' : '' %>" href="/calling/due"> <%- _th('Overdue <strong>{overdue}</strong>', { overdue: (data.crm.overdue) }) %>
           </a>
+          <% } else { %><span class="chip"><%- _th('Overdue <strong>{overdue}</strong>', { overdue: (data.crm.overdue) }) %></span><% } %>
           <span class="chip"><%- _th('Due today <strong>{dueNow}</strong>', { dueNow: (data.crm.dueNow) }) %></span>
           <span class="chip"><%- _th('Total pending <strong>{pendingNow}</strong>', { pendingNow: (data.crm.pendingNow) }) %></span>
           <span class="chip"><%- _th('Scheduled ahead <strong>{snoozed}</strong>', { snoozed: (data.crm.snoozed) }) %></span>
@@ -52,11 +55,13 @@
           <%- _th('<strong>{free}</strong> customers have no caller — assign them from the Customers page.', { free: (data.crm.free) }) %> </p>
       </div>
     </div>
+    <% } %>
 
+    <% if (can('dashboard.vip')) { %>
     <div class="card">
       <div class="card-header">
         <h3><%- icon('award', 15) %><%= _t('VIP customers (by count)') %></h3>
-        <a href="/customers?vip=vip" class="tiny" style="margin-left:auto"><%= _t('Customers →') %></a>
+        <% if (can('customers')) { %><a href="/customers?vip=vip" class="tiny" style="margin-left:auto"><%= _t('Customers →') %></a><% } %>
       </div>
       <div class="card-body">
         <div class="stat-grid" style="margin-bottom:0">
@@ -72,9 +77,11 @@
         </div>
       </div>
     </div>
+    <% } %>
   </div>
 <% } %>
 
+<% if (can('dashboard.totals')) { %>
 <div class="stat-grid">
   <div class="stat">
     <div class="label"><%= _t('Total clients') %></div>
@@ -107,7 +114,9 @@
     <div class="hint"><%= _t('same number, 2+ usernames') %></div>
   </div>
 </div>
+<% } %>
 
+<% if (can('dashboard.cohorts')) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('clock', 15) %> <%= _t('Retention by habit group') %></h3>
@@ -139,8 +148,10 @@
     </div>
   </div>
 </div>
+<% } %>
 
 <div class="grid-2">
+    <% if (can('dashboard.trend')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('list', 15) %> <%= _t('Activity trend') %></h3>
@@ -169,7 +180,9 @@
       <% } %>
     </div>
   </div>
+    <% } %>
 
+    <% if (can('dashboard.followup_types')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('phone', 15) %> <%= _t('Follow-up types') %></h3>
@@ -193,13 +206,15 @@
       <% } %>
     </div>
   </div>
+    <% } %>
 </div>
 
 <div class="grid-2">
+    <% if (can('dashboard.top_clients')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('money', 15) %> <%= _t('Top clients') %></h3>
-      <a href="/reports/level" class="tiny" style="margin-left:auto"><%= _t('Full level report →') %></a>
+      <% if (can('level_report')) { %><a href="/reports/level" class="tiny" style="margin-left:auto"><%= _t('Full level report →') %></a><% } %>
     </div>
     <div class="table-wrapper">
       <table>
@@ -220,11 +235,13 @@
       </table>
     </div>
   </div>
+    <% } %>
 
+    <% if (can('dashboard.followups')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('phone', 15) %> <%= _t('Recent follow-ups') %></h3>
-      <a href="/followups" class="tiny" style="margin-left:auto"><%= _t('All →') %></a>
+      <% if (can('followups')) { %><a href="/followups" class="tiny" style="margin-left:auto"><%= _t('All →') %></a><% } %>
     </div>
     <div class="table-wrapper">
       <table>
@@ -247,7 +264,12 @@
       </table>
     </div>
   </div>
+    <% } %>
 </div>
+
+<% if (!['queue', 'vip', 'totals', 'cohorts', 'trend', 'followup_types', 'top_clients', 'followups'].some(function (k) { return can('dashboard.' + k); })) { %>
+  <div class="card"><div class="empty"><%= _t('No dashboard section is turned on for your role.') %></div></div>
+<% } %>
 
 <%- include('partials/foot') %>
 

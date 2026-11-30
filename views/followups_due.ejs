@@ -6,8 +6,8 @@
     <div class="sub"><%= _t('How much each caller has pending, and who has gone overdue — at a glance.') %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/calls"><%- icon('clock', 13) %> <%= _t('Call Log') %></a>
-    <a class="chip" href="/calling"><%- icon('list', 13) %> <%= _t('Calling List') %></a>
+    <% if (canOpen('/calls')) { %><a class="chip" href="/calls"><%- icon('clock', 13) %> <%= _t('Call Log') %></a><% } %>
+    <% if (canOpen('/calling')) { %><a class="chip" href="/calling"><%- icon('list', 13) %> <%= _t('Calling List') %></a><% } %>
   </div>
 </div>
 
@@ -108,7 +108,7 @@
         <% } %>
         <% overdueRows.forEach(function (r) { %>
           <tr>
-            <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a></td>
+            <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
             <td class="num nowrap"><%= mask(r.mobile) %></td>
             <td class="tiny"><%= r.caller_name %></td>
             <td><span class="badge <%= r.priority === 'P1' ? 'badge-danger' : 'badge-neutral' %>"><%= r.priority %></span></td>
