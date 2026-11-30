@@ -188,17 +188,6 @@ router.post('/all-fresh', async (req, res, next) => {
  * 3. Excel — template, import, preview, apply
  * ------------------------------------------------------------------ */
 
-router.get('/template', async (req, res, next) => {
-  try {
-    const buf = await A.buildTemplate();
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="dp7-assign-template.xlsx"');
-    res.send(Buffer.from(buf));
-  } catch (err) {
-    next(err);
-  }
-});
-
 router.post('/import', upload.single('file'), async (req, res, next) => {
   try {
     if (!auth.verifyCsrf(req)) return auth.rejectCsrf(res);

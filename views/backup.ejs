@@ -3,7 +3,7 @@
 <div class="page-head">
   <div class="titles">
     <h1><%= _t('Backup') %></h1>
-    <div class="sub"><%= _t('Customer data cannot be downloaded or exported.') %></div>
+    <div class="sub"><%= _t('Nothing can be downloaded from the CRM, by any role.') %></div>
   </div>
 </div>
 
@@ -31,15 +31,12 @@
 </div>
 
 <div class="card">
-  <div class="card-header"><h3><%- icon('download', 15) %> <%= _t('Settings backup') %></h3>
+  <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t('Backup') %></h3>
     <span class="muted tiny" style="margin-left:auto"> <%= _t('Data range: {n} → {n2}', { n: (stats.first_date ? helpers.prettyDate(stats.first_date) : '—'), n2: (stats.last_date ? helpers.prettyDate(stats.last_date) : '—') }) %>
     </span>
   </div>
   <div class="card-body">
-    <div class="chips">
-      <a class="chip" href="/backup/export/settings"><%- icon('download', 13) %> <%= _t('Settings + levels (JSON)') %></a>
-    </div>
-    <p class="muted tiny" style="margin:14px 0 0"><%= _t('This file holds settings and levels only, no customer data.') %></p>
+    <p class="muted tiny" style="margin:0"><%= _t('Nothing can be downloaded from the CRM, by any role. Back up the database on the server with pg_dump.') %></p>
   </div>
 </div>
 

@@ -97,11 +97,7 @@ async function main() {
 
   // template
   const tpl = await req('/add-data/template');
-  check('Template download (.xlsx)', tpl.status === 200 && tpl.buf.length > 2000 && /spreadsheetml/.test(tpl.type || ''), `${tpl.buf.length} bytes`);
-  const tplBook = new ExcelJS.Workbook();
-  await tplBook.xlsx.load(tpl.buf);
-  const tplSheet = tplBook.worksheets[0];
-  check('Template me 4 columns', tplSheet.getRow(1).values.slice(1, 5).join(',') === 'date,username,mobile,amount');
+  check('Template download refused (no downloads at all)', tpl.status === 403);
 
   // cleanup old
   await db.query("DELETE FROM deposits WHERE username LIKE 'xl\\_test\\_%' OR username LIKE 'csv\\_test\\_%'");

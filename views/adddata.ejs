@@ -6,7 +6,7 @@
     <div class="sub"><%= _t('Upload an Excel / CSV file — or paste the rows directly. One file can hold several dates.') %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/add-data/template"><%- icon('download', 13) %> <%= _t('Excel template') %></a>
+    <span class="chip"><%- _th('Excel columns: <code>username</code>, <code>amount</code>, <code>deposit date</code>, <code>mobile</code>') %></span>
   </div>
 </div>
 
@@ -18,7 +18,7 @@
         <%- _th('<strong>This exact file was already uploaded</strong> — {n} rows on {at}. Nothing was saved, so no deposit is counted twice. To upload it again, first delete that day below.', { n: result.batchRows, at: helpers.prettyDateTime(result.batchAt) }) %>
       <% } else if (result.empty) { %>
         <strong><%= _t('No valid row found.') %></strong>
-        <% if (result.mode === 'file') { %> <%- _th('Could not read the data in this file. Download the template and use that format (columns: <code>date, username, mobile, amount</code>).') %> <% } else { %> <%- _th('Check the format: <code>username mobile amount</code>') %>
+        <% if (result.mode === 'file') { %> <%- _th('Could not read the data in this file. Use these columns: <code>date, username, mobile, amount</code>.') %> <% } else { %> <%- _th('Check the format: <code>username mobile amount</code>') %>
         <% } %>
       <% } else if (result.dryRun) { %>
         <%- _th('<strong>Preview</strong> — {totalRows} valid rows found{n}. Nothing has been saved yet. Review the list below and press <strong>Save</strong> to save.', { totalRows: (result.totalRows), n: (result.dates && result.dates.length > 1 ? _t(', across {n} different dates', { n: result.dates.length }) : '') }) %><% } else { %>
@@ -147,7 +147,7 @@
           </div>
         </div>
 
-        <p class="muted tiny" style="margin:12px 0 0"><%- _th('The easiest column names are <code>date</code>, <code>username</code>, <code>mobile</code>, <code>amount</code>. Column order can change — the header is read automatically. Need a template? Use the <strong>Excel template</strong> link above.') %></p>
+        <p class="muted tiny" style="margin:12px 0 0"><%- _th('The easiest column names are <code>date</code>, <code>username</code>, <code>mobile</code>, <code>amount</code>. Column order can change — the header is read automatically. One row per deposit — the same username can appear many times.') %></p>
       </div>
       <div class="card-footer" style="display:flex;gap:9px;justify-content:flex-end">
         <button type="submit" name="dry" value="1" class="btn"><%- icon('search', 15) %> <%= _t('Preview only') %></button>

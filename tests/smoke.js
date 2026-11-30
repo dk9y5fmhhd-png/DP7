@@ -95,7 +95,7 @@ async function main() {
     ['/users', /Existing users/i],
     ['/settings', /Level bands/i],
     ['/security', /Change password/i],
-    ['/backup', /Settings backup/i],
+    ['/backup', /Nothing can be downloaded/i],
   ];
   for (const [path, re] of pages) {
     const r = await req(path);
@@ -110,12 +110,11 @@ async function main() {
   const cohortDup = await req('/reports/weekly?dups=1');
   check('GET /reports/weekly?dups=1', cohortDup.status === 200);
 
-  // customer data cannot be exported; settings can
-  for (const p of ['/reports/export?type=client', '/reports/export?type=level', '/backup/export/deposits', '/backup/export/clients', '/backup/export/followups', '/new-clients/export', '/assign/export']) {
+  // nothing can be downloaded — not data, templates or settings
+  for (const p of ['/reports/export?type=client', '/reports/export?type=level', '/backup/export/deposits', '/backup/export/clients', '/backup/export/followups', '/backup/export/settings', '/new-clients/export', '/assign/export', '/assign/template', '/add-data/template', '/upload/template/deposits']) {
     const r = await req(p);
     check(`GET ${p} refused`, r.status === 403);
   }
-  check('GET /backup/export/settings', (await req('/backup/export/settings')).status === 200);
 
   // add data (dry run then real)
   const today = new Date().toISOString().slice(0, 10);

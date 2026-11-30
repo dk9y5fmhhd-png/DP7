@@ -1,8 +1,9 @@
 'use strict';
 
-/* Customer data cannot be downloaded or exported by anyone, Super Admin
-   included. The export code is gone; this answers the old addresses with a
-   clear message and records who tried. */
+/* Nothing can be downloaded from the CRM by anyone, Super Admin included —
+   no customer data, no templates, no settings file. The download code is
+   gone; this answers the old addresses with a clear message and records who
+   tried. */
 
 const auth = require('../auth');
 const respond = require('./respond');
@@ -14,6 +15,10 @@ const PATHS = [
   '/backup/export/deposits',
   '/backup/export/clients',
   '/backup/export/followups',
+  '/backup/export/settings',
+  '/upload/template',
+  '/add-data/template',
+  '/assign/template',
 ];
 
 async function refuse(req, res) {
@@ -21,8 +26,8 @@ async function refuse(req, res) {
   await auth.audit(req, 'export_blocked', req.originalUrl.slice(0, 200)).catch(() => null);
   return respond.fail(req, res, 403, {
     title: 'Access denied',
-    heading: 'Export is turned off',
-    message: 'Customer data cannot be downloaded or exported. This applies to every role.',
+    heading: 'Downloads are turned off',
+    message: 'Nothing can be downloaded from the CRM. This applies to every role, Super Admin included.',
   });
 }
 

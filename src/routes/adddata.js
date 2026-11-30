@@ -137,17 +137,6 @@ router.get('/', auth.requirePage('adddata'), async (req, res, next) => {
   }
 });
 
-router.get('/template', auth.requirePage('adddata'), async (req, res, next) => {
-  try {
-    const buf = await importer.buildTemplate();
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="dp7-upload-template.xlsx"');
-    res.send(Buffer.from(buf));
-  } catch (err) {
-    next(err);
-  }
-});
-
 // File upload ya paste — dono ek hi handler se
 router.post('/', auth.requirePage('adddata'), (req, res, next) => {
   upload.single('file')(req, res, async (uploadErr) => {

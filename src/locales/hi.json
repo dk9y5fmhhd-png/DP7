@@ -1547,12 +1547,22 @@
  "Export is turned off": "एक्सपोर्ट बंद है",
  "Customer data cannot be downloaded or exported. This applies to every role.": "ग्राहक डेटा डाउनलोड या एक्सपोर्ट नहीं किया जा सकता। यह हर भूमिका पर लागू है।",
  "Printing is turned off. Customer data cannot be printed or saved as PDF.": "प्रिंट बंद है। ग्राहक डेटा प्रिंट या PDF के रूप में सेव नहीं किया जा सकता।",
+ "Excel columns: <code>username</code>, <code>amount</code>, <code>deposit date</code>, <code>mobile</code>": "Excel कॉलम: <code>username</code>, <code>amount</code>, <code>deposit date</code>, <code>mobile</code>",
  "<strong>This exact file was already uploaded</strong> — {n} rows on {at}. Nothing was saved, so no deposit is counted twice. To upload it again, first delete that day below.": "<strong>यही फ़ाइल पहले ही अपलोड हो चुकी है</strong> — {at} को {n} पंक्तियाँ। कुछ भी सेव नहीं हुआ, ताकि कोई जमा दो बार न गिना जाए। दोबारा अपलोड करने के लिए पहले नीचे से वह दिन हटाएँ।",
+ "Could not read the data in this file. Use these columns: <code>date, username, mobile, amount</code>.": "इस फ़ाइल का डेटा नहीं पढ़ा जा सका। ये कॉलम रखें: <code>date, username, mobile, amount</code>।",
  "· {n} customers": "· {n} ग्राहक",
  "Total in file": "फ़ाइल में कुल",
  "Saved to CRM": "CRM में सेव",
  "matches the file": "फ़ाइल से मेल खाता है",
  "does not match the file": "फ़ाइल से मेल नहीं खाता",
  "Warning": "चेतावनी",
- "This file was already uploaded — Save will be refused": "यह फ़ाइल पहले ही अपलोड हो चुकी है — सेव नहीं होगा"
+ "This file was already uploaded — Save will be refused": "यह फ़ाइल पहले ही अपलोड हो चुकी है — सेव नहीं होगा",
+ "The easiest column names are <code>date</code>, <code>username</code>, <code>mobile</code>, <code>amount</code>. Column order can change — the header is read automatically. One row per deposit — the same username can appear many times.": "सबसे आसान कॉलम नाम हैं <code>date</code>, <code>username</code>, <code>mobile</code>, <code>amount</code>। कॉलम का क्रम बदल सकता है — हेडर अपने-आप पढ़ा जाता है। हर जमा की एक पंक्ति — एक ही यूज़रनेम कई बार आ सकता है।",
+ "Excel columns: <code>username</code>, <code>caller</code>": "Excel कॉलम: <code>username</code>, <code>caller</code>",
+ "Nothing can be downloaded from the CRM, by any role.": "CRM से कुछ भी डाउनलोड नहीं किया जा सकता, किसी भी भूमिका से।",
+ "Nothing can be downloaded from the CRM, by any role. Back up the database on the server with pg_dump.": "CRM से कुछ भी डाउनलोड नहीं किया जा सकता, किसी भी भूमिका से। डेटाबेस का बैकअप सर्वर पर pg_dump से लें।",
+ "Columns: <code>username</code>, <code>mobile</code>, <code>registration date</code>, <code>caller</code>": "कॉलम: <code>username</code>, <code>mobile</code>, <code>registration date</code>, <code>caller</code>",
+ "Columns: <code>username</code>, <code>transaction id</code>, <code>deposit date</code>, <code>amount</code>, <code>status</code>": "कॉलम: <code>username</code>, <code>transaction id</code>, <code>deposit date</code>, <code>amount</code>, <code>status</code>",
+ "Downloads are turned off": "डाउनलोड बंद हैं",
+ "Nothing can be downloaded from the CRM. This applies to every role, Super Admin included.": "CRM से कुछ भी डाउनलोड नहीं किया जा सकता। यह हर भूमिका पर लागू है, सुपर एडमिन पर भी।"
 }

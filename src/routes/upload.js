@@ -62,21 +62,6 @@ router.get('/', auth.requirePage('upload'), async (req, res, next) => {
   }
 });
 
-/* ------------------------------ templates ------------------------------ */
-
-router.get('/template/:kind', auth.requirePage('upload'), async (req, res, next) => {
-  try {
-    const kind = req.params.kind;
-    if (!['customers', 'deposits'].includes(kind)) return res.status(404).end();
-    const buf = await sheet.buildTemplate(kind);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="dp7-${kind}-template.xlsx"`);
-    res.send(Buffer.from(buf));
-  } catch (err) {
-    next(err);
-  }
-});
-
 /* ------------------------------ clear uploaded data ------------------------------ */
 // Galat file upload ho jaye (jaise summary ki jagah transaction) to pehle saaf split it:
 router.post('/clear', auth.requireSuperAdmin, async (req, res, next) => {

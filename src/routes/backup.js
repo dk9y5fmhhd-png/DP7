@@ -30,22 +30,6 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-// Settings and levels only. Customer data cannot be downloaded (see lib/no-export).
-router.get('/export/settings', async (req, res, next) => {
-  try {
-    const cfg = await settings.all();
-    // Secrets never leave the system in an export.
-    for (const key of Object.keys(cfg)) if (key === 'delete_pin' || key.startsWith('telecmi_')) delete cfg[key];
-    const levels = await settings.levels();
-    await auth.audit(req, 'export', 'settings');
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="dp7-settings-${D.todayISO()}.json"`);
-    return res.send(JSON.stringify({ settings: cfg, levels }, null, 2));
-  } catch (err) {
-    next(err);
-  }
-});
-
 router.post('/delete-day', async (req, res, next) => {
   try {
     const playDate = req.body.play_date;
