@@ -34,15 +34,17 @@ const PAGES = [
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
   { key: 'hr_report', label: 'Staff Activity', url: '/hr', icon: 'users', group: 'hr', hrOnly: true },
+  { key: 'wa_numbers', label: 'WhatsApp numbers', url: '/whatsapp/numbers', icon: 'whatsapp', group: 'hr', hrOnly: true },
   { key: 'security', label: 'Security', url: '/security', icon: 'shield', group: 'account' },
 ];
 
-// HR sees staff activity only — never customers, deposits or settings.
-const HR_PAGES = ['hr_report', 'security'];
+// HR sees staff activity and manages the company WhatsApp numbers — never
+// customers, deposits or settings.
+const HR_PAGES = ['hr_report', 'wa_numbers', 'security'];
 
 // Anything an HR session may open. Everything else is refused in server.js,
 // so a route that forgets its own check still cannot leak data to HR.
-const HR_PATHS = /^\/(hr(\/.*)?|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+const HR_PATHS = /^\/(hr(\/.*)?|whatsapp\/numbers(\/.*)?|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
 
 const ROLES = ['admin', 'super_admin', 'hr'];
 const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };
@@ -183,7 +185,7 @@ function hrFence(req, res, next) {
   return respond.fail(req, res, 403, {
     title: 'Access denied',
     heading: 'Access denied',
-    message: 'The HR account can only open the Staff Activity report.',
+    message: 'The HR account can only open Staff Activity and WhatsApp numbers.',
   });
 }
 

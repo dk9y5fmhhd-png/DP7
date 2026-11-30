@@ -12,11 +12,11 @@
     <div class="sub"><%= _t('Company phones linked by QR code. This is an unofficial connection: WhatsApp can restrict or ban a number, so keep the daily limit low.') %></div>
   </div>
   <div class="page-actions">
-    <a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a>
+    <% if (!isHr) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
     <button type="button" class="btn btn-primary" data-open="numNew"><%- icon('plus', 14) %> <%= _t('Add a number') %></button>
   </div>
 </div>
-<%- include('partials/wa_tabs') %>
+<% if (!isHr) { %><%- include('partials/wa_tabs') %><% } %>
 
 <% if (!configured) { %>
   <div class="flash flash-error"><span><%- _th('<strong>WA_INTERNAL_TOKEN is not set</strong> — the WhatsApp service cannot be used yet.') %></span></div>
@@ -79,6 +79,7 @@
   </div>
 <% } %>
 
+<% if (!isHr) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('alert', 15) %> <%= _t('Do-not-contact list') %></h3>
@@ -112,6 +113,8 @@
     </div>
   <% } %>
 </div>
+
+<% } %>
 
 <%- include('partials/wa_number_dialog', { n: null }) %>
 <% numbers.forEach(function (n) { %><%- include('partials/wa_number_dialog', { n: n }) %><% }); %>

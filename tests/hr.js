@@ -105,8 +105,8 @@ async function main() {
   check('Staff Activity opens', r.status === 200);
   check('  shows the employee and their calls', r.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(r.text));
   check('  shows no customer usernames', !r.text.includes('hrtest_cust'));
-  check('  menu has only Staff Activity and Security',
-    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /security');
+  check('  menu has only Staff Activity, WhatsApp numbers and Security',
+    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /security');
   check('  no date picker or earlier days', !/name="d"|Previous day|last 7 days/i.test(r.text));
   const old = await h.req('/hr?d=2026-01-05');
   check('  an earlier date in the address still shows today',
@@ -115,7 +115,7 @@ async function main() {
   check('Security page opens', (await h.req('/security')).status === 200);
 
   const closed = ['/customers', '/customers/hrtest_cust', '/calling', '/calling/my', '/calls', '/new-clients',
-    '/vip/vip', '/whatsapp', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
+    '/vip/vip', '/whatsapp', '/whatsapp/history', '/whatsapp/templates', '/whatsapp/customer/hrtest_cust', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
     '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup', '/approvals',
     '/HR/../customers', '//customers', '/hrx'];
   const open = [];
@@ -127,6 +127,33 @@ async function main() {
   const ht = csrf((await h.req('/hr')).text);
   const write = await h.post('/customers/assign', { username: 'x', caller_id: '1' }, ht);
   check('HR cannot post to admin actions', write.status === 403);
+
+  console.log('--- HR manages WhatsApp numbers');
+  await db.query("DELETE FROM whatsapp_sessions WHERE label LIKE 'T HR phone%'");
+  await db.query("INSERT INTO whatsapp_opt_outs (number, source) VALUES ('919876512345', 'manual') ON CONFLICT DO NOTHING").catch(() => null);
+  let w = await h.req('/whatsapp/numbers');
+  check('HR opens WhatsApp numbers', w.status === 200 && /Add a number/.test(w.text));
+  check('  no do-not-contact list (customer numbers), no inbox / templates tabs, no Settings link',
+    !/Do-not-contact list|12345|href="\/whatsapp\/templates"|href="\/whatsapp"|href="\/settings"/.test(w.text));
+  const wt = csrf(w.text);
+  await h.post('/whatsapp/numbers', { label: 'T HR phone 1', daily_cap: '120' }, wt);
+  const num = await db.row("SELECT id, daily_cap, created_by FROM whatsapp_sessions WHERE label = 'T HR phone 1' AND deleted_at IS NULL");
+  const hrId = (await db.row("SELECT id FROM users WHERE login_id = 't_hr'")).id;
+  check('HR adds a number', num && num.daily_cap === 120 && num.created_by === hrId);
+  await h.post(`/whatsapp/numbers/${num.id}`, { label: 'T HR phone 1b', daily_cap: '90', user_id: String(staff.id) }, wt);
+  const upd = await db.row('SELECT label, daily_cap FROM whatsapp_sessions WHERE id = $1', [num.id]);
+  const who = await db.value('SELECT COUNT(*)::int FROM whatsapp_session_users WHERE session_id = $1 AND user_id = $2', [num.id, staff.id]);
+  check('HR edits it and picks who may send', upd.label === 'T HR phone 1b' && upd.daily_cap === 90 && who === 1);
+  check('HR opens the QR link page', (await h.req(`/whatsapp/numbers/${num.id}/link`)).status === 200);
+  check('HR cannot touch the do-not-contact list', (await h.post('/whatsapp/opt-outs', { number: '919876500099' }, wt)).status === 403);
+  check('HR cannot add message templates', (await h.post('/whatsapp/templates', { name: 'x', language: 'en', body: 'x' }, wt)).status === 403);
+  check('Adding a number is in the audit log', Number(await db.value(
+    "SELECT COUNT(*)::int FROM audit_log WHERE action = 'whatsapp_number_add' AND login_id = 't_hr'")) >= 1);
+  const sw = await sa.req('/whatsapp/numbers');
+  check('Super Admin still sees the full page', /Do-not-contact list/.test(sw.text) && sw.text.includes('T HR phone 1b'));
+  await db.query("DELETE FROM whatsapp_session_users WHERE session_id = $1", [num.id]);
+  await db.query("DELETE FROM whatsapp_sessions WHERE id = $1", [num.id]);
+  await db.query("DELETE FROM whatsapp_opt_outs WHERE number = '919876512345' AND source = 'manual'").catch(() => null);
 
   console.log('--- HR is never a caller');
   const callerLoad = await sa.req('/callers');
