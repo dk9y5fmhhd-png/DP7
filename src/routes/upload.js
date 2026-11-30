@@ -365,6 +365,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
           fileName: req.file.originalname,
           sheet: parsed.sheet,
           headerMap: parsed.headerMap,
+          countIgnored: Boolean(parsed.countIgnored),
           preview, errors, inserted, skipped, sync,
           autoAssigned, badCaller,
           count: preview.length,

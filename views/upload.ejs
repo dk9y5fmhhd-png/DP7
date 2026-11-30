@@ -89,6 +89,10 @@
             <% }); %>
           </dd>
         <% } %>
+        <% if (result.countIgnored) { %>
+          <dt><%= _t('Count column') %></dt>
+          <dd><span class="badge badge-warn"><%= _t('ignored — the same customer appears more than once on a day, so each row is one deposit') %></span></dd>
+        <% } %>
       </dl>
     </div>
   </div>

@@ -19,7 +19,17 @@ const { normalizeNumber } = require('../lib/phone');
 const { describeDeliveryError, describeDeliveryErrorShort } = require('../wa/delivery-error');
 
 const router = express.Router();
-router.use(auth.requirePage('whatsapp'));
+// HR manages the numbers (add, link, edit, log out, remove) and nothing else
+// here: no inbox, history, templates or do-not-contact list.
+const isHr = (req) => Boolean(req.session.user && req.session.user.role === 'hr');
+const HR_READ = /^\/(history|chat\/\d+|customer\/[^/]+)\/?$/;
+router.use((req, res, next) => {
+  if (isHr(req) && /^\/numbers(\/|$)/.test(req.path)) return next();
+  // HR reads chats; any POST falls through to the page check and is refused.
+  if (isHr(req) && req.method === 'GET' && HR_READ.test(req.path)) return next();
+  return auth.requirePage('whatsapp')(req, res, next);
+});
+const V = require('../lib/vip-access');
 
 const PER_PAGE = 100;
 const wantsJson = (req) => String(req.get('accept') || '').includes('application/json');
@@ -96,7 +106,9 @@ router.get('/history', handle(async (req, res) => {
   const add = (v) => { params.push(v); return `$${params.length}`; };
   const where = [];
   // Staff: what they sent, plus replies from their own customers.
-  if (!admin) { const me = add(req.session.user.id); where.push(`(m.sent_by = ${me} OR (m.direction = 'in' AND c.assigned_to = ${me}))`); }
+  // HR: every conversation, read only, except VIP-tier customers'.
+  if (isHr(req)) where.push(V.visibleSql(await V.viewer(req.session.user), 'c.username', params));
+  else if (!admin) { const me = add(req.session.user.id); where.push(`(m.sent_by = ${me} OR (m.direction = 'in' AND c.assigned_to = ${me}))`); }
   if (filters.direction) where.push(`m.direction = ${add(filters.direction)}`);
   if (filters.number) where.push(`m.session_id = ${add(filters.number)}`);
   if (filters.q) {
@@ -108,7 +120,7 @@ router.get('/history', handle(async (req, res) => {
      ORDER BY m.message_at DESC, m.id DESC LIMIT ${PER_PAGE + 1} OFFSET ${(filters.page - 1) * PER_PAGE}`, params
   );
   res.render('whatsapp_list', {
-    title: 'WhatsApp history', page: 'whatsapp', tab: 'history', isAdmin: admin, filters,
+    title: 'WhatsApp history', page: isHr(req) ? 'wa_history' : 'whatsapp', tab: 'history', isAdmin: admin, isHr: isHr(req), filters,
     more: rows.length > PER_PAGE, rows: rows.slice(0, PER_PAGE).map(present),
     allNumbers: await db.rows('SELECT id, label FROM whatsapp_sessions ORDER BY label'),
   });
@@ -146,6 +158,19 @@ router.get('/customer/:username/dialog', handle(async (req, res) => {
 }));
 
 router.get('/customer/:username', handle(async (req, res) => {
+  if (isHr(req)) {
+    const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [req.params.username]);
+    if (!c || !V.canSee(await V.viewer(req.session.user), c)) {
+      return res.status(403).render('error', { title: 'Access denied', heading: 'Access denied', message: 'This chat is not available.' });
+    }
+    const messages = await db.rows(
+      `${MESSAGE_SELECT} WHERE m.customer_id = $1 ORDER BY m.message_at DESC, m.id DESC LIMIT ${PER_PAGE}`, [c.id]);
+    await auth.audit(req, 'whatsapp_chat_view', c.username);
+    return res.render('whatsapp_chat', {
+      title: `WhatsApp · ${c.username}`, page: 'wa_history', readOnly: true, isAdmin: false,
+      customer: c, mobileShown: C.maskMobile(c.mobile), messages: messages.reverse().map(present), me: req.session.user.id,
+    });
+  }
   const customer = await access.ownCustomer(req.session.user, req.params.username);
   if (!customer) {
     return res.status(403).render('error', { title: 'Access denied', heading: 'This customer is not yours', message: 'You can only message customers assigned to you.' });
@@ -205,7 +230,10 @@ async function conversation(req, messageId) {
   const last = [...messages].reverse().find((x) => x.customer_id);
   const customer = last ? await db.row('SELECT * FROM customers WHERE id = $1', [last.customer_id]) : null;
   const user = req.session.user;
-  if (!isAdmin(req) && (!customer || customer.assigned_to !== user.id)) return null;
+  if (isHr(req)) {
+    if (req.method !== 'GET') return null; // HR never answers
+    if (customer && !V.canSee(await V.viewer(user), customer)) return null;
+  } else if (!isAdmin(req) && (!customer || customer.assigned_to !== user.id)) return null;
   const incoming = [...messages].reverse().find((x) => x.direction === 'in');
   return { sessionId: m.session_id, messages, customer, number: incoming?.number || null, hasReply: Boolean(incoming) };
 }
@@ -216,8 +244,9 @@ router.get('/chat/:id', handle(async (req, res) => {
   // A known customer has one chat page, whichever way it was opened.
   if (chat.customer) return res.redirect(`/whatsapp/customer/${encodeURIComponent(chat.customer.username)}`);
   const incoming = [...chat.messages].reverse().find((m) => m.direction === 'in' && m.number);
+  if (isHr(req)) await auth.audit(req, 'whatsapp_chat_view', `chat=${req.params.id}`);
   res.render('whatsapp_chat', {
-    title: 'WhatsApp chat', page: 'whatsapp', isAdmin: isAdmin(req), customer: null,
+    title: 'WhatsApp chat', page: isHr(req) ? 'wa_history' : 'whatsapp', readOnly: isHr(req), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
     reply: incoming ? { id: incoming.id, ...(await db.row('SELECT label, status FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
@@ -250,12 +279,13 @@ router.post('/chat/:id', handle(async (req, res) => {
   }
 }));
 
-/* ------------------------------ numbers (Super Admin) ------------------------------ */
+/* ------------------------------ numbers (Super Admin and HR) ------------------------------ */
 
 const admin = auth.requireSuperAdmin;
+const numbersAdmin = (req, res, next) => (isHr(req) ? next() : admin(req, res, next));
 const NUMBERS = '/whatsapp/numbers';
 
-router.get('/numbers', admin, handle(async (req, res) => {
+router.get('/numbers', numbersAdmin, handle(async (req, res) => {
   const numbers = await db.rows(
     `SELECT s.*, COALESCE(ARRAY_AGG(su.user_id) FILTER (WHERE su.user_id IS NOT NULL), '{}') AS user_ids,
             (s.restriction_active AND (s.restriction_until IS NULL OR s.restriction_until > NOW())) AS restricted_now,
@@ -268,16 +298,18 @@ router.get('/numbers', admin, handle(async (req, res) => {
   const refusals = await inbox.refusals();
   numbers.forEach((n) => { n.refusal = refusals.get(n.id); });
   res.render('whatsapp_numbers', {
-    title: 'WhatsApp numbers', page: 'whatsapp', tab: 'numbers', isAdmin: true, numbers,
+    title: 'WhatsApp numbers', page: isHr(req) ? 'wa_numbers' : 'whatsapp', tab: 'numbers',
+    isAdmin: !isHr(req), isHr: isHr(req), numbers,
     users: await db.rows("SELECT id, name FROM users WHERE role = 'admin' ORDER BY name"),
-    optOuts: await db.rows('SELECT id, number, source, trigger_text FROM whatsapp_opt_outs ORDER BY id DESC LIMIT 200'),
+    // Customer mobiles: never for HR.
+    optOuts: isHr(req) ? [] : await db.rows('SELECT id, number, source, trigger_text FROM whatsapp_opt_outs ORDER BY id DESC LIMIT 200'),
     configured: Boolean(process.env.WA_INTERNAL_TOKEN),
   });
 }));
 
 const capOf = (v) => Math.min(Math.max(parseInt(v, 10) || 150, 1), 1000);
 
-router.post('/numbers', admin, handle(async (req, res) => {
+router.post('/numbers', numbersAdmin, handle(async (req, res) => {
   const label = clean(req.body.label, 60);
   if (!label) return done(req, res, 'error', 'Give the number a name.', NUMBERS);
   await db.query('INSERT INTO whatsapp_sessions (label, daily_cap, created_by, updated_by) VALUES ($1,$2,$3,$3)',
@@ -286,7 +318,7 @@ router.post('/numbers', admin, handle(async (req, res) => {
   done(req, res, 'success', 'Number added. Press "Link with QR" to connect a phone.', NUMBERS);
 }));
 
-router.post('/numbers/:id', admin, handle(async (req, res) => {
+router.post('/numbers/:id', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);
   const label = clean(req.body.label, 60);
   const userIds = [].concat(req.body.user_id || []).map(idOf).filter(Boolean);
@@ -305,14 +337,14 @@ router.post('/numbers/:id', admin, handle(async (req, res) => {
   done(req, res, 'success', 'Saved.', NUMBERS);
 }));
 
-router.get('/numbers/:id/link', admin, handle(async (req, res) => {
+router.get('/numbers/:id/link', numbersAdmin, handle(async (req, res) => {
   const number = await db.row('SELECT id, label FROM whatsapp_sessions WHERE id = $1 AND deleted_at IS NULL', [idOf(req.params.id)]);
   if (!number) return res.redirect(NUMBERS);
-  res.render('whatsapp_link', { title: 'Link WhatsApp', page: 'whatsapp', number });
+  res.render('whatsapp_link', { title: 'Link WhatsApp', page: isHr(req) ? 'wa_numbers' : 'whatsapp', number });
 }));
 
 // Polled by the link page.
-router.get('/numbers/:id/state.json', admin, async (req, res) => {
+router.get('/numbers/:id/state.json', numbersAdmin, async (req, res) => {
   try {
     const s = await wa.state(idOf(req.params.id));
     res.set('Cache-Control', 'no-store');
@@ -322,7 +354,7 @@ router.get('/numbers/:id/state.json', admin, async (req, res) => {
   }
 });
 
-router.post('/numbers/:id/connect', admin, handle(async (req, res) => {
+router.post('/numbers/:id/connect', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);
   try {
     const state = await wa.connect(id);
@@ -338,7 +370,7 @@ router.post('/numbers/:id/connect', admin, handle(async (req, res) => {
   }
 }));
 
-router.post('/numbers/:id/logout', admin, handle(async (req, res) => {
+router.post('/numbers/:id/logout', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);
   try {
     const r = await wa.logout(id);
@@ -350,7 +382,7 @@ router.post('/numbers/:id/logout', admin, handle(async (req, res) => {
 }));
 
 // History is kept, so a number is hidden rather than erased.
-router.post('/numbers/:id/delete', admin, handle(async (req, res) => {
+router.post('/numbers/:id/delete', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);
   const status = await db.value('SELECT status FROM whatsapp_sessions WHERE id = $1', [id]);
   if (status === 'connected') return done(req, res, 'error', 'Log the phone out before removing the number.', NUMBERS);

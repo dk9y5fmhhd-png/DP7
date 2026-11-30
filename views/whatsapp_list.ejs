@@ -20,7 +20,7 @@
     <% } else if (can('mycalls')) { %><a class="btn" href="/calling/my"><%- icon('left', 13) %> <%= _t('My Calls') %></a><% } %>
   </div>
 </div>
-<%- include('partials/wa_tabs') %>
+<% if (typeof isHr === 'undefined' || !isHr) { %><%- include('partials/wa_tabs') %><% } %>
 
 <div class="card">
   <form method="get" action="<%= base %>" class="filter-bar">

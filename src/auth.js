@@ -34,15 +34,20 @@ const PAGES = [
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
   { key: 'hr_report', label: 'Staff Activity', url: '/hr', icon: 'users', group: 'hr', hrOnly: true },
+  { key: 'wa_numbers', label: 'WhatsApp numbers', url: '/whatsapp/numbers', icon: 'whatsapp', group: 'hr', hrOnly: true },
+  { key: 'wa_history', label: 'WhatsApp history', url: '/whatsapp/history', icon: 'list', group: 'hr', hrOnly: true },
   { key: 'security', label: 'Security', url: '/security', icon: 'shield', group: 'account' },
 ];
 
-// HR sees staff activity only — never customers, deposits or settings.
-const HR_PAGES = ['hr_report', 'security'];
+// HR sees staff activity and manages the company WhatsApp numbers — never
+// customers, deposits or settings.
+const HR_PAGES = ['hr_report', 'wa_numbers', 'wa_history', 'security'];
 
 // Anything an HR session may open. Everything else is refused in server.js,
 // so a route that forgets its own check still cannot leak data to HR.
-const HR_PATHS = /^\/(hr(\/.*)?|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+// WhatsApp history and single chats are read-only for HR: the routes refuse
+// every POST from an HR session.
+const HR_PATHS = /^\/(hr(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
 
 const ROLES = ['admin', 'super_admin', 'hr'];
 const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };
@@ -66,6 +71,9 @@ function can(user, page) {
   // HR-only pages are never granted to an ordinary account.
   if (PAGES.some((p) => p.key === page && p.hrOnly)) return false;
   const grant = user.page_access || [];
+  // Click-to-WhatsApp: a caller on a number's "Who may send" list gets the
+  // WhatsApp button and inbox for their own customers, without a separate tick.
+  if (page === 'whatsapp' && user.wa_sender) return true;
   // VIP tiers are given by name only — "All pages" does not open them.
   if (PAGES.some((p) => p.key === page && p.vipTier)) return grant.includes(page);
   return grant.includes('all') || grant.includes(page);
@@ -100,7 +108,12 @@ async function refreshUser(req, res, next) {
   const u = req.session && req.session.user;
   if (!u) return next();
   try {
-    const row = await db.row('SELECT role, page_access, name FROM users WHERE id = $1', [u.id]);
+    const row = await db.row(
+      `SELECT u.role, u.page_access, u.name,
+              EXISTS (SELECT 1 FROM whatsapp_session_users su
+                        JOIN whatsapp_sessions s ON s.id = su.session_id AND s.deleted_at IS NULL
+                       WHERE su.user_id = u.id) AS wa_sender
+         FROM users u WHERE u.id = $1`, [u.id]);
     if (!row) {
       await destroySession(req);
       return res.redirect('/login');
@@ -108,6 +121,7 @@ async function refreshUser(req, res, next) {
     u.role = row.role;
     u.page_access = row.page_access || [];
     u.name = row.name;
+    u.wa_sender = Boolean(row.wa_sender);
   } catch (err) {
     return next(err);
   }
@@ -183,7 +197,7 @@ function hrFence(req, res, next) {
   return respond.fail(req, res, 403, {
     title: 'Access denied',
     heading: 'Access denied',
-    message: 'The HR account can only open the Staff Activity report.',
+    message: 'The HR account can only open Staff Activity and WhatsApp numbers and history.',
   });
 }
 

@@ -145,7 +145,7 @@ async function main() {
   });
   const manualRows = await db.value("SELECT COUNT(*)::int FROM deposits WHERE username='CntTest09'");
   check('manual re-upload skip (1 hi row)', manualRows === 1, String(manualRows));
-  check('skip message dikha', /pehle se the|skip/i.test(addAgain.text));
+  check('same paste again is refused with a message', /already uploaded/i.test(addAgain.text));
 
   /* ---- 6. clear button ---- */
   const badClear = await req('/upload/clear', {

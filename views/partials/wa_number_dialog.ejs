@@ -24,7 +24,7 @@
               <label class="check-pill"><input type="checkbox" name="user_id" value="<%= u.id %>" <%= n.user_ids.includes(u.id) ? 'checked' : '' %>> <span><%= u.name %></span></label>
             <% }); %>
           </div>
-          <span class="field-help"><%= _t('Super Admins can always send. Start with a low daily limit.') %></span>
+          <span class="field-help"><%= _t('Ticked staff get the WhatsApp button for their own customers. Super Admins can always send. Start with a low daily limit.') %></span>
         </div>
       <% } else { %>
         <p class="field-help" style="margin:0"><%= _t('After adding, link the phone with a QR code and choose who may send from it.') %></p>

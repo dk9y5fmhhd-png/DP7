@@ -20,31 +20,54 @@ const FIELDS = {
   status: ['status', 'state', 'result', 'txn status', 'transaction status'],
 };
 
-function scoreHeader(cell) {
-  const raw = String(cell || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!raw) return null;
-  for (const [field, words] of Object.entries(FIELDS)) {
-    if (words.includes(raw)) return field;
-  }
-  for (const [field, words] of Object.entries(FIELDS)) {
-    for (const w of words) {
-      if (w.length >= 3 && raw.includes(w)) return field;
-    }
-  }
-  return null;
+// Words that rule a header out for a field, whatever else it contains.
+// "Transaction Amount" is money, not a transaction ID; "Deposit Count" is a
+// count, not money. Before this, "Transaction Amount" became the transaction
+// ID and a whole file saved ₹0.
+const NOT = {
+  amount: /\b(count|times|no\.? of|number of|qty|quantity|balance|date|day|mobile|phone|status|id|utr|ref|reference|deposits)\b/,
+  txn_id: /\b(amount|amt|value|sum|total|date|day|status|count|times)\b/,
+  count: /\b(amount|amt|value|sum|date|status)\b/,
+  date: /\b(amount|amt|id|status)\b/,
+  status: /\b(amount|amt|date|id)\b/,
+  username: /\b(amount|amt|date|status|caller|agent|assign)\b/,
+};
+
+// 3 = exact name, 2 = contains the field's main word, 1 = contains another of
+// its words (3+ letters), 0 = not this field.
+function headerScore(cell, field) {
+  const raw = String(cellText(cell) || '').trim().toLowerCase().replace(/[_\s]+/g, ' ');
+  if (!raw) return 0;
+  if (NOT[field] && NOT[field].test(raw)) return 0;
+  const words = FIELDS[field];
+  if (words.includes(raw)) return 3;
+  if (raw.includes(words[0])) return 2;
+  return words.some((w) => w.length >= 3 && raw.includes(w)) ? 1 : 0;
 }
+
+// Header row: the first of the top 6 rows naming at least 2 fields. Each field
+// takes its best-named column (leftmost on a tie); one column, one field.
+// Caller first ("login id" is a caller), count before txn_id ("Transactions"
+// is a count).
+const ORDER = ['caller', 'amount', 'count', 'txn_id', 'status', 'date', 'username', 'mobile'];
 
 function detectHeader(rows) {
   const limit = Math.min(rows.length, 6);
   for (let i = 0; i < limit; i++) {
     const cells = rows[i] || [];
     const map = {};
-    let hits = 0;
-    cells.forEach((cell, idx) => {
-      const f = scoreHeader(cell);
-      if (f && map[f] === undefined) { map[f] = idx; hits++; }
-    });
-    if (hits >= 2) return { index: i, map };
+    const taken = new Set();
+    for (const field of ORDER) {
+      let best = -1;
+      let bestScore = 0;
+      cells.forEach((cell, idx) => {
+        if (taken.has(idx)) return;
+        const sc = headerScore(cell, field);
+        if (sc > bestScore) { bestScore = sc; best = idx; }
+      });
+      if (best >= 0) { map[field] = best; taken.add(best); }
+    }
+    if (Object.keys(map).length >= 2) return { index: i, map };
   }
   return null;
 }
@@ -214,7 +237,22 @@ async function parseSheet(buffer, filename, opts) {
     rows.push(rec);
   }
 
-  return { rows, errors, sheet, headerMap };
+  // A count column means "this one row stands for N deposits" (summary file).
+  // If a customer appears more than once on the same day, the rows are
+  // individual deposits and the column is a running or lifetime count —
+  // adding it up made 5 deposits count as 15. Then every row counts as one.
+  let countIgnored = false;
+  if (headerMap && headerMap.count !== undefined) {
+    const seen = new Set();
+    for (const r of rows) {
+      const k = `${String(r.username).toLowerCase()}|${r.date || ''}`;
+      if (seen.has(k)) { countIgnored = true; break; }
+      seen.add(k);
+    }
+    if (countIgnored) for (const r of rows) r.count = null;
+  }
+
+  return { rows, errors, sheet, headerMap, countIgnored };
 }
 
 async function buildTemplate(kind) {

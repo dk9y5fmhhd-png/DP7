@@ -6,7 +6,12 @@
     <div class="sub"><%= _t('WhatsApp · {mobileShown}', { mobileShown: (mobileShown) }) %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/whatsapp"><%- icon('left', 13) %> <%= _t('Inbox') %></a>
+    <% if (typeof readOnly !== 'undefined' && readOnly) { %>
+      <a class="chip" href="/whatsapp/history"><%- icon('left', 13) %> <%= _t('WhatsApp history') %></a>
+      <span class="chip"><%- icon('shield', 13) %> <%= _t('Read only') %></span>
+    <% } else { %>
+      <a class="chip" href="/whatsapp"><%- icon('left', 13) %> <%= _t('Inbox') %></a>
+    <% } %>
     <% if (customer && can('customers')) { %><a class="chip" href="/customers/<%= encodeURIComponent(customer.username) %>"><%= _t('Customer') %></a><% } %>
   </div>
 </div>
@@ -18,7 +23,9 @@
   </div>
 
   <div class="composer">
-    <% if (customer) { %>
+    <% if (typeof readOnly !== 'undefined' && readOnly) { %>
+      <div class="notice"><%= _t('Read only — HR can read chats but cannot send messages.') %></div>
+    <% } else if (customer) { %>
       <%- include('partials/wa_composer') %>
     <% } else { %>
       <% if (optedOut) { %><div class="notice"><%= _t('This contact is on the WhatsApp do-not-contact list.') %></div>
