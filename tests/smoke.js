@@ -95,7 +95,7 @@ async function main() {
     ['/users', /Existing users/i],
     ['/settings', /Level bands/i],
     ['/security', /Change password/i],
-    ['/backup', /Backup &amp; Export|Backup & Export/i],
+    ['/backup', /Nothing can be downloaded/i],
   ];
   for (const [path, re] of pages) {
     const r = await req(path);
@@ -110,14 +110,10 @@ async function main() {
   const cohortDup = await req('/reports/weekly?dups=1');
   check('GET /reports/weekly?dups=1', cohortDup.status === 200);
 
-  // exports
-  for (const t of ['client', 'level', 'weekly', 'daily', 'monthly']) {
-    const r = await req('/reports/export?type=' + t);
-    check(`GET /reports/export?type=${t}`, r.status === 200 && /text\/csv/.test(r.type || ''));
-  }
-  for (const what of ['deposits', 'clients', 'followups', 'settings']) {
-    const r = await req('/backup/export/' + what);
-    check(`GET /backup/export/${what}`, r.status === 200);
+  // nothing can be downloaded — not data, templates or settings
+  for (const p of ['/reports/export?type=client', '/reports/export?type=level', '/backup/export/deposits', '/backup/export/clients', '/backup/export/followups', '/backup/export/settings', '/new-clients/export', '/assign/export', '/assign/template', '/add-data/template', '/upload/template/deposits']) {
+    const r = await req(p);
+    check(`GET ${p} refused`, r.status === 403);
   }
 
   // add data (dry run then real)
@@ -127,7 +123,7 @@ async function main() {
   check('POST /add-data dry run', dry.status === 200 && /(Dry run|Preview)/i.test(dry.text));
 
   const save = await post('/add-data', { play_date: today, rows: sample, dry: '0' }, token2);
-  check('POST /add-data save', save.status === 200 && /save ho gaye/i.test(save.text));
+  check('POST /add-data save', save.status === 200 && /rows saved/i.test(save.text));
 
   const db = require('../src/db');
   const inserted = await db.value(
@@ -135,8 +131,12 @@ async function main() {
   );
   check('deposits table me rows gaye', Number(inserted) >= 2, inserted + ' rows');
 
+  // Every row is a deposit, so the same paste twice is refused instead of counted twice.
   const dupeTry = await post('/add-data', { play_date: today, rows: sample, dry: '0' }, token2);
-  check('re-upload same day = skip', dupeTry.status === 200 && /pehle se the/i.test(dupeTry.text));
+  check('same upload twice = refused', dupeTry.status === 409 && /already uploaded/i.test(dupeTry.text));
+  const twice = await post('/add-data', { play_date: today, rows: 'smoketest_a 9000000001 700\nsmoketest_a 9000000001 300\n', dry: '0' }, token2);
+  const aTotal = await db.value("SELECT SUM(amount)::float8 FROM deposits WHERE username = 'smoketest_a'");
+  check('two deposits by one user on one day both count', twice.status === 200 && Number(aTotal) === 2500, String(aTotal));
 
   // follow-up
   const fu = await post('/followups', {
@@ -190,7 +190,7 @@ async function main() {
 
   // unknown page
   const nf = await req('/no-such-page');
-  check('404 page', nf.status === 404 && /nahi mila/i.test(nf.text));
+  check('404 page', nf.status === 404 && /not found/i.test(nf.text));
 
   // logout
   const out = await post('/logout', {}, token2);

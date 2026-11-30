@@ -6,9 +6,7 @@
     <div class="sub"> <%- _th('New client queue and bulk Excel assignment, in one place. <strong>Preview</strong> is shown first; nothing changes until then.') %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/assign/template"><%- icon('download', 13) %> <%= _t('Template') %></a>
-    <a class="chip" href="/assign/export"><%- icon('download', 13) %> <%= _t('Export all') %></a>
-    <a class="chip" href="/assign/export?only=unassigned"><%- icon('download', 13) %> <%= _t('Export unassigned') %></a>
+    <span class="chip"><%- _th('Excel columns: <code>username</code>, <code>caller</code>') %></span>
   </div>
 </div>
 
@@ -53,6 +51,9 @@
         <% } %>
         <% if (preview.stats.badCaller) { %>
           <div><div class="muted tiny"><%= _t('Wrong caller') %></div><div style="font-size:20px;font-weight:800;color:var(--danger)"><%= preview.stats.badCaller %></div></div>
+        <% } %>
+        <% if (preview.stats.vipBlocked) { %>
+          <div><div class="muted tiny"><%= _t('VIP — caller has no access') %></div><div style="font-size:20px;font-weight:800;color:var(--danger)"><%= preview.stats.vipBlocked %></div></div>
         <% } %>
       </div>
 
@@ -258,7 +259,7 @@
       <dt><%= _t('Assign from queue') %></dt>
       <dd><%= _t('Tick and choose a caller — 200 at a time. Or give the whole queue to one caller.') %></dd>
       <dt><%= _t('From Excel') %></dt>
-      <dd><%- _th('Export → fill the <code>caller</code> column in Excel → upload → Preview → Apply. Usernames not found in the database are skipped and listed in the preview.') %></dd>
+      <dd><%- _th('Download the blank template → fill <code>username</code> and <code>caller</code> → upload → Preview → Apply. Usernames not found in the database are skipped and listed in the preview.') %></dd>
       <dt><%= _t('What to put in caller') %></dt>
       <dd><%- _th('<strong>login_id</strong>, not the name. {n}', { n: (callers.map(function (c) { return c.login_id + ' (' + c.name + ')'; }).join(' · ')) }) %></dd>
       <dt><%= _t('Existing assignment') %></dt>

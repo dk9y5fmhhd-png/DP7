@@ -30,7 +30,7 @@ const upload = multer({
 router.use(async (req, res, next) => {
   try {
     const rows = await db.rows(
-      `SELECT login_id FROM users WHERE role <> 'super_admin' ORDER BY name`
+      `SELECT login_id FROM users WHERE role = 'admin' ORDER BY name`
     );
     res.locals.callerLogins = rows.map((r) => r.login_id).join(', ');
   } catch (e) {
@@ -57,21 +57,6 @@ router.get('/', auth.requirePage('upload'), async (req, res, next) => {
       hasDateCol: true,
       today: D.todayISO(),
     });
-  } catch (err) {
-    next(err);
-  }
-});
-
-/* ------------------------------ templates ------------------------------ */
-
-router.get('/template/:kind', auth.requirePage('upload'), async (req, res, next) => {
-  try {
-    const kind = req.params.kind;
-    if (!['customers', 'deposits'].includes(kind)) return res.status(404).end();
-    const buf = await sheet.buildTemplate(kind);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="dp7-${kind}-template.xlsx"`);
-    res.send(Buffer.from(buf));
   } catch (err) {
     next(err);
   }
@@ -176,7 +161,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
 
       if (kind === 'customers') {
         // caller column optional — login_id ya naam se match
-        const userRows = await db.rows('SELECT id, name, login_id FROM users WHERE role <> \'super_admin\'');
+        const userRows = await db.rows('SELECT id, name, login_id FROM users WHERE role = \'admin\'');
         const byCaller = new Map();
         for (const u of userRows) {
           byCaller.set(String(u.login_id).toLowerCase(), u);
@@ -243,7 +228,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
         // deposits
         // Deposit file me caller column optional — jo naya customer banega use
         // seedha usi caller ko denge (sirf jab wo abhi kisi ke paas na ho).
-        const depUsers = await db.rows(`SELECT id, name, login_id FROM users WHERE role <> 'super_admin'`);
+        const depUsers = await db.rows(`SELECT id, name, login_id FROM users WHERE role = 'admin'`);
         const depByCaller = new Map();
         for (const u of depUsers) {
           depByCaller.set(String(u.login_id).toLowerCase(), u);
@@ -328,7 +313,8 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
           for (const [uname, cid] of callerFor) {
             const out = await db.query(
               `UPDATE customers SET assigned_to = $1
-                WHERE LOWER(username) = $2 AND assigned_to IS NULL`,
+                WHERE LOWER(username) = $2 AND assigned_to IS NULL
+                  AND ${require('../lib/vip-access').assignableSql('customers', '$1')}`,
               [cid, uname]
             );
             autoAssigned += out.rowCount;

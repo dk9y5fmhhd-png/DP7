@@ -7,6 +7,7 @@ const auth = require('../auth');
 const C = require('../lib/customers');
 const R = require('../lib/remarks');
 const D = require('../lib/dates');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -40,7 +41,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       if (onlyFree) extra += ' AND b.assigned_to IS NULL';
     } else {
       params.push(me.id);
-      extra += ` AND b.assigned_to = $${params.length}`;
+      extra += ` AND b.assigned_to = $${params.length} AND ${V.ownedVisibleSql('b', `$${params.length}`)}`;
     }
 
     const rows = await db.rows(
@@ -60,7 +61,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       `SELECT priority, COUNT(*)::int AS c,
               COUNT(*) FILTER (WHERE assigned_to IS NULL)::int AS free
          FROM customer_board b
-        WHERE ${admin ? 'TRUE' : 'b.assigned_to = $1'}
+        WHERE ${admin ? 'TRUE' : `b.assigned_to = $1 AND ${V.ownedVisibleSql('b', '$1')}`}
         GROUP BY priority ORDER BY priority`,
       admin ? [] : [me.id]
     );
@@ -154,6 +155,7 @@ function mineCte() {
         LEFT JOIN users u ON u.id = b.assigned_to
         LEFT JOIN latest_followup lf ON lf.uname = LOWER(b.username)
        WHERE b.assigned_to = $1 AND b.do_not_contact = FALSE
+         AND ${V.ownedVisibleSql('b', '$1')}
     )`;
 }
 

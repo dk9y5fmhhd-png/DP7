@@ -168,7 +168,7 @@
         </label>
       </div>
       <div class="card-footer" style="display:flex;justify-content:space-between;align-items:center">
-        <a class="tiny" href="/upload/template/customers"><%= _t('Template ↓') %></a>
+        <span class="muted tiny"><%- _th('Columns: <code>username</code>, <code>mobile</code>, <code>registration date</code>, <code>caller</code>') %></span>
         <div style="display:flex;gap:6px">
           <button class="btn btn-sm" name="dry" value="1" type="submit"><%= _t('Preview') %></button>
           <button class="btn btn-sm btn-primary" name="dry" value="0" type="submit"><%= _t('Save') %></button>
@@ -200,7 +200,7 @@
         </div>
       </div>
       <div class="card-footer" style="display:flex;justify-content:space-between;align-items:center">
-        <a class="tiny" href="/upload/template/deposits"><%= _t('Template ↓') %></a>
+        <span class="muted tiny"><%- _th('Columns: <code>username</code>, <code>transaction id</code>, <code>deposit date</code>, <code>amount</code>, <code>status</code>') %></span>
         <div style="display:flex;gap:6px">
           <button class="btn btn-sm" name="dry" value="1" type="submit"><%= _t('Preview') %></button>
           <button class="btn btn-sm btn-primary" name="dry" value="0" type="submit"><%= _t('Save') %></button>

@@ -178,10 +178,9 @@ async function main() {
   const bad = await req('/new-clients?m=hello');
   check('galat month → current month', bad.status === 200);
 
-  /* ---------- 8. CSV sirf admin ---------- */
+  /* ---------- 8. koi CSV nahi ---------- */
   const csv = await req(`/new-clients/export?m=${ym}`);
-  check('admin ko CSV milti hai', csv.status === 200 && /text\/csv/.test(csv.type || ''));
-  check('CSV me clients hain', names.slice(0, 3).every((u) => csv.text.includes(u)));
+  check('admin ko bhi CSV nahi (403)', csv.status === 403, 'status ' + csv.status);
 
   // non-admin
   const bcrypt = require('bcryptjs');

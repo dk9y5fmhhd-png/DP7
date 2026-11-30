@@ -33,7 +33,7 @@ router.get('/', async (req, res, next) => {
          FROM users u
          LEFT JOIN customer_board b
                 ON b.assigned_to = u.id AND b.do_not_contact = FALSE
-        WHERE u.role <> 'super_admin'
+        WHERE u.role = 'admin'
         GROUP BY u.id, u.name, u.team, u.daily_target
         ORDER BY u.team, assigned DESC, u.name`,
       [days]

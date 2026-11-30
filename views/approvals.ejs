@@ -57,7 +57,7 @@
               <strong><%= r.name %></strong>
               <div class="muted tiny"><%= r.login_id %></div>
             </td>
-            <td><span class="badge badge-neutral"><%= r.role === 'super_admin' ? _t('Super Admin') : _t('Admin') %></span></td>
+            <td><span class="badge badge-neutral"><%= _t(ROLE_LABEL[r.role] || 'Admin') %></span></td>
             <td><% if (r.totp_enabled) { %><span class="badge badge-success"><%= _t('On') %></span><% } else { %><span class="badge badge-neutral"><%= _t('Off') %></span><% } %></td>
             <td class="num tiny"><%= r.ip || '—' %></td>
             <td class="nowrap">
@@ -148,7 +148,7 @@
       <dt><%= _t('Request expire') %></dt>
       <dd><%= _t('After {ttl} minutes the request expires and the user has to log in again', { ttl: (ttl) }) %></dd>
       <dt><%= _t('Download') %></dt>
-      <dd><%= _t('Non-admins cannot download any CSV / export — all blocked') %></dd>
+      <dd><%= _t('Nobody can download or export customer data. This applies to every role.') %></dd>
     </dl>
   </div>
 </div>

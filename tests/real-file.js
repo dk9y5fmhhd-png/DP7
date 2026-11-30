@@ -126,11 +126,10 @@ async function main() {
   check('rows double nahi hui', after === 1003, String(after));
 
   /* ---- 7. level report me count aur total ---- */
-  const lvl = await req('/reports/export?type=level');
+  const lvl = await req('/reports/level');
   check('level report me Vijayst1', /Vijayst1/.test(lvl.text));
-  const line = lvl.text.split('\n').find((l) => l.includes('Vijayst1')) || '';
-  check('CSV me count 53 aur amount 1094905',
-    line.includes('53') && line.includes('1094905'), line.slice(0, 120));
+  const line = await db.row("SELECT deposit_count, total_deposited::float8 AS total FROM client_stats WHERE username='Vijayst1'");
+  check('count 53 aur amount 1094905', line && Number(line.deposit_count) === 53 && line.total === 1094905, JSON.stringify(line));
 
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);

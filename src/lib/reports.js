@@ -1,6 +1,10 @@
 'use strict';
 
 const db = require('../db');
+const V = require('./vip-access');
+
+// Default viewer for callers that do not pass one (scripts, tests): sees all.
+const ADMIN = { id: 0, admin: true, categories: [] };
 const settings = require('../settings');
 const D = require('./dates');
 
@@ -83,7 +87,7 @@ function quietRange(key, date) {
   }
 }
 
-async function clientReport({ date, levelId = null, quiet = 'today', dupsOnly = false, page = 1, perPage = 100 }) {
+async function clientReport({ date, levelId = null, quiet = 'today', dupsOnly = false, page = 1, perPage = 100, viewer = ADMIN }) {
   const levels = await levelMap();
   const range = quietRange(quiet, date);
 
@@ -97,6 +101,7 @@ async function clientReport({ date, levelId = null, quiet = 'today', dupsOnly = 
     params.push(Number(levelId));
     conds.push(`client_level(cs.total_deposited) = $${params.length}`);
   }
+  conds.push(V.visibleSql(viewer, 'cs.username', params));
   const whereSql = conds.join(' AND ');
 
   const dupes = await duplicateMobiles(whereSql, params);
@@ -156,7 +161,7 @@ const SORTS = {
   mobile_desc: 'cs.mobile DESC',
 };
 
-async function levelReport({ levelId = null, dupsOnly = false, sort = 'total_desc', page = 1, perPage = 100 }) {
+async function levelReport({ levelId = null, dupsOnly = false, sort = 'total_desc', page = 1, perPage = 100, viewer = ADMIN }) {
   const levels = await levelMap();
   const today = D.todayISO();
   const windowDays = await settings.getNumber('active_window_days', 7);
@@ -168,6 +173,7 @@ async function levelReport({ levelId = null, dupsOnly = false, sort = 'total_des
     params.push(Number(levelId));
     conds.push(`client_level(cs.total_deposited) = $${params.length}`);
   }
+  conds.push(V.visibleSql(viewer, 'cs.username', params));
   const whereSql = conds.join(' AND ');
 
   const dupes = await duplicateMobiles(whereSql, params);
@@ -301,7 +307,7 @@ async function cohortMembership(period, weeks) {
   return { members, summary, lookbackStart, lookbackEnd, th };
 }
 
-async function cohortReport({ kind, anchor, dupsOnly = false, page = 1, perPage = 100 }) {
+async function cohortReport({ kind, anchor, dupsOnly = false, page = 1, perPage = 100, viewer = ADMIN }) {
   const meta = COHORTS[kind];
   if (!meta) throw new Error('Unknown cohort: ' + kind);
 
@@ -312,7 +318,8 @@ async function cohortReport({ kind, anchor, dupsOnly = false, page = 1, perPage 
   const today = D.todayISO();
 
   // Quiet clients in this cohort, worst regularity first (matches the old layout).
-  const quiet = [...members.get(kind)].sort(
+  const hidden = new Set(await V.hiddenNames(viewer));
+  const quiet = [...members.get(kind)].filter((m) => !hidden.has(m.u)).sort(
     (a, b) => b.perWeek - a.perWeek || a.u.localeCompare(b.u)
   );
   const totalQuiet = quiet.length;
@@ -394,7 +401,7 @@ async function cohortReport({ kind, anchor, dupsOnly = false, page = 1, perPage 
  * Dashboard
  * ------------------------------------------------------------------ */
 
-async function dashboardData() {
+async function dashboardData(viewer = ADMIN) {
   const today = D.todayISO();
   const windowDays = await settings.getNumber('active_window_days', 7);
   const cutoff = D.addDays(today, -windowDays);
@@ -435,18 +442,24 @@ async function dashboardData() {
     [D.addDays(today, -30)]
   );
 
+  const rfParams = [];
   const recentFollowups = await db.rows(
     `SELECT f.username, f.action_type, f.action_date::text AS action_date, f.response,
             f.created_at, u.name AS by_name
        FROM followups f LEFT JOIN users u ON u.id = f.created_by
-      ORDER BY f.created_at DESC LIMIT 8`
+      WHERE ${V.visibleSql(viewer, 'f.username', rfParams)}
+      ORDER BY f.created_at DESC LIMIT 8`,
+    rfParams
   );
 
+  const tcParams = [];
   const topClients = await db.rows(
     `SELECT cs.username, cs.mobile, cs.total_deposited, cs.last_deposit,
             client_level(cs.total_deposited) AS level_id
        FROM client_stats cs
-      ORDER BY cs.total_deposited DESC LIMIT 5`
+      WHERE ${V.visibleSql(viewer, 'cs.username', tcParams)}
+      ORDER BY cs.total_deposited DESC LIMIT 5`,
+    tcParams
   );
 
   const dupCount = Number(

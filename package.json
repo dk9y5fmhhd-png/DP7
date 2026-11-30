@@ -16,6 +16,9 @@
     "demo-data": "node scripts/demo-data.js",
     "test": "node tests/smoke.js",
     "test:permissions": "node tests/permissions.js",
+    "test:hr": "node tests/hr.js",
+    "test:vip": "node tests/vip.js",
+    "test:deposits": "node tests/deposit-upload.js",
     "screenshots": "node tests/screenshot.js"
   },
   "dependencies": {

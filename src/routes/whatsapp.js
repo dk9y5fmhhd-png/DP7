@@ -269,7 +269,7 @@ router.get('/numbers', admin, handle(async (req, res) => {
   numbers.forEach((n) => { n.refusal = refusals.get(n.id); });
   res.render('whatsapp_numbers', {
     title: 'WhatsApp numbers', page: 'whatsapp', tab: 'numbers', isAdmin: true, numbers,
-    users: await db.rows("SELECT id, name FROM users WHERE role <> 'super_admin' ORDER BY name"),
+    users: await db.rows("SELECT id, name FROM users WHERE role = 'admin' ORDER BY name"),
     optOuts: await db.rows('SELECT id, number, source, trigger_text FROM whatsapp_opt_outs ORDER BY id DESC LIMIT 200'),
     configured: Boolean(process.env.WA_INTERNAL_TOKEN),
   });

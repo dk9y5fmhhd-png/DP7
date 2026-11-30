@@ -5,12 +5,6 @@
     <h1><%= _t('Level Report') %></h1>
     <div class="sub"> <%- _th('Ranked by lifetime deposits. Active = deposit after {cutoff}. <strong>Deposits</strong> = number of rows, <strong>Level</strong> = by total amount', { cutoff: (helpers.prettyDate(data.cutoff)) }) %></div>
   </div>
-  <div class="chips">
-    <% if (user.role === 'super_admin') { %>
-    <a class="chip" href="/reports/export?type=level<%= filters.level ? '&level=' + filters.level : '' %>"><%- icon('download', 13) %> CSV</a>
-    <a class="chip" href="#" data-print><%- icon('file', 13) %> <%= _t('Print') %></a>
-    <% } %>
-  </div>
 </div>
 
 <div class="stat-grid">

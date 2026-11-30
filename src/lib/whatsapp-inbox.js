@@ -4,6 +4,7 @@
 // caller, so reassigning a customer moves the chat (as in Ringline).
 
 const db = require('../db');
+const V = require('./vip-access');
 
 const PAGE = 30;
 
@@ -24,7 +25,11 @@ const latest = (extra) => `
 async function conversations({ ownerId = null, staffId = null, q = '', needsReply = false, page = 1 }) {
   const params = [];
   const add = (v) => { params.push(v); return `$${params.length}`; };
-  const inner = ownerId ? `AND c.assigned_to = ${add(ownerId)}` : '';
+  let inner = '';
+  if (ownerId) {
+    const me = add(ownerId);
+    inner = `AND c.assigned_to = ${me} AND ${V.ownedVisibleSql('c', me)}`;
+  }
   const outer = [];
   if (staffId) outer.push(`t.assigned_to = ${add(staffId)}`);
   if (needsReply) outer.push("t.direction = 'in'");
@@ -48,7 +53,7 @@ async function waitingFor(userId) {
   if (!me) return 0;
   const mine = me.role !== 'super_admin';
   return db.value(
-    `SELECT COUNT(*)::int FROM (${latest(mine ? 'AND c.assigned_to = $1' : '')}) t WHERE t.direction = 'in'`,
+    `SELECT COUNT(*)::int FROM (${latest(mine ? `AND c.assigned_to = $1 AND ${V.ownedVisibleSql('c', '$1')}` : '')}) t WHERE t.direction = 'in'`,
     mine ? [userId] : []
   );
 }

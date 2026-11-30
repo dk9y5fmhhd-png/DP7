@@ -11,6 +11,7 @@
 // (jaise Diksha ka login_id `dikshadp7` hai).
 
 const db = require('../db');
+const V = require('./vip-access');
 
 // Header ke mumkin naam — Excel me koi bhi chale
 const USER_KEYS = ['username', 'user', 'user name', 'customer', 'customer name', 'client', 'id'];
@@ -58,7 +59,7 @@ async function parse(rowsMatrix) {
 
   // Callers — login_id aur naam dono se match karo (case-insensitive)
   const users = await db.rows(
-    `SELECT id, name, login_id, team, daily_target FROM users WHERE role <> 'super_admin'`
+    `SELECT id, name, login_id, team, daily_target, page_access FROM users WHERE role = 'admin'`
   );
   const byKey = new Map();
   for (const u of users) {
@@ -93,6 +94,7 @@ async function parse(rowsMatrix) {
   let unmatched = 0;
   let badCaller = 0;
   let duplicates = 0;
+  let vipBlocked = 0;
 
   for (let i = startIdx; i < clean.length; i++) {
     const lineNo = i + 1;
@@ -131,6 +133,15 @@ async function parse(rowsMatrix) {
       continue;
     }
 
+    // VIP tiers go only to staff with that tier's access.
+    const tier = V.TIERS.find((t) => t.category === cust.vip_category);
+    if (tier && !(caller.page_access || []).includes(tier.key)) {
+      vipBlocked++;
+      errors.push({ line: lineNo, type: 'vip_no_access',
+        message: `Line ${lineNo}: ${uName} is ${tier.label} — "${cName}" has no ${tier.label} access.` });
+      continue;
+    }
+
     rows.push({
       line: lineNo,
       id: cust.id,
@@ -163,6 +174,7 @@ async function parse(rowsMatrix) {
       valid: rows.length,
       unmatched,
       badCaller,
+      vipBlocked,
       duplicates,
       changes: rows.filter((r) => r.wasAssignedTo !== r.callerId).length,
     },
@@ -189,7 +201,8 @@ async function apply(rows, meta = {}) {
       }
       for (const [cid, idList] of groups) {
         const out = await client.query(
-          `UPDATE customers SET assigned_to = $1 WHERE id = ANY($2::int[])`,
+          `UPDATE customers SET assigned_to = $1
+            WHERE id = ANY($2::int[]) AND ${V.assignableSql('customers', '$1')}`,
           [cid, idList]
         );
         applied += out.rowCount;
@@ -232,17 +245,14 @@ async function buildTemplate() {
   head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A1A1A' } };
 
   const users = await db.rows(
-    `SELECT name, login_id FROM users WHERE role <> 'super_admin' ORDER BY name`
+    `SELECT name, login_id FROM users WHERE role = 'admin' ORDER BY name`
   );
 
   // Do sample rows — asli callers ke saath
   const a = users[0] ? users[0].login_id : 'arun';
   const b = users[1] ? users[1].login_id : 'kamal';
-  const sample = await db.rows(
-    `SELECT username FROM customers WHERE assigned_to IS NULL ORDER BY id LIMIT 2`
-  );
-  ws.addRow([sample[0] ? sample[0].username : 'rahul123', a]);
-  ws.addRow([sample[1] ? sample[1].username : 'priya_s', b]);
+  ws.addRow(['rahul123', a]);
+  ws.addRow(['priya_s', b]);
 
   ws.addRow([]);
   ws.addRow(['Caller login_ids (use these in the file):']).font = { bold: true };
@@ -276,49 +286,5 @@ async function buildTemplate() {
   return wb.xlsx.writeBuffer();
 }
 
-/** Abhi ka assignment state — username + caller ki CSV/Excel. */
-async function buildExport({ unassignedOnly = false } = {}) {
-  const ExcelJS = require('exceljs');
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'DP7';
-
-  const rows = await db.rows(
-    `SELECT b.username, b.caller_name, u.login_id AS caller_login,
-            b.status, b.vip_category, b.deposit_count, b.first_deposit::text AS first_deposit
-       FROM customer_board b
-       LEFT JOIN users u ON u.id = b.assigned_to
-      ${unassignedOnly ? 'WHERE b.assigned_to IS NULL' : ''}
-      ORDER BY b.username`
-  );
-
-  const ws = wb.addWorksheet(unassignedOnly ? 'Unassigned' : 'Assignment');
-  ws.columns = [
-    { header: 'username', width: 26 },
-    { header: 'caller', width: 20 },
-    { header: 'caller name', width: 22 },
-    { header: 'status', width: 14 },
-    { header: 'vip', width: 16 },
-    { header: 'deposits', width: 12 },
-    { header: 'first deposit', width: 16 },
-  ];
-  const head = ws.getRow(1);
-  head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A1A1A' } };
-
-  for (const r of rows) {
-    ws.addRow([
-      r.username,
-      r.caller_login || '',
-      r.caller_name || '',
-      r.status,
-      r.vip_category,
-      r.deposit_count,
-      r.first_deposit || '',
-    ]);
-  }
-
-  return { buffer: await wb.xlsx.writeBuffer(), count: rows.length };
-}
-
-module.exports = { parse, apply, buildTemplate, buildExport, detectColumns };
+module.exports = { parse, apply, buildTemplate, detectColumns };
 

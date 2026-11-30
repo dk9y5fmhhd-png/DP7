@@ -9,7 +9,9 @@ const telecmi = require('../lib/telecmi');
 
 const router = express.Router();
 
-const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && p.key !== 'security');
+const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && !p.hrOnly && p.key !== 'security');
+
+const roleOf = (v) => (auth.ROLES.includes(v) ? v : 'admin');
 
 // Daily call target — 0 se 500. 0 = koi limit nahi.
 function targetOf(v, fallback = 40) {
@@ -111,8 +113,9 @@ router.post('/create', async (req, res, next) => {
     const name = String(req.body.name || '').trim();
     const loginId = String(req.body.login_id || '').trim();
     const password = String(req.body.password || '');
-    const role = req.body.role === 'super_admin' ? 'super_admin' : 'admin';
-    const access = role === 'super_admin' ? [] : normaliseAccess(req.body);
+    const role = roleOf(req.body.role);
+    // Super Admin sees everything and HR is fixed to its report: no page grants.
+    const access = role === 'admin' ? normaliseAccess(req.body) : [];
 
     if (!name || !loginId || password.length < 6) {
       req.session.flash = { type: 'error', message: 'Enter a name, a login ID and a password of at least 6 characters.' };
@@ -140,6 +143,7 @@ router.post('/create', async (req, res, next) => {
         teamOf(req.body.team)]
     );
     if (agent?.agentId) await telecmi.saveAgent(created.id, agent.agentId, agent.password);
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'create_user', `${loginId} (${role})`);
     req.session.flash = { type: 'success', message: `User "${loginId}" created.` };
     res.redirect('/users');
@@ -158,7 +162,7 @@ router.post('/:id/update', async (req, res, next) => {
     }
 
     const name = String(req.body.name || '').trim() || target.name;
-    const role = req.body.role === 'super_admin' ? 'super_admin' : 'admin';
+    const role = roleOf(req.body.role);
     const password = String(req.body.password || '');
 
     // Ek hi super admin ko demote mat hone do — warna system lock ho jayega.
@@ -170,7 +174,8 @@ router.post('/:id/update', async (req, res, next) => {
       }
     }
 
-    const access = role === 'super_admin' ? [] : normaliseAccess(req.body);
+    // Super Admin sees everything and HR is fixed to its report: no page grants.
+    const access = role === 'admin' ? normaliseAccess(req.body) : [];
     const agent = agentFields(req.body);
     if (agent?.error) {
       req.session.flash = { type: 'error', message: agent.error };
@@ -201,6 +206,7 @@ router.post('/:id/update', async (req, res, next) => {
       await auth.audit(req, 'reset_password', target.login_id);
     }
 
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'update_user', `${target.login_id} → ${role}`);
     req.session.flash = { type: 'success', message: `User "${target.login_id}" updated.` };
     res.redirect('/users');
@@ -236,6 +242,7 @@ router.post('/:id/delete', async (req, res, next) => {
       }
     }
     await db.query('DELETE FROM users WHERE id = $1', [id]);
+    await require('../lib/vip-access').autoAssign().catch((e) => console.error('[vip auto-assign]', e.message));
     await auth.audit(req, 'delete_user', target ? target.login_id : `id=${id}`);
     req.session.flash = { type: 'success', message: 'User deleted.' };
     res.redirect('/users');

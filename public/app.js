@@ -34,14 +34,6 @@ function addLevelRow() {
   body.appendChild(tr);
 }
 
-// Print button
-document.addEventListener('click', function (e) {
-  if (e.target.closest('[data-print]')) {
-    e.preventDefault();
-    window.print();
-  }
-});
-
 // Auto-submit filters on change (selects only, never date inputs mid-typing)
 document.addEventListener('change', function (e) {
   var el = e.target;

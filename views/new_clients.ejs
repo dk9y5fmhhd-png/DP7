@@ -9,9 +9,6 @@
   <div class="chips">
     <a class="chip <%= isCurrent ? 'on' : '' %>" href="/new-clients?m=<%= today.slice(0, 7) %>"><%- icon('day', 13) %> <%= _t('This month') %></a>
     <a class="chip" href="/new-clients?m=<%= prevYm %>"><%- icon('left', 13) %> <%= _t('Last month') %></a>
-    <% if (isAdmin) { %>
-      <a class="chip" href="/new-clients/export?m=<%= ym %>"><%- icon('download', 13) %> CSV</a>
-    <% } %>
   </div>
 </div>
 

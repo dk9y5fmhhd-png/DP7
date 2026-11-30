@@ -8,6 +8,7 @@ const express = require('express');
 const multer = require('multer');
 const db = require('../db');
 const auth = require('../auth');
+const V = require('../lib/vip-access');
 const A = require('../lib/assign');
 const D = require('../lib/dates');
 const sheet = require('../lib/sheet');
@@ -31,7 +32,7 @@ async function callerList() {
             (SELECT COUNT(*)::int FROM customers c
               WHERE c.assigned_to = u.id AND c.do_not_contact = FALSE) AS assigned
        FROM users u
-      WHERE u.role <> 'super_admin'
+      WHERE u.role = 'admin'
       ORDER BY u.team, u.name`
   );
 }
@@ -132,9 +133,11 @@ router.post('/manual', async (req, res, next) => {
     }
 
     const out = await db.query(
-      `UPDATE customers SET assigned_to = $1 WHERE LOWER(username) = ANY($2::text[])`,
+      `UPDATE customers SET assigned_to = $1
+        WHERE LOWER(username) = ANY($2::text[]) AND ${V.assignableSql('customers', '$1')}`,
       [unassign ? null : callerId, usernames.map((u) => String(u).toLowerCase())]
     );
+    const vipSkipped = new Set(usernames.map((u) => String(u).toLowerCase())).size - out.rowCount;
     await auth.audit(req, unassign ? 'assign_clear' : 'assign_manual',
       `rows=${out.rowCount} caller=${unassign ? 'none' : callerId}`);
 
@@ -144,7 +147,8 @@ router.post('/manual', async (req, res, next) => {
       type: 'success',
       message: unassign
         ? `${out.rowCount} customers no longer have a caller.`
-        : `${out.rowCount} customers assigned.`,
+        : `${out.rowCount} customers assigned.` + (vipSkipped > 0
+          ? ` ${vipSkipped} VIP customers skipped — this caller has no access to their tier.` : ''),
     };
     res.redirect(back);
   } catch (err) {
@@ -168,7 +172,8 @@ router.post('/all-fresh', async (req, res, next) => {
     const out = await db.query(
       `UPDATE customers SET assigned_to = $1
         WHERE assigned_to IS NULL AND do_not_contact = FALSE
-          AND first_deposit >= $2::date`,
+          AND first_deposit >= $2::date
+          AND ${V.assignableSql('customers', '$1')}`,
       [callerId, from]
     );
     await auth.audit(req, 'assign_fresh_all', `rows=${out.rowCount} caller=${callerId} days=${days}`);
@@ -187,31 +192,6 @@ router.post('/all-fresh', async (req, res, next) => {
 /* ------------------------------------------------------------------ *
  * 3. Excel — template, import, preview, apply
  * ------------------------------------------------------------------ */
-
-router.get('/template', async (req, res, next) => {
-  try {
-    const buf = await A.buildTemplate();
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', 'attachment; filename="dp7-assign-template.xlsx"');
-    res.send(Buffer.from(buf));
-  } catch (err) {
-    next(err);
-  }
-});
-
-router.get('/export', async (req, res, next) => {
-  try {
-    const unassignedOnly = req.query.only === 'unassigned';
-    const { buffer, count } = await A.buildExport({ unassignedOnly });
-    await auth.audit(req, 'assign_export', `only=${unassignedOnly ? 'unassigned' : 'all'} rows=${count}`);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition',
-      `attachment; filename="dp7-assignment-${unassignedOnly ? 'unassigned-' : ''}${D.todayISO()}.xlsx"`);
-    res.send(Buffer.from(buffer));
-  } catch (err) {
-    next(err);
-  }
-});
 
 router.post('/import', upload.single('file'), async (req, res, next) => {
   try {

@@ -1,7 +1,7 @@
 'use strict';
 
 // Who may act on a customer: Super Admin on anyone, everyone else only on the
-// customers assigned to them.
+// customers assigned to them (and, for VIP tiers, only with that tier's access).
 
 const db = require('../db');
 
@@ -12,7 +12,11 @@ async function ownCustomer(user, username) {
   if (!me) return null;
   const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [username]);
   if (!c) return null;
-  return me.role === 'super_admin' || c.assigned_to === me.id ? c : null;
+  if (me.role === 'super_admin') return c;
+  if (c.assigned_to !== me.id) return null;
+  // VIP tiers also need that tier's access on the account.
+  const V = require('./vip-access');
+  return V.canSee(await V.viewer(user), c) ? c : null;
 }
 
 // For remarks: a Super Admin may also note a username that is not in the

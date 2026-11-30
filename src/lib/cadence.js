@@ -196,7 +196,7 @@ async function dailyTouches(days = 7) {
      )
      SELECT d.day::text AS day,
             COALESCE(t.customers, 0)::int AS customers,
-            (SELECT COUNT(*)::int FROM users u WHERE u.role <> 'super_admin') AS callers
+            (SELECT COUNT(*)::int FROM users u WHERE u.role = 'admin') AS callers
        FROM d LEFT JOIN t ON t.day = d.day
       ORDER BY d.day`,
     [days]

@@ -44,7 +44,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
     const to = D.isDate(req.query.to) ? req.query.to : D.todayISO();
 
     const callers = await db.rows(
-      `SELECT id, name, login_id FROM users WHERE role <> 'super_admin' ORDER BY name`
+      `SELECT id, name, login_id FROM users WHERE role = 'admin' ORDER BY name`
     );
 
     /* ---------------- caller-wise summary ---------------- */
@@ -82,7 +82,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
               ${COLS.map((c) => `COALESCE(SUM(a.c) FILTER (WHERE a.action_type = '${c}'), 0)::int AS "${c}"`).join(',\n              ')}
          FROM users u
          LEFT JOIN all_marks a ON a.caller_id = u.id
-        WHERE u.role <> 'super_admin'
+        WHERE u.role = 'admin'
         GROUP BY u.id, u.name, u.login_id, u.team
         ORDER BY total DESC, u.name`,
       [from, to]

@@ -1,0 +1,96 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%= _t('Staff Activity') %> — <%= _t('Today') %></h1>
+    <div class="sub">
+      <%= _t('Calls made by each staff member, their call remarks, and login and logout times — today only.') %>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip"><%- icon('day', 13) %> <%= helpers.prettyDateLong(date) %></span>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat">
+    <div class="label"><%= _t('Logged in today') %></div>
+    <div class="value"><%= totals.loggedIn %><span class="muted" style="font-size:15px"> / <%= totals.staff %></span></div>
+    <div class="hint"><%= _t('staff members') %></div>
+  </div>
+  <div class="stat">
+    <div class="label"><%= _t('Calls made') %></div>
+    <div class="value"><%= totals.calls.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('{n} connected', { n: totals.connected.toLocaleString('en-IN') }) %> · <%= minutes(totals.talk_sec) %></div>
+  </div>
+  <div class="stat">
+    <div class="label"><%= _t('Call remarks') %></div>
+    <div class="value"><%= totals.remarks.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('all staff together') %></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('users', 15) %> <%= _t('Staff member-wise') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('most calls first') %></span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Staff member') %></th>
+          <th><%= _t('Login') %></th>
+          <th><%= _t('Logout') %></th>
+          <th class="right"><%= _t('Calls') %></th>
+          <th class="right"><%= _t('Connected') %></th>
+          <th class="right"><%= _t('Talk time') %></th>
+          <th class="right"><%= _t('Remarks') %></th>
+          <th class="right"><%= _t('Interested') %></th>
+          <th class="right"><%= _t('Will deposit') %></th>
+          <th class="right"><%= _t('Not interested') %></th>
+          <th class="right"><%= _t('No answer') %></th>
+          <th class="right"><%= _t('Other') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!staff.length) { %>
+          <tr><td colspan="12"><div class="empty">
+            <span class="big">—</span><%= _t('No staff accounts yet.') %>
+          </div></td></tr>
+        <% } %>
+        <% staff.forEach(function (s) { %>
+          <tr>
+            <td class="who">
+              <strong><%= s.name %></strong>
+              <div class="muted tiny"><%= s.login_id %> · <%= s.team === 'acquisition' ? _t('Acquisition') : _t('Retention') %></div>
+            </td>
+            <td class="num nowrap">
+              <% if (s.login_at) { %><%= s.login_at %><% if (s.logins > 1) { %> <span class="muted tiny" title="<%= _t('times logged in today') %>">×<%= s.logins %></span><% } %>
+              <% } else { %><span class="badge badge-neutral"><%= _t('Not logged in') %></span><% } %>
+            </td>
+            <td class="num nowrap">
+              <% if (!s.login_at) { %><span class="muted">—</span>
+              <% } else if (s.signed_in) { %><span class="badge badge-success"><%= _t('Still logged in') %></span><% if (s.logout_at) { %> <span class="muted tiny"><%= _t('last out {t}', { t: s.logout_at }) %></span><% } %>
+              <% } else { %><%= s.logout_at %><% } %>
+            </td>
+            <td class="right num"><strong><%= s.calls %></strong></td>
+            <td class="right num"><%= s.connected %></td>
+            <td class="right num"><%= minutes(s.talk_sec) %></td>
+            <td class="right num"><strong><%= s.remarks %></strong></td>
+            <td class="right num muted"><%= s.interested %></td>
+            <td class="right num muted"><%= s.will_dep %></td>
+            <td class="right num muted"><%= s.not_int %></td>
+            <td class="right num muted"><%= s.no_answer %></td>
+            <td class="right num muted"><%= s.other %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer muted tiny">
+    <%= _t('Logout is the time the staff member pressed Sign out. If they closed the browser instead, it shows "Still logged in" until the session ends.') %>
+  </div>
+</div>
+
+<%- include('partials/foot') %>

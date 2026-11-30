@@ -18,7 +18,7 @@ async function callerOptions() {
             (SELECT COUNT(*)::int FROM customer_board b
               WHERE b.assigned_to = u.id AND b.do_not_contact = FALSE) AS assigned
        FROM users u
-      WHERE u.role <> 'super_admin'
+      WHERE u.role = 'admin'
       ORDER BY u.team, u.name`
   );
 }

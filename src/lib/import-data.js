@@ -25,36 +25,44 @@ const FIELDS = {
   ],
 };
 
-function scoreHeader(cell) {
-  const raw = String(cell || '').trim().toLowerCase();
-  if (!raw) return null;
-  // exact match pehle, phir chhota header containing
-  for (const [field, words] of Object.entries(FIELDS)) {
-    if (words.includes(raw)) return field;
-  }
-  for (const [field, words] of Object.entries(FIELDS)) {
-    for (const w of words) {
-      if (w.length >= 3 && raw.includes(w)) return field;
-    }
-  }
-  return null;
+// A column that counts things is never the amount ("Deposit Count",
+// "No of deposits", "Times", "Qty") — reading it as money saved ₹11 for a
+// ₹20,450 file. Same for running balances, and for date / mobile columns
+// ("Deposit Date") when the amount column has an unusual name.
+const NOT_AMOUNT = /\b(count|times|no\.? of|number of|qty|quantity|balance|date|day|mobile|phone)\b/;
+
+// How well a header cell names a field: 3 = exact name, 2 = contains the
+// field's main word, 1 = contains another of its words, 0 = no.
+function headerScore(cell, field) {
+  const raw = String(cellText(cell) || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!raw) return 0;
+  if (field === 'amount' && NOT_AMOUNT.test(raw)) return 0;
+  const words = FIELDS[field];
+  if (words.includes(raw)) return 3;
+  if (raw.includes(words[0])) return 2;
+  return words.some((w) => w.length >= 3 && raw.includes(w)) ? 1 : 0;
 }
 
-// Header row dhoondo — pehli 5 rows me se jisme kam se kam 2 fields pehchane jayein
+// Header row: the first of the top 6 rows naming at least 2 fields. Each field
+// takes its best-named column (leftmost on a tie); one column, one field.
 function detectHeader(rows) {
   const limit = Math.min(rows.length, 6);
   for (let i = 0; i < limit; i++) {
     const cells = rows[i] || [];
     const map = {};
-    let hits = 0;
-    cells.forEach((cell, idx) => {
-      const field = scoreHeader(cell);
-      if (field && map[field] === undefined) {
-        map[field] = idx;
-        hits++;
-      }
-    });
-    if (hits >= 2) return { index: i, map };
+    const taken = new Set();
+    // amount and username first: they matter most and their words overlap others
+    for (const field of ['amount', 'username', 'date', 'mobile']) {
+      let best = -1;
+      let bestScore = 0;
+      cells.forEach((cell, idx) => {
+        if (taken.has(idx)) return;
+        const s = headerScore(cell, field);
+        if (s > bestScore) { bestScore = s; best = idx; }
+      });
+      if (best >= 0) { map[field] = best; taken.add(best); }
+    }
+    if (Object.keys(map).length >= 2) return { index: i, map };
   }
   return null;
 }
@@ -264,6 +272,15 @@ async function parseFile(buffer, filename, fallbackDate) {
 
   const header = detectHeader(matrix);
   const headerMap = header ? header.map : null;
+  // Without a header we would have to guess which column is which — a file in
+  // another order then saves wrong numbers. Refuse and say what is needed.
+  if (!headerMap || headerMap.username === undefined || headerMap.amount === undefined) {
+    return {
+      sheet: sheetName, sheets, rows: [], headerMap, usedDateColumn: false, noHeader: true,
+      errors: [{ line: 1, text: (matrix[0] || []).map((c) => String(cellText(c) || '')).join(' | ').slice(0, 90),
+        reason: 'No header row with username and amount — add column names in the first row' }],
+    };
+  }
   const startRow = header ? header.index + 1 : 0;
 
   const usedDateColumn = !!(headerMap && headerMap.date !== undefined);
@@ -289,29 +306,34 @@ async function parseFile(buffer, filename, fallbackDate) {
     if (headerMap && (firstText === 'username' || firstText === 'user' || firstText === 'name')) continue;
 
     const username = cleanUser(col(r, 'username'));
-    const mobile = normaliseMobile(col(r, 'mobile'));
+    let mobile = normaliseMobile(col(r, 'mobile'));
     const amount = normaliseAmount(col(r, 'amount'));
     const rowDate = usedDateColumn ? normaliseDate(col(r, 'date')) : null;
+    // Money on a rejected line, so the screen can show what did not get in.
+    const lost = Number.isFinite(amount) && amount > 0 ? amount : 0;
 
     if (!username) {
-      errors.push({ line: lineNo, text: r.map((c) => String(cellText(c) || '')).join(' | ').slice(0, 90), reason: 'Username is empty' });
+      errors.push({ line: lineNo, amount: lost, text: r.map((c) => String(cellText(c) || '')).join(' | ').slice(0, 90), reason: 'Username is empty' });
+      continue;
+    }
+    // A "Total" / "Grand total" line is a sum of the rows above, not a deposit.
+    if (/^(grand\s*|sub\s*)?total\b|^sum$/i.test(username)) {
+      errors.push({ line: lineNo, amount: 0, text: `${username} | ${String(cellText(col(r, 'amount')) || '')}`, reason: 'Total row — not a deposit' });
       continue;
     }
     // sirf number wala username (jaise total row) skip
     if (/^\d+$/.test(username) && !mobile) {
-      errors.push({ line: lineNo, text: username, reason: 'Username is only digits — skipped' });
+      errors.push({ line: lineNo, amount: 0, text: username, reason: 'Username is only digits — skipped' });
       continue;
     }
-    if (!mobile || mobile.length < 10) {
-      errors.push({ line: lineNo, text: `${username} | ${mobile || '(empty)'}`, reason: 'Mobile number is wrong or missing' });
-      continue;
-    }
+    // A deposit counts with or without a mobile; a masked or short number is dropped.
+    if (mobile.length < 10) mobile = '';
     if (!Number.isFinite(amount) || amount < 0) {
-      errors.push({ line: lineNo, text: `${username} | ${String(cellText(col(r, 'amount')) || '')}`, reason: 'Amount is wrong' });
+      errors.push({ line: lineNo, amount: 0, text: `${username} | ${String(cellText(col(r, 'amount')) || '')}`, reason: 'Amount is wrong' });
       continue;
     }
     if (usedDateColumn && !rowDate) {
-      errors.push({ line: lineNo, text: `${username} | ${String(cellText(col(r, 'date')) || '(empty)')}`, reason: 'Date not understood' });
+      errors.push({ line: lineNo, amount: lost, text: `${username} | ${String(cellText(col(r, 'date')) || '(empty)')}`, reason: 'Date not understood' });
       continue;
     }
 
@@ -367,7 +389,8 @@ async function buildTemplate() {
   [
     'One client per line. Column order can change as long as the header names stay.',
     'The date column is optional — if missing, the "Play date" chosen in the form is used.',
-    'The same username twice on one date — the second is skipped.',
+    'Every row is one deposit — the same username can appear many times on one date, and every amount counts.',
+    'The same file cannot be uploaded twice.',
     'Leave amount blank and it counts as 0.',
   ].forEach((t) => {
     const r = ws.addRow([t]);

@@ -10,6 +10,7 @@
 // last month khud window se hat jata hai (uska data mit-ta nahi, bas dikhna band).
 
 const express = require('express');
+const V = require('../lib/vip-access');
 const db = require('../db');
 const auth = require('../auth');
 const D = require('../lib/dates');
@@ -118,7 +119,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
            LEFT JOIN users u ON u.id = c.assigned_to
            LEFT JOIN latest_followup lf ON lf.uname = LOWER(c.username)
           WHERE c.first_deposit = $1::date
-            ${admin ? '' : ' AND c.assigned_to = $2'}
+            ${admin ? '' : ` AND c.assigned_to = $2 AND ${V.ownedVisibleSql('c', '$2')}`}
           ORDER BY c.deposit_amount DESC, c.username`,
         admin ? [dateStr] : [dateStr, me.id]
       );
@@ -156,32 +157,6 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
       grid: days.map((d) => ({ ...d, pct: Math.round((d.count / maxCount) * 100) })),
       isAdmin: admin,
     });
-  } catch (err) {
-    next(err);
-  }
-});
-
-// CSV — sirf Super Admin
-router.get('/export', auth.requireSuperAdmin, async (req, res, next) => {
-  try {
-    const ym = parseMonth(req.query.m);
-    const rows = await db.rows(
-      `SELECT username, mobile, first_deposit::text AS d, deposit_count,
-              deposit_amount::float8 AS amt, status, vip_category
-         FROM customers
-        WHERE first_deposit >= $1::date AND first_deposit < ($1::date + INTERVAL '1 month')
-        ORDER BY first_deposit, username`,
-      [ym + '-01']
-    );
-    const cell = (v) => {
-      const s = v === null || v === undefined ? '' : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const head = ['date', 'username', 'mobile', 'deposits', 'total_amount', 'status', 'vip'];
-    const body = rows.map((r) => [r.d, r.username, r.mobile, r.deposit_count, r.amt, r.status, r.vip_category].map(cell).join(','));
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="new-clients-${ym}.csv"`);
-    res.send('\ufeff' + head.join(',') + '\n' + body.join('\n') + '\n');
   } catch (err) {
     next(err);
   }

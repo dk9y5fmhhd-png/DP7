@@ -18,10 +18,6 @@
   <div class="chips">
     <a class="chip" href="/reports/<%= data.meta.key %>?d=<%= prevAnchor %><%= filters.dups ? '&dups=1' : '' %>" title="<%= _t('Previous period') %>"><%- icon('left', 13) %></a>
     <a class="chip" href="/reports/<%= data.meta.key %>?d=<%= nextAnchor %><%= filters.dups ? '&dups=1' : '' %>" title="<%= _t('Next period') %>"><%- icon('right', 13) %></a>
-    <% if (user.role === 'super_admin') { %>
-    <a class="chip" href="/reports/export?type=<%= data.meta.key %>&d=<%= filters.d %>"><%- icon('download', 13) %> CSV</a>
-    <a class="chip" href="#" data-print><%- icon('file', 13) %> <%= _t('Print') %></a>
-    <% } %>
   </div>
 </div>
 

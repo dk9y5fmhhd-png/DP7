@@ -5,6 +5,7 @@ const db = require('../db');
 const auth = require('../auth');
 const C = require('../lib/customers');
 const D = require('../lib/dates');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -43,9 +44,13 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
     const me = req.session.user;
     const admin = isAdminUser(me);
 
+    const v = await V.viewer(me);
     const params = [];
     // caller ke liye base scope = sirf uske assigned customers
-    const conds = [ownScopeSql(me, params)];
+    const conds = [ownScopeSql(me, params), V.visibleSql(v, 'b.username', params)];
+    // Same scope for the counts at the top.
+    const sp = [];
+    const scopeWhere = `${ownScopeSql(me, sp)} AND ${V.visibleSql(v, 'b.username', sp)}`;
     if (status) { params.push(status); conds.push(`b.status = $${params.length}`); }
     if (vip) { params.push(vip); conds.push(`b.vip_category = $${params.length}`); }
     if (priority) { params.push(priority); conds.push(`b.priority = $${params.length}`); }
@@ -69,8 +74,8 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
               COUNT(*) FILTER (WHERE vip_category <> 'normal')::int AS vip_c,
               COUNT(*) FILTER (WHERE assigned_to IS NULL)::int AS unassigned
          FROM customer_board b
-        WHERE ${ownScopeSql(me, [])}`,
-      admin ? [] : [me.id]
+        WHERE ${scopeWhere}`,
+      sp
     );
 
     const count = Number(await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${where}`, params));
@@ -93,8 +98,8 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
 
     const vipCounts = await db.rows(
       `SELECT vip_category, COUNT(*)::int AS c FROM customer_board b
-        WHERE ${ownScopeSql(me, [])} GROUP BY vip_category`,
-      admin ? [] : [me.id]
+        WHERE ${scopeWhere} GROUP BY vip_category`,
+      sp
     );
 
     res.render('customers', {
@@ -115,10 +120,19 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
 
 /* ------------------------------ single customer ------------------------------ */
 
-router.get('/:username', auth.requirePage('customers'), async (req, res, next) => {
+// The detail page opens from Customers and from the VIP tier pages.
+function customerPageAccess(req, res, next) {
+  const u = req.session.user;
+  if (!u) return auth.requireLogin(req, res, next);
+  if (auth.can(u, 'customers') || V.TIER_KEYS.some((k) => auth.can(u, k))) return next();
+  return auth.requirePage('customers')(req, res, next);
+}
+
+router.get('/:username', customerPageAccess, async (req, res, next) => {
   try {
     const me = req.session.user;
     const admin = isAdminUser(me);
+    const v = await V.viewer(me);
 
     const c = await db.row(
       `SELECT b.*, u.name AS caller_name FROM customer_board b
@@ -128,8 +142,8 @@ router.get('/:username', auth.requirePage('customers'), async (req, res, next) =
     );
     if (!c) return res.status(404).render('error', { title: 'Not found', heading: 'Customer not found', message: 'Try again from the Customers page.' });
 
-    // caller kisi doosre ka customer na khole
-    if (!admin && c.assigned_to !== me.id) {
+    // caller kisi doosre ka customer na khole — and VIP tiers need their access too
+    if (!admin && (c.assigned_to !== me.id || !V.canSee(v, c))) {
       return res.status(403).render('error', {
         title: 'Access denied',
         heading: 'This customer is not yours',
@@ -236,16 +250,19 @@ router.post('/assign', auth.requireSuperAdmin, async (req, res, next) => {
 
       const out = await db.query(
         `UPDATE customers SET assigned_to = $${params.length + 1}
-          WHERE id IN (SELECT b.id FROM customer_board b WHERE ${where})`,
+          WHERE id IN (SELECT b.id FROM customer_board b WHERE ${where})
+            AND ${V.assignableSql('customers', `$${params.length + 1}`)}`,
         [...params, callerId]
       );
+      const vipSkipped = total - out.rowCount;
       await auth.audit(req, 'assign_bulk',
         `${unassign ? 'unassign' : 'caller=' + callerId} where=${where} rows=${out.rowCount}`);
       req.session.flash = {
         type: 'success',
         message: unassign
           ? `${out.rowCount} customers no longer have a caller (now unassigned).`
-          : `${out.rowCount} customers assigned.`,
+          : `${out.rowCount} customers assigned.` + (vipSkipped > 0
+            ? ` ${vipSkipped} VIP customers skipped — this caller has no access to their tier.` : ''),
       };
       return res.redirect(back);
     }
@@ -257,7 +274,8 @@ router.post('/assign', auth.requireSuperAdmin, async (req, res, next) => {
 
     // ek customer sirf ek caller ke paas
     const out = await db.query(
-      `UPDATE customers SET assigned_to = $1 WHERE LOWER(username) = ANY($2::text[])`,
+      `UPDATE customers SET assigned_to = $1
+        WHERE LOWER(username) = ANY($2::text[]) AND ${V.assignableSql('customers', '$1')}`,
       [callerId, usernames.map((u) => String(u).toLowerCase())]
     );
     await auth.audit(req, 'assign', `caller=${callerId} rows=${out.rowCount}`);
