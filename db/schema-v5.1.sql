@@ -5,7 +5,25 @@
 -- employee). No customers, deposits or settings. Safe to run repeatedly.
 -- ============================================================
 
-ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+-- Drop every CHECK rule on users.role, whatever it is called: an older
+-- database may name it differently, and a left-over rule that only allows
+-- admin / super_admin would make creating an HR user fail.
+DO $$
+DECLARE
+  r RECORD;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+      FROM pg_constraint c
+      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attname = 'role'
+     WHERE c.conrelid = 'users'::regclass
+       AND c.contype = 'c'
+       AND c.conkey = ARRAY[a.attnum]
+  LOOP
+    EXECUTE format('ALTER TABLE users DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+END $$;
+
 ALTER TABLE users ADD CONSTRAINT users_role_check
   CHECK (role IN ('admin', 'super_admin', 'hr'));
 
