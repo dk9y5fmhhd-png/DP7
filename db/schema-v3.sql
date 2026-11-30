@@ -32,8 +32,8 @@ CREATE INDEX IF NOT EXISTS deposits_status_idx ON deposits (status);
 DROP INDEX IF EXISTS deposits_day_client_uniq;
 
 -- Manual bulk entry (Add Data) me phir bhi ek din me ek hi entry rahe
-CREATE UNIQUE INDEX IF NOT EXISTS deposits_manual_day_uniq
-  ON deposits (play_date, LOWER(username)) WHERE source = 'manual';
+-- deposits_manual_day_uniq (one Add Data row per user per day) was removed in
+-- schema-v5.2: every deposit row counts. Not re-created here.
 
 -- ---------- customer master ----------
 CREATE TABLE IF NOT EXISTS customers (

@@ -124,7 +124,7 @@ async function main() {
   check('POST /add-data dry run', dry.status === 200 && /(Dry run|Preview)/i.test(dry.text));
 
   const save = await post('/add-data', { play_date: today, rows: sample, dry: '0' }, token2);
-  check('POST /add-data save', save.status === 200 && /save ho gaye/i.test(save.text));
+  check('POST /add-data save', save.status === 200 && /rows saved/i.test(save.text));
 
   const db = require('../src/db');
   const inserted = await db.value(
@@ -132,8 +132,12 @@ async function main() {
   );
   check('deposits table me rows gaye', Number(inserted) >= 2, inserted + ' rows');
 
+  // Every row is a deposit, so the same paste twice is refused instead of counted twice.
   const dupeTry = await post('/add-data', { play_date: today, rows: sample, dry: '0' }, token2);
-  check('re-upload same day = skip', dupeTry.status === 200 && /pehle se the/i.test(dupeTry.text));
+  check('same upload twice = refused', dupeTry.status === 409 && /already uploaded/i.test(dupeTry.text));
+  const twice = await post('/add-data', { play_date: today, rows: 'smoketest_a 9000000001 700\nsmoketest_a 9000000001 300\n', dry: '0' }, token2);
+  const aTotal = await db.value("SELECT SUM(amount)::float8 FROM deposits WHERE username = 'smoketest_a'");
+  check('two deposits by one user on one day both count', twice.status === 200 && Number(aTotal) === 2500, String(aTotal));
 
   // follow-up
   const fu = await post('/followups', {
@@ -187,7 +191,7 @@ async function main() {
 
   // unknown page
   const nf = await req('/no-such-page');
-  check('404 page', nf.status === 404 && /nahi mila/i.test(nf.text));
+  check('404 page', nf.status === 404 && /not found/i.test(nf.text));
 
   // logout
   const out = await post('/logout', {}, token2);

@@ -11,10 +11,12 @@
 </div>
 
 <% if (result) { %>
-  <div class="flash flash-<%= result.errors && result.errors.length ? 'info' : 'success' %>">
+  <div class="flash flash-<%= result.blocked ? 'error' : (result.errors && result.errors.length ? 'info' : 'success') %>">
     <%- icon(result.dryRun ? 'alert' : 'check', 15) %>
     <span>
-      <% if (result.empty) { %>
+      <% if (result.blocked) { %>
+        <%- _th('<strong>This exact file was already uploaded</strong> — {n} rows on {at}. Nothing was saved, so no deposit is counted twice. To upload it again, first delete that day below.', { n: result.batchRows, at: helpers.prettyDateTime(result.batchAt) }) %>
+      <% } else if (result.empty) { %>
         <strong><%= _t('No valid row found.') %></strong>
         <% if (result.mode === 'file') { %> <%- _th('Could not read the data in this file. Download the template and use that format (columns: <code>date, username, mobile, amount</code>).') %> <% } else { %> <%- _th('Check the format: <code>username mobile amount</code>') %>
         <% } %>
@@ -35,7 +37,20 @@
     </div>
     <div class="card-body">
       <dl class="kv">
-        <dt><%= _t('Valid rows') %></dt><dd><%= result.totalRows || 0 %></dd>
+        <dt><%= _t('Valid rows') %></dt><dd><%= result.totalRows || 0 %><% if (result.users) { %> <span class="muted tiny"><%= _t('· {n} customers', { n: result.users }) %></span><% } %></dd>
+        <% if (result.fileTotal !== undefined) { %>
+          <dt><%= _t('Total in file') %></dt><dd class="money"><strong><%= helpers.moneyExact(result.fileTotal) %></strong></dd>
+        <% } %>
+        <% if (!result.dryRun && !result.blocked && result.fileTotal !== undefined) { %>
+          <dt><%= _t('Saved to CRM') %></dt>
+          <dd><strong class="money"><%= helpers.moneyExact(result.savedTotal) %></strong>
+            <% if (Math.round(result.savedTotal) === Math.round(result.fileTotal)) { %><span class="badge badge-success"><%= _t('matches the file') %></span>
+            <% } else { %><span class="badge badge-danger"><%= _t('does not match the file') %></span><% } %>
+          </dd>
+        <% } %>
+        <% if (result.alreadyUploaded) { %>
+          <dt><%= _t('Warning') %></dt><dd><span class="badge badge-danger"><%= _t('This file was already uploaded — Save will be refused') %></span></dd>
+        <% } %>
         <dt><%= _t('Date') %></dt>
         <dd>
           <% if (result.usedDateColumn) { %><%= _t('From the file\'s date column ({n} different days)', { n: ((result.dates || []).length) }) %><% } else { %><%= _t('The form date —{playDate}', { playDate: (result.playDate) }) %>

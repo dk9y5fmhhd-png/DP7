@@ -1546,5 +1546,13 @@
  "This file holds settings and levels only, no customer data.": "इस फ़ाइल में सिर्फ़ सेटिंग्स और लेवल हैं, कोई ग्राहक डेटा नहीं।",
  "Export is turned off": "एक्सपोर्ट बंद है",
  "Customer data cannot be downloaded or exported. This applies to every role.": "ग्राहक डेटा डाउनलोड या एक्सपोर्ट नहीं किया जा सकता। यह हर भूमिका पर लागू है।",
- "Printing is turned off. Customer data cannot be printed or saved as PDF.": "प्रिंट बंद है। ग्राहक डेटा प्रिंट या PDF के रूप में सेव नहीं किया जा सकता।"
+ "Printing is turned off. Customer data cannot be printed or saved as PDF.": "प्रिंट बंद है। ग्राहक डेटा प्रिंट या PDF के रूप में सेव नहीं किया जा सकता।",
+ "<strong>This exact file was already uploaded</strong> — {n} rows on {at}. Nothing was saved, so no deposit is counted twice. To upload it again, first delete that day below.": "<strong>यही फ़ाइल पहले ही अपलोड हो चुकी है</strong> — {at} को {n} पंक्तियाँ। कुछ भी सेव नहीं हुआ, ताकि कोई जमा दो बार न गिना जाए। दोबारा अपलोड करने के लिए पहले नीचे से वह दिन हटाएँ।",
+ "· {n} customers": "· {n} ग्राहक",
+ "Total in file": "फ़ाइल में कुल",
+ "Saved to CRM": "CRM में सेव",
+ "matches the file": "फ़ाइल से मेल खाता है",
+ "does not match the file": "फ़ाइल से मेल नहीं खाता",
+ "Warning": "चेतावनी",
+ "This file was already uploaded — Save will be refused": "यह फ़ाइल पहले ही अपलोड हो चुकी है — सेव नहीं होगा"
 }

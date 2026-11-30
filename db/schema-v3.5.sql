@@ -27,8 +27,8 @@ BEGIN
 END $$;
 
 -- Ek din me ek hi manual entry (Add Data page) — ye chahiye
-CREATE UNIQUE INDEX IF NOT EXISTS deposits_manual_day_uniq
-  ON deposits (play_date, LOWER(username)) WHERE source = 'manual';
+-- deposits_manual_day_uniq (one Add Data row per user per day) was removed in
+-- schema-v5.2: every deposit row counts. Not re-created here.
 
 -- Ek transaction id sirf ek baar
 CREATE UNIQUE INDEX IF NOT EXISTS deposits_txn_uniq

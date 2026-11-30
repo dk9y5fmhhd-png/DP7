@@ -54,6 +54,7 @@ async function main() {
     ['schema-v4.8.sql', 'schema v4.8 (separate no-deposit / deposited targets)'],
     ['schema-v4.9.sql', 'schema v4.9 (no-deposit pipeline + remark log)'],
     ['schema-v5.0.sql', 'schema v5.0 (TeleCMI + WhatsApp)'],
+    ['schema-v5.2.sql', 'schema v5.2 (every deposit row counts)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

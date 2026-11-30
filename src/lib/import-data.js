@@ -367,7 +367,8 @@ async function buildTemplate() {
   [
     'One client per line. Column order can change as long as the header names stay.',
     'The date column is optional — if missing, the "Play date" chosen in the form is used.',
-    'The same username twice on one date — the second is skipped.',
+    'Every row is one deposit — the same username can appear many times on one date, and every amount counts.',
+    'The same file cannot be uploaded twice.',
     'Leave amount blank and it counts as 0.',
   ].forEach((t) => {
     const r = ws.addRow([t]);

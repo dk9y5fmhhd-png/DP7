@@ -95,9 +95,11 @@ function render(req, res, status, extra) {
   );
 }
 
-// Data ko date ke hisaab se group karke insert karo. Ek hi din+username par
-// doosri entry skip ho jaati hai (unique index).
-async function insertRows(rows, userId) {
+// Every row is its own deposit — five deposits by one user on one day are five
+// rows and all five amounts count. (Until v5.2 a unique index kept only the
+// first, so a 13 lakh file showed ~4 lakh.) A repeated upload is caught by
+// the file hash in `batch` instead.
+async function insertRows(rows, userId, batch) {
   const byDate = new Map();
   for (const r of rows) {
     if (!byDate.has(r.date)) byDate.set(r.date, []);
@@ -106,24 +108,25 @@ async function insertRows(rows, userId) {
 
   let inserted = 0;
   let skipped = 0;
+  let savedTotal = 0;
   const perDate = [];
 
   for (const [date, list] of [...byDate.entries()].sort()) {
     const out = await db.query(
-      `INSERT INTO deposits (play_date, username, mobile, amount, created_by)
-       SELECT $1::date, u, m, a, $5
+      `INSERT INTO deposits (play_date, username, mobile, amount, created_by, batch)
+       SELECT $1::date, u, m, a, $5, $6
          FROM UNNEST($2::text[], $3::text[], $4::numeric[]) AS t(u, m, a)
-       ON CONFLICT DO NOTHING
-       RETURNING id`,
-      [date, list.map((r) => r.username), list.map((r) => r.mobile), list.map((r) => r.amount), userId]
+       RETURNING amount::float8 AS amount`,
+      [date, list.map((r) => r.username), list.map((r) => r.mobile), list.map((r) => r.amount), userId, batch]
     );
     const ok = out.rowCount;
+    savedTotal += out.rows.reduce((a, r) => a + Number(r.amount || 0), 0);
     inserted += ok;
     skipped += list.length - ok;
     perDate.push({ date, total: list.length, inserted: ok, skipped: list.length - ok });
   }
 
-  return { inserted, skipped, perDate };
+  return { inserted, skipped, perDate, savedTotal };
 }
 
 router.get('/', auth.requirePage('adddata'), async (req, res, next) => {
@@ -197,9 +200,30 @@ router.post('/', auth.requirePage('adddata'), (req, res, next) => {
         });
       }
 
-      let saved = { inserted: 0, skipped: 0, perDate: [] };
+      // The same file (or the same pasted text) twice would count every deposit twice.
+      const batch = require('crypto').createHash('sha256')
+        .update(req.file ? req.file.buffer : Buffer.from(draft.trim(), 'utf8'))
+        .digest('hex').slice(0, 40);
+      const earlier = await db.row(
+        `SELECT COUNT(*)::int AS rows, MIN(created_at) AS at FROM deposits WHERE batch = $1`, [batch]
+      );
+      const fileTotal = parsed.rows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+
+      if (!dryRun && earlier && earlier.rows > 0) {
+        return render(req, res, 409, {
+          ...base,
+          result: {
+            dryRun: false, mode, playDate, blocked: true,
+            fileName: req.file ? req.file.originalname : null,
+            batchRows: earlier.rows, batchAt: earlier.at,
+            inserted: 0, skipped: 0, errors: [], totalRows: parsed.rows.length, fileTotal,
+          },
+        });
+      }
+
+      let saved = { inserted: 0, skipped: 0, perDate: [], savedTotal: 0 };
       if (!dryRun) {
-        saved = await insertRows(parsed.rows, req.session.user.id);
+        saved = await insertRows(parsed.rows, req.session.user.id, batch);
         // customer master ko naye deposits se sync karo
         try { await require('../lib/customers').syncCustomers(); } catch (e) { console.error('[sync]', e.message); }
         await auth.audit(
@@ -230,6 +254,10 @@ router.post('/', auth.requirePage('adddata'), (req, res, next) => {
           errors: parsed.errors,
           parsed: parsed.rows.slice(0, 200),
           totalRows: parsed.rows.length,
+          fileTotal,
+          savedTotal: saved.savedTotal,
+          users: new Set(parsed.rows.map((r) => r.username.toLowerCase())).size,
+          alreadyUploaded: dryRun && earlier && earlier.rows > 0 ? earlier.rows : 0,
         },
       });
     } catch (err) {
