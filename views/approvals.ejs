@@ -25,7 +25,7 @@
 <div class="card">
   <div class="card-header">
     <h3><%- icon('shield', 15) %> <%= _t('Pending requests') %></h3>
-    <% if (rows.length > 1) { %>
+    <% if (rows.length > 1 && can('approvals.decide')) { %>
       <form method="post" action="/approvals/approve-all" style="margin:0 0 0 auto">
         <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
         <% rows.forEach(function (r) { %><input type="hidden" name="ids" value="<%= r.id %>"><% }); %>
@@ -67,6 +67,7 @@
               <div class="muted tiny"><%= helpers.prettyDateTime(r.requested_at) %></div>
             </td>
             <td class="right nowrap">
+              <% if (can('approvals.decide')) { %>
               <form method="post" action="/approvals/<%= r.id %>/approve" style="display:inline;margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                 <button class="btn btn-sm btn-primary" type="submit"><%- icon('check', 13) %> <%= _t('Allow') %></button>
@@ -76,6 +77,7 @@
                 <button class="btn btn-sm btn-danger" type="submit"
                         data-confirm="<%= _t('{login_id} login will be rejected. Confirm?', { login_id: (r.login_id) }) %>"><%- icon('x', 13) %></button>
               </form>
+              <% } %>
             </td>
           </tr>
         <% }); %>
@@ -113,7 +115,7 @@
   </div>
 </div>
 
-<% if (usersOff) { %>
+<% if (usersOff && can('approvals.exempt')) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('team', 15) %><%= _t('Can log in without approval') %></h3>

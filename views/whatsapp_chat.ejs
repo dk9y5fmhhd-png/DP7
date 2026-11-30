@@ -24,7 +24,7 @@
 
   <div class="composer">
     <% if (typeof readOnly !== 'undefined' && readOnly) { %>
-      <div class="notice"><%= _t('Read only — HR can read chats but cannot send messages.') %></div>
+      <div class="notice"><%= _t('Read only — your role can read chats but cannot send messages.') %></div>
     <% } else if (customer) { %>
       <%- include('partials/wa_composer') %>
     <% } else { %>

@@ -6,8 +6,10 @@
     <div class="sub"><%= _t('Ready-made messages callers can send. Add one for each language.') %></div>
   </div>
   <div class="page-actions">
-    <a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a>
+    <% if (can('settings')) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+<% if (can('whatsapp.templates.save')) { %>
     <button type="button" class="btn btn-primary" data-open="tplNew"><%- icon('plus', 14) %> <%= _t('New template') %></button>
+<% } %>
   </div>
 </div>
 <%- include('partials/wa_tabs') %>
@@ -28,11 +30,13 @@
               <td><span class="badge <%= t.is_active ? 'badge-success' : 'badge-neutral' %>"><%= t.is_active ? _t('Active') : _t('Hidden from callers') %></span></td>
               <td>
                 <div class="row-actions">
-                  <button type="button" class="btn btn-sm" data-open="tpl<%= t.id %>"><%= _t('Edit') %></button>
+                  <% if (can('whatsapp.templates.save')) { %><button type="button" class="btn btn-sm" data-open="tpl<%= t.id %>"><%= _t('Edit') %></button><% } %>
+<% if (can('whatsapp.templates.delete')) { %>
                   <form method="post" action="/whatsapp/templates/<%= t.id %>/delete">
                     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                     <button class="btn btn-sm btn-danger btn-icon" type="submit" title="<%= _t('Delete') %>" data-confirm="<%= _t('Delete this template?') %>"><%- icon('trash', 13) %></button>
                   </form>
+<% } %>
                 </div>
               </td>
             </tr>
@@ -43,7 +47,9 @@
   <% } %>
 </div>
 
+<% if (can('whatsapp.templates.save')) { %>
 <%- include('partials/wa_template_dialog', { t: null }) %>
 <% templates.forEach(function (t) { %><%- include('partials/wa_template_dialog', { t: t }) %><% }); %>
+<% } %>
 
 <%- include('partials/foot') %>

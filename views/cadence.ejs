@@ -9,10 +9,12 @@
     <% [7, 15, 30].forEach(function (d) { %>
       <a class="chip <%= days === d ? 'on' : '' %>" href="/cadence?days=<%= d %>"><%= _t('{d} days', { d: (d) }) %></a>
     <% }); %>
+<% if (can('cadence.refresh')) { %>
     <form method="post" action="/cadence/refresh" style="margin:0">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <button class="chip" type="submit"><%- icon('refresh', 13) %> <%= _t('Recompute') %></button>
     </form>
+<% } %>
   </div>
 </div>
 

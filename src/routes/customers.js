@@ -107,9 +107,8 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
       page: 'customers',
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       totals, count, page: safe, pages,
-      callers: admin || auth.can(me, 'customers.manage') ? await callers() : [],
+      callers: admin || auth.can(me, 'customers.assign') ? await callers() : [],
       isAdmin: admin,
-      canManage: auth.can(me, 'customers.manage'),
       vipCounts: new Map(vipCounts.map((v) => [v.vip_category, v.c])),
       filters: { status, vip, priority, caller, q },
       labels: { STATUS_LABEL: C.STATUS_LABEL, VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
@@ -178,8 +177,7 @@ router.get('/:username', customerPageAccess, async (req, res, next) => {
       page: 'customers',
       c, deposits, remarks, calls,
       isAdmin: admin,
-      canManage: auth.can(me, 'customers.manage'),
-      callers: admin || auth.can(me, 'customers.manage') ? await callers() : [],
+      callers: admin || auth.can(me, 'customers.assign') ? await callers() : [],
       REMARKS: require('../lib/remarks').REMARKS,
       labels: { STATUS_LABEL: C.STATUS_LABEL, VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
       mobileShown: C.maskMobile(c.mobile),
@@ -189,6 +187,13 @@ router.get('/:username', customerPageAccess, async (req, res, next) => {
     next(err);
   }
 });
+
+// Actions never reach a customer this person may not see (VIP tiers).
+async function mayAct(req, id) {
+  const c = await db.row('SELECT * FROM customers WHERE id = $1', [Number(id) || 0]);
+  if (!c) return null;
+  return V.canSee(await V.viewer(req.session.user), c) ? c : null;
+}
 
 /* ------------------------------ assign ------------------------------ */
 
@@ -210,7 +215,7 @@ function bulkWhere(body, params) {
   return conds.length ? conds.join(' AND ') : 'TRUE';
 }
 
-router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/assign', auth.requirePerm('customers.assign'), async (req, res, next) => {
   try {
     const unassign = req.body.unassign === '1';
     const rawCaller = String(req.body.caller_id || '').trim();
@@ -218,6 +223,7 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
     const callerId = unassign ? null : (Number.isFinite(chosen) && chosen > 0 ? chosen : null);
     const usernames = [].concat(req.body.username || []).filter(Boolean);
     const byFilter = req.body.assign_filter === '1' || unassign;
+    const viewer = await V.viewer(req.session.user);
     const back = req.get('referer') || '/customers';
 
     // Assign karna hai par koi caller chuna hi nahi
@@ -233,8 +239,11 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
       const params = [];
       const where = bulkWhere(req.body, params);
 
+      const unfiltered = where === 'TRUE';
+      const scoped = `(${where}) AND ${V.visibleSql(viewer, 'b.username', params)}`;
+
       const total = Number(
-        await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${where}`, params)
+        await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${scoped}`, params)
       );
       if (!total) {
         req.session.flash = { type: 'error', message: 'No customer matches this filter.' };
@@ -242,7 +251,7 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
       }
 
       // Safety: koi filter hi nahi laga → saare customers badal jayenge
-      if (where === 'TRUE' && req.body.confirm_all !== '1') {
+      if (unfiltered && req.body.confirm_all !== '1') {
         req.session.flash = {
           type: 'error',
           message: `No filter set — this would apply to ALL ${total} customers. Set a filter first.`,
@@ -252,7 +261,7 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
 
       const out = await db.query(
         `UPDATE customers SET assigned_to = $${params.length + 1}
-          WHERE id IN (SELECT b.id FROM customer_board b WHERE ${where})
+          WHERE id IN (SELECT b.id FROM customer_board b WHERE ${scoped})
             AND ${V.assignableSql('customers', `$${params.length + 1}`)}`,
         [...params, callerId]
       );
@@ -275,10 +284,12 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
     }
 
     // ek customer sirf ek caller ke paas
+    const values = [callerId, usernames.map((u) => String(u).toLowerCase())];
+    const seen = V.visibleSql(viewer, 'customers.username', values);
     const out = await db.query(
       `UPDATE customers SET assigned_to = $1
-        WHERE LOWER(username) = ANY($2::text[]) AND ${V.assignableSql('customers', '$1')}`,
-      [callerId, usernames.map((u) => String(u).toLowerCase())]
+        WHERE LOWER(username) = ANY($2::text[]) AND ${seen} AND ${V.assignableSql('customers', '$1')}`,
+      values
     );
     await auth.audit(req, 'assign', `caller=${callerId} rows=${out.rowCount}`);
     req.session.flash = { type: 'success', message: `${out.rowCount} customers assigned.` };
@@ -288,9 +299,13 @@ router.post('/assign', auth.requirePerm('customers.manage'), async (req, res, ne
   }
 });
 
-router.post('/:id/flags', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/:id/flags', auth.requirePerm('customers.flag'), async (req, res, next) => {
   try {
     const dnc = req.body.do_not_contact === '1';
+    if (!(await mayAct(req, req.params.id))) {
+      req.session.flash = { type: 'error', message: 'Customer not found.' };
+      return res.redirect('/customers');
+    }
     await db.query('UPDATE customers SET do_not_contact = $2 WHERE id = $1', [req.params.id, dnc]);
     await auth.audit(req, 'customer_flag', `id=${req.params.id} dnc=${dnc}`);
     req.session.flash = {
@@ -308,9 +323,9 @@ router.post('/:id/flags', auth.requirePerm('customers.manage'), async (req, res,
 /* ------------------------------ delete ------------------------------ */
 
 // Ek customer delete (uske remarks aur calls bhi saath jaate hain)
-router.post('/:id/delete', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/:id/delete', auth.requirePerm('customers.delete'), async (req, res, next) => {
   try {
-    const c = await db.row('SELECT id, username FROM customers WHERE id = $1', [req.params.id]);
+    const c = await mayAct(req, req.params.id);
     if (!c) {
       req.session.flash = { type: 'error', message: 'Customer not found.' };
       return res.redirect('/customers');
@@ -326,7 +341,7 @@ router.post('/:id/delete', auth.requirePerm('customers.manage'), async (req, res
 });
 
 // Chune hue customers delete
-router.post('/delete-selected', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/delete-selected', auth.requirePerm('customers.delete'), async (req, res, next) => {
   try {
     if (String(req.body.confirm || '').trim().toUpperCase() !== 'DELETE') {
       req.session.flash = { type: 'error', message: 'Type DELETE in the confirm box — nothing was deleted.' };
@@ -339,9 +354,12 @@ router.post('/delete-selected', auth.requirePerm('customers.manage'), async (req
       return res.redirect(req.get('referer') || '/customers');
     }
 
-    const list = usernames.map((u) => String(u).toLowerCase());
-    const out = await db.query('DELETE FROM customers WHERE LOWER(username) = ANY($1::text[])', [list]);
-    await db.query('DELETE FROM followups WHERE LOWER(username) = ANY($1::text[])', [list]);
+    const values = [usernames.map((u) => String(u).toLowerCase())];
+    const seen = V.visibleSql(await V.viewer(req.session.user), 'customers.username', values);
+    const out = await db.query(
+      `DELETE FROM customers WHERE LOWER(username) = ANY($1::text[]) AND ${seen} RETURNING LOWER(username) AS u`, values);
+    // Remarks go only with the customers actually deleted.
+    await db.query('DELETE FROM followups WHERE LOWER(username) = ANY($1::text[])', [out.rows.map((r) => r.u)]);
     await auth.audit(req, 'customer_delete_selected', `${out.rowCount} rows`);
     req.session.flash = {
       type: 'success',
@@ -354,7 +372,7 @@ router.post('/delete-selected', auth.requirePerm('customers.manage'), async (req
 });
 
 // Poora customer master khaali — deposits bhi (kyunki sync dobara bana dega)
-router.post('/clear', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/clear', auth.requirePerm('customers.delete_all'), async (req, res, next) => {
   try {
     if (String(req.body.confirm || '').trim().toUpperCase() !== 'DELETE') {
       req.session.flash = { type: 'error', message: 'Type DELETE in the confirm box — nothing was deleted.' };
@@ -391,7 +409,7 @@ router.post('/clear', auth.requirePerm('customers.manage'), async (req, res, nex
   }
 });
 
-router.post('/sync', auth.requirePerm('customers.manage'), async (req, res, next) => {
+router.post('/sync', auth.requirePerm('customers.sync'), async (req, res, next) => {
   try {
     const r = await C.syncCustomers();
     await auth.audit(req, 'customer_sync', JSON.stringify(r));

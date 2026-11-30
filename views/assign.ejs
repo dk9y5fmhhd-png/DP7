@@ -35,7 +35,7 @@
 </div>
 
 <!-- ==================== PREVIEW ==================== -->
-<% if (preview) { %>
+<% if (preview && can('assign.import')) { %>
   <div class="card" id="preview" style="border-color:rgba(245,197,66,0.5);margin-bottom:18px">
     <div class="card-header" style="background:rgba(245,197,66,0.08)">
       <h3><%- icon('file', 15) %> <%= _t('Preview — nothing saved yet') %></h3>
@@ -114,10 +114,11 @@
     </div>
   </div>
 
-  <form method="post" action="/assign/manual">
+  <form method="<%= can('assign.manual') ? 'post' : 'get' %>" action="<%= can('assign.manual') ? '/assign/manual' : '/assign' %>">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
     <div class="card-body" style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <span class="muted tiny"><%- _th('<strong>{n}</strong> customers · {days}-day window', { n: (fresh.length), days: (days) }) %></span>
+      <% if (can('assign.manual')) { %>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select name="caller_id" style="min-width:170px">
           <option value=""><%= _t('— choose caller —') %></option>
@@ -129,13 +130,14 @@
                 data-confirm="<%= _t('Assign the selected customers to this caller?') %>">
           <%- icon('check', 13) %><%= _t('Assign selected') %></button>
       </div>
+      <% } %>
     </div>
 
     <div class="table-wrapper">
       <table>
         <thead>
           <tr>
-            <th style="width:36px"><input type="checkbox" data-check-all></th>
+            <% if (can('assign.manual')) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
             <th><%= _t('Username') %></th>
             <th><%= _t('Mobile') %></th>
             <th><%= _t('Joined') %></th>
@@ -154,7 +156,7 @@
           <% } %>
           <% fresh.forEach(function (r) { %>
             <tr>
-              <td><input type="checkbox" name="username" value="<%= r.username %>" data-checkable></td>
+              <% if (can('assign.manual')) { %><td><input type="checkbox" name="username" value="<%= r.username %>" data-checkable></td><% } %>
               <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a></td>
               <td class="num nowrap"><%= r.mobile ? mask(r.mobile) : '—' %></td>
               <td class="nowrap tiny"><%= r.joined_on ? helpers.prettyDate(r.joined_on) : '—' %></td>
@@ -179,7 +181,7 @@
     </div>
   </form>
 
-  <% if (fresh.length) { %>
+  <% if (fresh.length && can('assign.manual')) { %>
     <div class="card-footer" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <span class="muted tiny"><%= _t('To give the whole queue to one caller:') %></span>
       <form method="post" action="/assign/all-fresh" style="margin:0;display:flex;gap:8px;align-items:center">
@@ -199,6 +201,7 @@
 </div>
 
 <!-- ==================== EXCEL IMPORT ==================== -->
+<% if (can('assign.import')) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('upload', 15) %><%= _t('Assign with Excel') %></h3>
@@ -225,6 +228,7 @@
     </div>
   </form>
 </div>
+<% } %>
 
 <!-- ==================== PICHHLE IMPORTS ==================== -->
 <% if (history.length) { %>

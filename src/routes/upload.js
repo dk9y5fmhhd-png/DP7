@@ -64,7 +64,7 @@ router.get('/', auth.requirePage('upload'), async (req, res, next) => {
 
 /* ------------------------------ clear uploaded data ------------------------------ */
 // Galat file upload ho jaye (jaise summary ki jagah transaction) to pehle saaf split it:
-router.post('/clear', auth.requirePerm('data.clear'), async (req, res, next) => {
+router.post('/clear', auth.requirePerm('upload.clear'), async (req, res, next) => {
   try {
     if (String(req.body.confirm || '').trim().toUpperCase() !== 'DELETE') {
       req.session.flash = { type: 'error', message: 'Type DELETE in the confirm box — nothing was deleted.' };

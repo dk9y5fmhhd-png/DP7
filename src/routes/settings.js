@@ -31,10 +31,10 @@ router.get('/', async (req, res, next) => {
       fcmKey,
       notifyEvents: require('../lib/notify').EVENTS,
       roles: await rbac.roles(),
-      permissions: rbac.PERMISSIONS,
+      modules: rbac.MODULES,
       editRole: String(req.query.role || ''),
       // Security tab: "who approves" is the HR role's "Approve logins".
-      hrApproves: rbac.has(((await rbac.role('hr')) || {}).permissions || [], 'approvals'),
+      hrApproves: rbac.has(((await rbac.role('hr')) || {}).permissions || [], 'approvals.decide'),
       encryptionReady: require('../lib/crypto').isConfigured(),
       pushDevices: Number(await require('../db').value('SELECT COUNT(*)::int FROM push_tokens').catch(() => 0)),
       saved: req.query.saved === '1',
@@ -130,8 +130,8 @@ router.post('/security', async (req, res, next) => {
     // One source of truth: this switch is the HR role's "Approve logins".
     const hr = await rbac.role('hr');
     if (hr) {
-      const perms = (hr.permissions || []).filter((k) => k !== 'approvals');
-      if (cfg.login_approvers === 'both') perms.push('approvals');
+      const perms = (hr.permissions || []).filter((k) => !['approvals', 'approvals.decide'].includes(k));
+      if (cfg.login_approvers === 'both') perms.push('approvals', 'approvals.decide');
       await rbac.updateRole('hr', { ...hr, takesCustomers: hr.takes_customers, permissions: perms });
     }
     await auth.audit(req, 'update_settings',
@@ -172,7 +172,7 @@ router.post('/roles/:key', auth.requireSuperAdmin, async (req, res) => {
     const removed = (before.permissions || []).filter((k) => !after.permissions.includes(k));
     await auth.audit(req, 'role_update', `${key} +[${added.join(',')}] -[${removed.join(',')}] customers=${after.takes_customers}`);
     if (key === 'hr') {
-      await settings.set('login_approvers', after.permissions.includes('approvals') ? 'both' : 'super_admin');
+      await settings.set('login_approvers', after.permissions.includes('approvals.decide') ? 'both' : 'super_admin');
     }
     // A change of VIP tiers moves VIP customers to whoever now holds them.
     await require('../lib/vip-access').autoAssign().catch(() => null);

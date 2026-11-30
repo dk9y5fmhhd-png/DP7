@@ -322,6 +322,17 @@ router.get('/me/permissions', auth.requireLogin, async (req, res, next) => {
       all: auth.isSuper(u),
       permissions: auth.isSuper(u) ? rbac.KEYS : rbac.KEYS.filter((k) => auth.can(u, k)),
       pages: auth.PAGES.filter((p) => auth.can(u, p.key)).map((p) => ({ key: p.key, label: p.label, url: p.url })),
+      // module → page → { view, actions: { key: true | false } }
+      modules: rbac.MODULES.map((m) => ({
+        key: m.key,
+        label: m.label,
+        pages: m.pages.map((p) => ({
+          key: p.key,
+          label: p.label,
+          view: p.virtual ? null : auth.can(u, p.key),
+          actions: Object.fromEntries(p.actions.map((a) => [a.key, auth.can(u, a.key)])),
+        })),
+      })),
     });
   } catch (err) {
     next(err);

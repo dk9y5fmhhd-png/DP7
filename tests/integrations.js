@@ -107,7 +107,7 @@ function client() {
   const waServer = createApp({ service, token: process.env.WA_INTERNAL_TOKEN, isReady: () => true }).listen(WAP, '127.0.0.1');
 
   await db.query(`INSERT INTO roles (key, name, permissions, takes_customers)
-    VALUES ('itest_caller', 'itest caller', '{mycalls,customers,whatsapp,followups}', TRUE) ON CONFLICT (key) DO NOTHING`);
+    VALUES ('itest_caller', 'itest caller', '{mycalls,customers,whatsapp,followups,calls.dial,remarks.add,remarks.fake_delete,whatsapp.send,followups.delete}', TRUE) ON CONFLICT (key) DO NOTHING`);
   require('../src/lib/rbac').invalidate();
   const hash = await bcrypt.hash('caller123', 10);
   const user = async (login) => db.value(

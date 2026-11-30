@@ -90,7 +90,7 @@ async function notify({ userIds, kind, title, body = '', link = '', force = fals
 
 /** Everyone whose role may approve logins (the Super Admin always). */
 async function approverIds() {
-  const rows = await db.rows("SELECT id FROM users WHERE user_has_perm(id, 'approvals')");
+  const rows = await db.rows("SELECT id FROM users WHERE user_has_perm(id, 'approvals.decide')");
   return rows.map((r) => r.id);
 }
 

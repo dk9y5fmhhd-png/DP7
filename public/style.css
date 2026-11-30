@@ -839,3 +839,15 @@ dialog.call-dialog { width: min(440px, calc(100vw - 32px)); }
 .notif-item.unread .notif-dot { background: var(--accent, #d4a017); }
 .notif-item.unread strong { font-weight: 800; }
 .notif-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+
+/* Settings → Roles & permissions: module → page → actions */
+.perm-module { border: 1px solid var(--border); border-radius: 12px; margin: 0 0 14px; padding: 4px 14px 6px; min-width: 0; }
+.perm-module legend { display: flex; gap: 8px; align-items: center; padding: 0 6px; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+.perm-module legend .chip { text-transform: none; letter-spacing: 0; cursor: pointer; }
+.perm-page { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); }
+.perm-page:first-of-type { border-top: 0; }
+.perm-name { font-weight: 600; font-size: 13px; padding-top: 4px; }
+.perm-boxes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.perm-view { border-color: var(--accent-2); }
+.perm-danger span { color: var(--danger); }
+@media (max-width: 640px) { .perm-page { grid-template-columns: 1fr; gap: 4px; } }

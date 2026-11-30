@@ -217,7 +217,7 @@ async function main() {
   r = await sa.req('/settings?tab=roles&role=hr');
   check('  and the Roles page shows it unticked', !/name="perm" value="approvals" checked/.test(r.text));
   const hrPerms = (await db.value("SELECT permissions FROM roles WHERE key = 'hr'"));
-  await sa.post('/settings/roles/hr', { name: 'HR', perm: [...hrPerms, 'approvals'] }, tok);
+  await sa.post('/settings/roles/hr', { name: 'HR', perm: [...hrPerms, 'approvals', 'approvals.decide'] }, tok);
   r = await sa.req('/settings?tab=security');
   check('Ticking it on the Roles page shows "HR and Super Admin" in Security', /<option value="both" selected/.test(r.text));
 

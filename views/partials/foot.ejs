@@ -42,6 +42,7 @@
   </main>
 </div><!-- /.app -->
 
+<% if (can('remarks.add')) { %>
 <dialog id="followupDialog">
   <form method="post" action="/followups">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
@@ -56,7 +57,7 @@
         <label><%= _t('Action Type') %></label>
         <select name="action_type" id="fu_action" required>
           <option value=""><%= _t('Select action…') %></option>
-          <% ACTION_TYPES.forEach(function (a) { %>
+          <% ACTION_TYPES.filter(function (a) { return a !== 'Fake' || can('remarks.fake_delete'); }).forEach(function (a) { %>
             <option value="<%= a %>"><%= _t(a) %></option>
           <% }); %>
         </select>
@@ -76,9 +77,11 @@
     </div>
   </form>
 </dialog>
+<% } %>
 
 <script src="/ui.js?v=<%= assetVersion %>"></script>
 <script src="/app.js?v=<%= assetVersion %>"></script>
+<% if (page === 'settings') { %><script src="/roles.js?v=<%= assetVersion %>"></script><% } %>
 <% if (page === 'users') { %><script src="/users.js?v=<%= assetVersion %>"></script><% } %>
 <script src="/wa.js?v=<%= assetVersion %>"></script>
 <script src="/popups.js?v=<%= assetVersion %>"></script>

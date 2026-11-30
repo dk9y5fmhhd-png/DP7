@@ -141,9 +141,9 @@ app.use('/', require('./routes/notifications').sw);
 const noExport = require('./lib/no-export');
 app.use(noExport.PATHS, noExport.refuse);
 
-// Default deny by address for every role but the Super Admin (after the
-// download block, so an old download link still says why it is refused).
-app.use(auth.hrFence);
+// Every address needs its permission (lib/policy.js), refused by default
+// (after the download block, so an old download link still says why).
+app.use(require('./lib/policy').enforce);
 
 // Approvers see how many logins are waiting, next to "Login Approvals";
 // everyone sees their unread notifications on the 🔔 bell.

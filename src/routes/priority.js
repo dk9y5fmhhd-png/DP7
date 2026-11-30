@@ -73,8 +73,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       priority, counts: new Map(counts.map((c) => [c.priority, c])),
       filters: { caller: caller || '', free: onlyFree },
       isAdmin: admin,
-      canManage: auth.can(me, 'customers.manage'),
-      callers: admin || auth.can(me, 'customers.manage') ? await callerList() : [],
+      callers: admin || auth.can(me, 'customers.assign') ? await callerList() : [],
       labels: { VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
       today,
       roleWeights: {
@@ -418,6 +417,13 @@ router.post('/remark', auth.requireLogin, async (req, res, next) => {
       throw new Error('That customer is not assigned to you.');
     }
     if (!R.ALL_ACTIONS.includes(action)) throw new Error('Choose a remark.');
+    // "Fake" deletes the customer, so it needs its own permission.
+    if (R.DELETES.has(action) && !auth.can(req.session.user, 'remarks.fake_delete')) {
+      return require('../lib/respond').fail(req, res, 403, {
+        title: 'Access denied', heading: 'Access denied',
+        message: 'Your role cannot use "Fake" — it deletes the customer. Ask the Super Admin.',
+      });
+    }
 
     const q = R.info(action);
 

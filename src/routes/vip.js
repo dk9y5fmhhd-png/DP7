@@ -105,7 +105,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
       title: tier.label,
       page: tier.key,
       tier,
-      isAdmin: v.admin && auth.can(req.session.user, 'vip.assign'),
+      isAdmin: v.admin && auth.can(req.session.user, `${tier.key}.assign`),
       seesAll: v.admin,
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       totals, count, page: safe, pages,
@@ -118,7 +118,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
   }
 });
 
-router.post('/:slug/assign', tierGuard, auth.requirePerm('vip.assign'), async (req, res, next) => {
+router.post('/:slug/assign', tierGuard, (req, res, next) => auth.requirePerm(`${req.tier.key}.assign`)(req, res, next), async (req, res, next) => {
   const tier = req.tier;
   const back = `/vip/${tier.slug}`;
   try {

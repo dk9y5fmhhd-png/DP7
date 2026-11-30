@@ -43,30 +43,6 @@ const PAGES = [
 // table (Settings → Roles & permissions) and are put on every page.
 const ROLE_LABEL = { admin: 'Staff', super_admin: 'Super Admin', hr: 'HR' };
 
-// Addresses that belong to one permission. Checked for every role except the
-// Super Admin before any route runs, so a route that forgets its own check
-// still cannot leak data. Routes shared by several pages (customers, calling,
-// calls, follow-ups, WhatsApp chats) check permissions themselves.
-const ROUTE_RULES = [
-  [/^\/hr(\/|$)/i, ['hr_report']],
-  [/^\/approvals(\/|$)/i, ['approvals']],
-  [/^\/whatsapp\/numbers(\/|$)/i, ['wa_numbers']],
-  [/^\/whatsapp\/templates(\/|$)/i, ['whatsapp.templates']],
-  [/^\/whatsapp\/opt-outs(\/|$)/i, ['whatsapp.optouts']],
-  [/^\/users(\/|$)/i, ['users']],
-  [/^\/settings(\/|$)/i, ['settings']],
-  [/^\/backup(\/|$)/i, ['backup']],
-  [/^\/assign(\/|$)/i, ['assign']],
-  [/^\/callers(\/|$)/i, ['callers']],
-  [/^\/cadence(\/|$)/i, ['cadence']],
-  [/^\/daily(\/|$)/i, ['daily']],
-  [/^\/upload(\/|$)/i, ['upload']],
-  [/^\/add-data(\/|$)/i, ['adddata']],
-  [/^\/new-clients(\/|$)/i, ['newclients']],
-  [/^\/vip(\/|$)/i, ['vip_customers', 'premium_vip', 'high_value']],
-  [/^\/reports(\/|$)/i, ['reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report']],
-];
-
 const ROLES = ['admin', 'super_admin', 'hr']; // built-in; custom roles live in the table
 
 const PAGE_KEYS = PAGES.map((p) => p.key);
@@ -126,7 +102,7 @@ async function loadPerms(user) {
     `SELECT EXISTS (SELECT 1 FROM whatsapp_session_users su
                       JOIN whatsapp_sessions s ON s.id = su.session_id AND s.deleted_at IS NULL
                      WHERE su.user_id = $1)`, [user.id]).catch(() => false);
-  if (sender) perms.add('whatsapp');
+  if (sender) { perms.add('whatsapp'); perms.add('whatsapp.send'); }
   return [...perms];
 }
 
@@ -228,20 +204,6 @@ function requireSuperAdmin(req, res, next) {
   }
   next();
 }
-
-// Default deny by address, for every role except the Super Admin.
-function fence(req, res, next) {
-  const u = req.session && req.session.user;
-  if (!u || isSuper(u)) return next();
-  const rule = ROUTE_RULES.find(([re]) => re.test(req.path));
-  if (!rule || rule[1].some((k) => can(u, k))) return next();
-  return respond.fail(req, res, 403, {
-    title: 'Access denied',
-    heading: 'Access denied',
-    message: 'Your role has no access to this page. Ask the Super Admin.',
-  });
-}
-const hrFence = fence; // old name
 
 /* ------------------------------ login approvals ------------------------------ */
 
@@ -350,8 +312,6 @@ module.exports = {
   PAGE_KEYS,
   ROLES,
   ROLE_LABEL,
-  hrFence,
-  fence,
   requireHr,
   requirePerm,
   isSuper,

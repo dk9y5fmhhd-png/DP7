@@ -159,7 +159,8 @@
             </td>
             <td class="tiny"><%= r.by_name || '—' %></td>
             <td class="right">
-              <% if (r.id) { %>
+              <% if (!can('followups.delete')) { %>
+              <% } else if (r.id) { %>
                 <form method="post" action="/followups/<%= r.id %>/delete" style="margin:0">
                   <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                   <button class="btn btn-sm btn-danger btn-icon" type="submit"

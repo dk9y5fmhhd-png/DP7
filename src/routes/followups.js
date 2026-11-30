@@ -218,6 +218,14 @@ router.post('/', auth.requireLogin, async (req, res, next) => {
 
     const info = R.info(actionType);
 
+    // "Fake" deletes the customer, so it needs its own permission.
+    if (R.DELETES.has(actionType) && !auth.can(req.session.user, 'remarks.fake_delete')) {
+      return require('../lib/respond').fail(req, res, 403, {
+        title: 'Access denied', heading: 'Access denied',
+        message: 'Your role cannot use "Fake" — it deletes the customer. Ask the Super Admin.',
+      });
+    }
+
     // Fake — customer permanently delete
     if (R.DELETES.has(actionType)) {
       await db.query(

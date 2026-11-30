@@ -190,6 +190,7 @@ router.get('/customer/:username', handle(async (req, res) => {
   }
   res.render('whatsapp_chat', {
     title: `WhatsApp · ${customer.username}`, page: 'whatsapp', ...(await sendContext(req, customer)),
+    readOnly: !can(req, 'whatsapp.send'),
   });
 }));
 
@@ -265,7 +266,7 @@ router.get('/chat/:id', handle(async (req, res) => {
   const incoming = [...chat.messages].reverse().find((m) => m.direction === 'in' && m.number);
   if (chat.readOnly) await auth.audit(req, 'whatsapp_chat_view', `chat=${req.params.id}`);
   res.render('whatsapp_chat', {
-    title: 'WhatsApp chat', page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: chat.readOnly, isAdmin: isAdmin(req), customer: null,
+    title: 'WhatsApp chat', page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: chat.readOnly || !can(req, 'whatsapp.send'), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
     reply: incoming ? { id: incoming.id, ...(await db.row('SELECT label, status FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,

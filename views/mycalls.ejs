@@ -195,16 +195,20 @@
               <% if (r.last_outcome) { %><div class="muted tiny"><%= r.last_outcome %></div><% } %>
             </td>
             <td class="right nowrap">
+<% if (can('calls.dial')) { %>
               <form method="post" action="/calls/call" style="display:inline;margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                 <input type="hidden" name="username" value="<%= r.username %>">
                 <button class="btn btn-sm btn-primary" type="submit" data-dial="<%= r.username %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %> <%= _t('Call') %></button>
               </form>
-              <% if (can('whatsapp')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
+<% } %>
+              <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
+<% if (can('remarks.add')) { %>
               <button class="btn btn-sm" type="button"
                       data-username="<%= r.username %>"
                       data-remark="<%= r.last_remark || '' %>"
                       onclick="openRemark(this)"><%= _t('Remark') %></button>
+<% } %>
             </td>
           </tr>
         <% }); %>
@@ -237,6 +241,7 @@
   </div>
 <% } %>
 
+<% if (can('remarks.add')) { %>
 <dialog id="remarkDialog">
   <form method="post" action="/calling/remark">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
@@ -252,7 +257,7 @@
         <label><%= _t('Remark') %></label>
         <select name="action_type" id="rm_action" required onchange="guessDate()">
           <option value=""><%= _t('— choose —') %></option>
-          <% remarks.forEach(function (r) { %>
+          <% remarks.filter(function (r) { return r.key !== 'Fake' || can('remarks.fake_delete'); }).forEach(function (r) { %>
             <option value="<%= r.key %>" data-days="<%= r.days %>">
               <%= _t(r.key) %><%= r.days ? ' — ' + (r.days === 1 ? _t('tomorrow') : _t('{d} days', { d: r.days })) : (r.key === 'Deposited' ? ' — ' + _t('moves to Deposited') : (r.key === 'Fake' ? ' — ' + _t('delete') : '')) %>
             </option>
@@ -287,6 +292,7 @@
     </div>
   </form>
 </dialog>
+<% } %>
 
 <script>
   function openRemark(btn) {

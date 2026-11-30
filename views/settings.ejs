@@ -73,8 +73,6 @@
 <% } %>
 
 <% if (tab === 'roles') {
-     const groups = [];
-     permissions.forEach(function (p) { let g = groups.find(function (x) { return x.name === p.group; }); if (!g) { g = { name: p.group, items: [] }; groups.push(g); } g.items.push(p); });
      const current = roles.find(function (r) { return r.key === editRole; }) || null; %>
   <div class="grid-2" style="grid-template-columns: 1fr 1.6fr; align-items:start">
     <div>
@@ -133,22 +131,42 @@
             </div>
             <div class="form-group">
               <label class="check-pill"><input type="checkbox" name="takes_customers" value="1" <%= current.takes_customers ? 'checked' : '' %>> <span><%= _t('People with this role can be given customers (callers)') %></span></label>
-              <span class="field-help"><%= _t('They appear in assignment, auto-split and Caller Load, and can have extra pages ticked for them on the Users page.') %></span>
+              <span class="field-help"><%= _t('They appear in assignment, auto-split and Caller Load.') %></span>
             </div>
-            <% groups.forEach(function (g) { %>
-              <div class="form-group">
-                <label><%= _t(g.name) %></label>
-                <div class="check-row" style="flex-direction:column;align-items:flex-start;gap:6px">
-                  <% g.items.forEach(function (p) { %>
-                    <% if (p.superOnly) { %>
-                      <span class="check-pill" style="opacity:.6" title="<%= _t('Only the Super Admin: giving it would let someone make themselves Super Admin.') %>"><input type="checkbox" disabled> <span><%= _t(p.label) %> — <%= _t('Super Admin only') %></span></span>
-                    <% } else { %>
-                      <label class="check-pill"><input type="checkbox" name="perm" value="<%= p.key %>" <%= (current.permissions || []).includes(p.key) ? 'checked' : '' %>> <span><%= _t(p.label) %></span></label>
-                    <% } %>
-                  <% }); %>
-                </div>
-              </div>
+            <p class="muted tiny" style="margin:4px 0 12px"><%= _t('Tick View to show a page. Under it, tick only the buttons this role may use. Anything not ticked is hidden on screen and refused by the server.') %></p>
+            <% const has = function (k) { return (current.permissions || []).includes(k); };
+               const attr = function (a) { return (a.needs ? ' data-needs="' + a.needs.join(' ') + '"' : '') + (a.needsAny ? ' data-needs-any="' + a.needsAny.join(' ') + '"' : ''); }; %>
+            <% modules.forEach(function (m) { %>
+              <fieldset class="perm-module" data-module>
+                <legend>
+                  <strong><%= _t(m.label) %></strong>
+                  <span class="muted tiny" data-count></span>
+                  <% if (m.pages.some(function (p) { return !p.superOnly; })) { %>
+                    <button type="button" class="chip tiny" data-module-all><%= _t('Tick all') %></button>
+                    <button type="button" class="chip tiny" data-module-none><%= _t('Clear') %></button>
+                  <% } %>
+                </legend>
+                <% m.pages.forEach(function (p) { %>
+                  <div class="perm-page">
+                    <div class="perm-name"><%= _t(p.label) %></div>
+                    <div class="perm-boxes">
+                      <% if (p.superOnly) { %>
+                        <span class="muted tiny" title="<%= _t('Only the Super Admin: giving it would let someone make themselves Super Admin.') %>"><%= _t('Super Admin only') %></span>
+                      <% } else { %>
+                        <% if (!p.virtual) { %>
+                          <label class="check-pill perm-view"><input type="checkbox" name="perm" value="<%= p.key %>" <%= has(p.key) ? 'checked' : '' %>> <span><%= _t('View') %></span></label>
+                        <% } %>
+                        <% p.actions.forEach(function (a) { %>
+                          <label class="check-pill<%= a.danger ? ' perm-danger' : '' %>"><input type="checkbox" name="perm" value="<%= a.key %>"<%- attr(a) %> <%= has(a.key) ? 'checked' : '' %>> <span><%= _t(a.label) %></span></label>
+                        <% }); %>
+                      <% } %>
+                    </div>
+                  </div>
+                <% }); %>
+              </fieldset>
             <% }); %>
+            <p class="muted tiny"><%= _t('Downloading is turned off for everyone, so there is no download permission.') %></p>
+            <p class="muted tiny"><%= _t('Anyone on a WhatsApp number\'s "Who may send" list can also open the inbox and send, whatever their role.') %></p>
           </div>
           <div class="card-footer" style="display:flex;gap:9px;justify-content:flex-end">
             <button class="btn btn-primary" type="submit"><%- icon('check', 14) %> <%= _t('Save role') %></button>

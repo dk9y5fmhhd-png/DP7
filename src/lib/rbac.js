@@ -14,58 +14,142 @@
 
 const db = require('../db');
 
-// Every permission. Page keys are the same as the menu pages, so the old
-// per-person page ticks keep working unchanged.
-const PERMISSIONS = [
-  // ---- customers and calling
-  { key: 'dashboard', group: 'Customers & calling', label: 'Dashboard' },
-  { key: 'customers', group: 'Customers & calling', label: 'Customers' },
-  { key: 'newclients', group: 'Customers & calling', label: 'New Clients' },
-  { key: 'priority', group: 'Customers & calling', label: 'Calling List' },
-  { key: 'mycalls', group: 'Customers & calling', label: 'My Calls' },
-  { key: 'due', group: 'Customers & calling', label: 'Follow-ups Due' },
-  { key: 'calls', group: 'Customers & calling', label: 'Call Log' },
-  { key: 'customers.all', group: 'Customers & calling', label: 'See and work on ALL customers (not only their own)' },
-  { key: 'customers.manage', group: 'Customers & calling', label: 'Assign, flag, delete and sync customers' },
-  // ---- VIP
-  { key: 'vip_customers', group: 'VIP', label: 'VIP Customer (own customers)' },
-  { key: 'premium_vip', group: 'VIP', label: 'Premium VIP (own customers)' },
-  { key: 'high_value', group: 'VIP', label: 'High Value (own customers)' },
-  { key: 'vip.all', group: 'VIP', label: 'See ALL VIP, Premium and High Value customers' },
-  { key: 'vip.assign', group: 'VIP', label: 'Assign VIP customers' },
-  // ---- data
-  { key: 'upload', group: 'Data', label: 'Daily Upload' },
-  { key: 'adddata', group: 'Data', label: 'Add Data' },
-  { key: 'data.clear', group: 'Data', label: 'Clear uploaded data' },
-  // ---- reports
-  { key: 'reports', group: 'Reports', label: 'Client Reports' },
-  { key: 'level_report', group: 'Reports', label: 'Level Report' },
-  { key: 'daily_report', group: 'Reports', label: 'Deposit Daily' },
-  { key: 'weekly_report', group: 'Reports', label: 'Weekly Report' },
-  { key: 'biweekly_report', group: 'Reports', label: 'By Weekly Report' },
-  { key: 'monthly_report', group: 'Reports', label: 'Monthly Report' },
-  // ---- WhatsApp
-  { key: 'whatsapp', group: 'WhatsApp', label: 'WhatsApp inbox (own customers)' },
-  { key: 'wa_numbers', group: 'WhatsApp', label: 'Manage WhatsApp numbers' },
-  { key: 'wa_history', group: 'WhatsApp', label: 'Read all WhatsApp chats (read only, no VIP)' },
-  { key: 'whatsapp.templates', group: 'WhatsApp', label: 'Manage message templates' },
-  { key: 'whatsapp.optouts', group: 'WhatsApp', label: 'Manage the do-not-contact list' },
-  // ---- team
-  { key: 'hr_report', group: 'Team', label: 'Staff Activity' },
-  { key: 'daily', group: 'Team', label: 'Caller Daily' },
-  { key: 'followups', group: 'Team', label: 'Remarks Report' },
-  { key: 'cadence', group: 'Team', label: 'Cadence' },
-  { key: 'assign', group: 'Team', label: 'Assignment' },
-  { key: 'callers', group: 'Team', label: 'Caller Load' },
-  { key: 'approvals', group: 'Team', label: 'Approve logins' },
-  { key: 'approvals.exempt', group: 'Team', label: 'Let an account log in without approval' },
-  // ---- administration: Super Admin only (granting them would let someone make themselves Super Admin)
-  { key: 'users', group: 'Administration', label: 'Users', superOnly: true },
-  { key: 'settings', group: 'Administration', label: 'Settings, roles and permissions', superOnly: true },
-  { key: 'backup', group: 'Administration', label: 'Backup', superOnly: true },
+/* The catalog: MODULE → PAGE → ACTIONS, the same modules as the menu.
+
+   A page's key means "may open it"; each action is "<page>.<action>".
+   An action only counts when everything it `needs` is held too (its own page,
+   and for actions that reach any customer, "see ALL customers"). `needsAny`:
+   at least one of these pages. Which URL needs which key is in lib/policy.js;
+   a new button needs an entry in both. */
+const A = (key, label, extra = {}) => ({ key, label, ...extra });
+const ALL = ['customers', 'customers.all'];
+const CALL_PAGES = ['mycalls', 'priority', 'customers', 'due', 'vip_customers', 'premium_vip', 'high_value'];
+const vipPage = (key, label) => ({
+  key, label, actions: [A(`${key}.assign`, 'Assign to staff', { needs: ['vip.all'] })],
+});
+
+const MODULES = [
+  { key: 'retention', label: 'Retention', pages: [
+    { key: 'dashboard', label: 'Dashboard', actions: [] },
+    { key: 'customers', label: 'Customers', actions: [
+      A('customers.all', 'See ALL customers (not only their own)', { scope: true }),
+      A('customers.assign', 'Assign / unassign caller', { needs: ALL }),
+      A('customers.flag', 'Mark Do Not Contact', { needs: ALL }),
+      A('customers.sync', 'Sync from deposits', { needs: ALL }),
+      A('customers.delete', 'Delete customers (one or selected)', { needs: ALL, danger: true }),
+      A('customers.delete_all', 'Delete ALL customers / all data', { needs: ALL, danger: true }),
+    ] },
+    { key: 'newclients', label: 'New Clients', actions: [] },
+    { key: 'priority', label: 'Calling List', actions: [] },
+    { key: 'mycalls', label: 'My Calls', actions: [] },
+    { key: 'due', label: 'Follow-ups Due', actions: [] },
+    { key: 'calls', label: 'Call Log', actions: [] },
+    { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
+      A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
+      A('remarks.add', 'Save a remark', { needsAny: [...CALL_PAGES, 'followups'] }),
+      A('remarks.fake_delete', 'Use the "Fake" remark (permanently deletes the customer)', { needs: ['remarks.add'], danger: true }),
+    ] },
+    { key: 'whatsapp', label: 'WhatsApp inbox', actions: [
+      A('whatsapp.send', 'Send messages and reply', { needs: ['whatsapp'] }),
+    ] },
+    { key: 'whatsapp.templates', label: 'WhatsApp message templates', actions: [
+      A('whatsapp.templates.save', 'Add / edit templates', { needs: ['whatsapp.templates'] }),
+      A('whatsapp.templates.delete', 'Delete templates', { needs: ['whatsapp.templates'], danger: true }),
+    ] },
+    { key: 'upload', label: 'Daily Upload', actions: [
+      A('upload.customers', 'Upload new customers', { needs: ['upload'] }),
+      A('upload.deposits', 'Upload deposits', { needs: ['upload'] }),
+      A('upload.clear', 'Delete uploaded data', { needs: ['upload'], danger: true }),
+    ] },
+  ] },
+  { key: 'vip', label: 'VIP', pages: [
+    vipPage('vip_customers', 'VIP Customer'),
+    vipPage('premium_vip', 'Premium VIP'),
+    vipPage('high_value', 'High Value'),
+    { key: 'vip_all', label: 'All VIP tiers', virtual: true, actions: [
+      A('vip.all', 'See ALL VIP, Premium and High Value customers (not only their own)', { scope: true }),
+    ] },
+  ] },
+  { key: 'data', label: 'Data', pages: [
+    { key: 'adddata', label: 'Add Data', actions: [
+      A('adddata.save', 'Add deposits (file or paste)', { needs: ['adddata'] }),
+      A('adddata.delete_day', 'Delete a whole day', { needs: ['adddata'], danger: true }),
+    ] },
+  ] },
+  { key: 'reports', label: 'Reports', pages: [
+    { key: 'reports', label: 'Client Reports', actions: [] },
+    { key: 'level_report', label: 'Level Report', actions: [] },
+    { key: 'daily_report', label: 'Deposit Daily', actions: [] },
+    { key: 'weekly_report', label: 'Weekly Report', actions: [] },
+    { key: 'biweekly_report', label: 'By Weekly Report', actions: [] },
+    { key: 'monthly_report', label: 'Monthly Report', actions: [] },
+  ] },
+  { key: 'hr', label: 'HR', pages: [
+    { key: 'hr_report', label: 'Staff Activity', actions: [] },
+    { key: 'wa_numbers', label: 'WhatsApp numbers', actions: [
+      A('wa_numbers.add', 'Add a number', { needs: ['wa_numbers'] }),
+      A('wa_numbers.edit', 'Edit a number and who may send', { needs: ['wa_numbers'] }),
+      A('wa_numbers.link', 'Link (QR), reconnect and log out', { needs: ['wa_numbers'] }),
+      A('wa_numbers.delete', 'Remove a number', { needs: ['wa_numbers'], danger: true }),
+      A('whatsapp.optouts', 'See the do-not-contact list', { needs: ['wa_numbers'] }),
+      A('whatsapp.optouts.add', 'Block a number', { needs: ['whatsapp.optouts'] }),
+      A('whatsapp.optouts.remove', 'Unblock a number', { needs: ['whatsapp.optouts'], danger: true }),
+    ] },
+    { key: 'wa_history', label: 'WhatsApp history (read only, no VIP)', actions: [] },
+    { key: 'approvals', label: 'Login Approvals', actions: [
+      A('approvals.decide', 'Allow / reject logins', { needs: ['approvals'] }),
+      A('approvals.exempt', 'Let an account log in without approval', { needs: ['approvals'], danger: true }),
+    ] },
+  ] },
+  { key: 'admin', label: 'Admin', pages: [
+    { key: 'daily', label: 'Caller Daily', actions: [] },
+    { key: 'followups', label: 'Remarks Report', actions: [
+      A('followups.delete', 'Delete remarks', { needs: ['followups'], danger: true }),
+    ] },
+    { key: 'assign', label: 'Assignment', actions: [
+      A('assign.manual', 'Assign new IDs by hand', { needs: ['assign'] }),
+      A('assign.import', 'Assign from an Excel file', { needs: ['assign'] }),
+    ] },
+    { key: 'cadence', label: 'Cadence', actions: [
+      A('cadence.refresh', 'Recalculate', { needs: ['cadence'] }),
+    ] },
+    { key: 'callers', label: 'Caller Load', actions: [
+      A('callers.split', 'Split customers between callers', { needs: ['callers'] }),
+      A('callers.team', 'Change a caller\'s team', { needs: ['callers'] }),
+    ] },
+    // Super Admin only: granting these would let someone make themselves Super Admin.
+    { key: 'users', label: 'Users', superOnly: true, actions: [] },
+    { key: 'settings', label: 'Settings, roles and permissions', superOnly: true, actions: [] },
+    { key: 'backup', label: 'Backup', superOnly: true, actions: [] },
+  ] },
 ];
+
+// The same catalog as one flat list.
+const PERMISSIONS = MODULES.flatMap((m) => m.pages.flatMap((p) => [
+  ...(p.virtual ? [] : [{ key: p.key, label: p.label, module: m.key, page: p.key, superOnly: p.superOnly }]),
+  ...p.actions.map((a) => ({ ...a, module: m.key, page: p.key, superOnly: p.superOnly })),
+]));
+const BY_KEY = new Map(PERMISSIONS.map((p) => [p.key, p]));
 const KEYS = PERMISSIONS.map((p) => p.key);
 const GRANTABLE = PERMISSIONS.filter((p) => !p.superOnly).map((p) => p.key);
+
+/** Drop actions whose requirements are missing (never add anything). */
+function satisfied(set) {
+  const out = new Set(set);
+  for (let again = true; again;) {
+    again = false;
+    for (const k of out) {
+      const p = BY_KEY.get(k);
+      if (!p) continue;
+      if ((p.needs || []).some((n) => !out.has(n)) || (p.needsAny && !p.needsAny.some((n) => out.has(n)))) {
+        out.delete(k);
+        again = true;
+      }
+    }
+  }
+  return out;
+}
+
 // "All pages" on the Users page has always meant the ordinary pages only.
 const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'whatsapp',
   'upload', 'adddata', 'reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report'];
@@ -117,14 +201,17 @@ async function permissionsFor(user) {
     if (p === 'all') ALL_PAGES.forEach((k) => set.add(k));
     else if (GRANTABLE.includes(p)) set.add(p);
   }
-  return set;
+  // Across all their roles together: an action needs its page.
+  return satisfied(set);
 }
 
 const has = (perms, key) => Boolean(perms) && (perms.includes('*') || perms.includes(key));
 
 /* ------------------------------ editing roles ------------------------------ */
 
-const clean = (list) => [...new Set([].concat(list || []).map(String).filter((k) => GRANTABLE.includes(k)))];
+// What a role is saved with. A temporary role may hold only an action only if
+// its requirements are in it too, so each role is complete on its own.
+const clean = (list) => [...satisfied(new Set([].concat(list || []).map(String).filter((k) => GRANTABLE.includes(k))))];
 
 function slug(name) {
   return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
@@ -215,7 +302,7 @@ async function holders(key) {
 }
 
 module.exports = {
-  PERMISSIONS, KEYS, GRANTABLE, ALL_PAGES,
+  MODULES, PERMISSIONS, KEYS, GRANTABLE, ALL_PAGES, satisfied,
   roles, role, invalidate, permissionsFor, has, extraRoles,
   createRole, updateRole, deleteRole, setExtraRoles, signOut, holders,
 };
