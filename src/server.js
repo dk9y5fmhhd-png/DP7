@@ -126,6 +126,20 @@ app.use(auth.checkCsrf);
 // HR accounts reach only the staff activity report and their own security page.
 app.use(auth.hrFence);
 
+// Approvers see how many logins are waiting, next to "Login Approvals".
+app.use(async (req, res, next) => {
+  res.locals.pendingApprovals = 0;
+  const u = req.session.user;
+  if (req.method === 'GET' && u && u.approver) {
+    res.locals.pendingApprovals = Number(await db.value(
+      `SELECT COUNT(*)::int FROM login_requests
+        WHERE status = 'pending' AND requested_at > NOW() - make_interval(mins => $1)`,
+      [await auth.approvalTtlMinutes()]
+    ).catch(() => 0));
+  }
+  next();
+});
+
 // A WhatsApp number that silently dropped is otherwise only noticed when a
 // caller complains, so the Super Admin sees it on every page.
 app.use(async (req, res, next) => {

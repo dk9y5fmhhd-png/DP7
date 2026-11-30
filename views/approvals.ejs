@@ -6,7 +6,8 @@
     <div class="sub"><%- _th('Whenever a user logs in they wait for your approval. As soon as you approve, their login opens by itself. A request expires after <strong>{ttl} minutes</strong>.', { ttl: (ttl) }) %></div>
   </div>
   <div class="chips">
-    <a class="chip" href="/users"><%- icon('team', 13) %> <%= _t('Users') %></a>
+    <% if (isSuper) { %><a class="chip" href="/users"><%- icon('team', 13) %> <%= _t('Users') %></a>
+    <a class="chip" href="/settings?tab=security"><%- icon('settings', 13) %> <%= _t('Approval settings') %></a><% } %>
   </div>
 </div>
 
@@ -111,6 +112,7 @@
   </div>
 </div>
 
+<% if (usersOff) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('team', 15) %><%= _t('Can log in without approval') %></h3>
@@ -134,6 +136,8 @@
     <% } %>
   </div>
 </div>
+
+<% } %>
 
 <div class="card">
   <div class="card-header"><h3><%- icon('alert', 15) %> <%= _t('How it works') %></h3></div>

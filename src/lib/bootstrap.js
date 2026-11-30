@@ -25,6 +25,10 @@ const DEFAULT_SETTINGS = {
   vip_min_count: 25,
   vip_premium_count: 51,
   vip_high_count: 101,
+  // ---- login approval (Settings → Security) ----
+  require_login_approval: true,
+  login_approvers: 'both', // 'super_admin' or 'both' (HR and Super Admin)
+  approval_ttl_minutes: 5,
 };
 
 async function run() {

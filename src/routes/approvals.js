@@ -1,7 +1,9 @@
 'use strict';
 
-// Login Approvals — Super Admin dekhta hai kaun login karne ki koshish kar raha hai
-// aur ek click me allow/reject karta hai.
+// Login Approvals — the approvers (Super Admin, and HR unless Settings →
+// Security says "Super Admin only") see who is trying to log in and allow or
+// reject with one click. Turning approval off for an account stays with the
+// Super Admin.
 
 const express = require('express');
 const db = require('../db');
@@ -10,9 +12,16 @@ const D = require('../lib/dates');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requireApprover);
 
 async function pending() {
+  // A request older than the waiting time (Settings → Security) can no longer
+  // be used, so it is marked expired before the list and the count are read.
+  await db.query(
+    `UPDATE login_requests SET status = 'expired', decided_at = NOW()
+      WHERE status = 'pending' AND requested_at <= NOW() - make_interval(mins => $1)`,
+    [await auth.approvalTtlMinutes()]
+  );
   return db.rows(
     `SELECT lr.*,
             FLOOR(EXTRACT(EPOCH FROM (NOW() - lr.requested_at)) / 60)::int AS age_min,
@@ -60,8 +69,11 @@ router.get('/', async (req, res, next) => {
     res.render('approvals', {
       title: 'Login Approvals',
       page: 'approvals',
-      rows, history, stats, usersOff,
-      ttl: 5,
+      rows, history, stats,
+      // Trusted accounts (no approval) are a Super Admin decision.
+      usersOff: req.session.user.role === 'super_admin' ? usersOff : null,
+      isSuper: req.session.user.role === 'super_admin',
+      ttl: await auth.approvalTtlMinutes(),
       today: D.todayISO(),
     });
   } catch (err) {
@@ -141,7 +153,7 @@ router.post('/approve-all', async (req, res, next) => {
 });
 
 // Kisi user ke liye approval hamesha band (trusted account)
-router.post('/user/:id/toggle', async (req, res, next) => {
+router.post('/user/:id/toggle', auth.requireSuperAdmin, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const target = await db.row('SELECT id, login_id, role, require_approval FROM users WHERE id = $1', [id]);

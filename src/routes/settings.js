@@ -98,6 +98,25 @@ router.post('/general', async (req, res, next) => {
   }
 });
 
+// Login approval: on/off, who approves, how long a request waits.
+router.post('/security', async (req, res, next) => {
+  try {
+    const ttl = Math.round(Number(req.body.approval_ttl_minutes));
+    const cfg = {
+      require_login_approval: req.body.require_login_approval === '1',
+      login_approvers: req.body.login_approvers === 'super_admin' ? 'super_admin' : 'both',
+      approval_ttl_minutes: Number.isFinite(ttl) ? Math.min(Math.max(ttl, 1), 60) : 5,
+    };
+    await settings.setMany(cfg);
+    await auth.audit(req, 'update_settings',
+      `security approval=${cfg.require_login_approval} approvers=${cfg.login_approvers} ttl=${cfg.approval_ttl_minutes}`);
+    req.session.flash = { type: 'success', message: 'Settings saved.' };
+    res.redirect('/settings?tab=security&saved=1');
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/levels', async (req, res, next) => {
   try {
     const names = [].concat(req.body.level_name || []);

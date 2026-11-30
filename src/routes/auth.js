@@ -12,7 +12,6 @@ const router = express.Router();
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
-const APPROVAL_TTL_MIN = 5; // admin ke paas itne minute tak request zinda
 
 function publicUser(u) {
   return {
@@ -206,6 +205,7 @@ router.get('/login/waiting', async (req, res, next) => {
     if (r.status === 'approved') return res.redirect('/login/complete');
 
     const ageMin = Math.floor((Date.now() - new Date(r.requested_at).getTime()) / 60000);
+    const APPROVAL_TTL_MIN = await auth.approvalTtlMinutes(); // Settings → Security
     res.render('login_waiting', {
       title: 'Waiting for approval',
       request: r,
@@ -228,6 +228,7 @@ router.get('/login/status', async (req, res, next) => {
     if (!r) return res.json({ status: 'none' });
 
     const ageMin = Math.floor((Date.now() - new Date(r.requested_at).getTime()) / 60000);
+    const APPROVAL_TTL_MIN = await auth.approvalTtlMinutes(); // Settings → Security
     if (r.status === 'pending' && ageMin >= APPROVAL_TTL_MIN) {
       await db.query(
         `UPDATE login_requests SET status = 'expired', decided_at = NOW() WHERE id = $1 AND status = 'pending'`,

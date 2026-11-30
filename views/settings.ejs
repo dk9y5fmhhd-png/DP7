@@ -11,6 +11,7 @@
     <a class="chip" href="/settings/calling"><%- icon('phone', 13) %> <%= _t('Calling') %></a>
     <a class="chip" href="/whatsapp"><%- icon('whatsapp', 13) %> WhatsApp</a>
     <a class="chip <%= tab === 'levels' ? 'on' : '' %>" href="/settings?tab=levels"><%- icon('award', 13) %> <%= _t('Level bands') %></a>
+    <a class="chip <%= tab === 'security' ? 'on' : '' %>" href="/settings?tab=security"><%- icon('shield', 13) %> <%= _t('Security') %></a>
   </div>
 </div>
 
@@ -67,6 +68,41 @@
       </form>
     </div>
   </div>
+<% } %>
+
+<% if (tab === 'security') {
+     const approvalOn = cfg.require_login_approval !== false && cfg.require_login_approval !== 'false';
+     const approvers = cfg.login_approvers === 'super_admin' ? 'super_admin' : 'both';
+     const ttl = Number(cfg.approval_ttl_minutes) || 5; %>
+  <form method="post" action="/settings/security">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div class="card">
+      <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t('Login approval') %></h3></div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="check-pill"><input type="checkbox" name="require_login_approval" value="1" <%= approvalOn ? 'checked' : '' %>> <span><%= _t('Staff logins need approval') %></span></label>
+          <span class="field-help"><%= _t('When on, every staff and HR login waits until an approver allows it. Super Admins never need approval.') %></span>
+        </div>
+        <div class="form-group">
+          <label><%= _t('Who approves logins') %></label>
+          <select name="login_approvers">
+            <option value="both" <%= approvers === 'both' ? 'selected' : '' %>><%= _t('HR and Super Admin') %></option>
+            <option value="super_admin" <%= approvers === 'super_admin' ? 'selected' : '' %>><%= _t('Super Admin only') %></option>
+          </select>
+          <span class="field-help"><%= _t('The Super Admin can always approve, so logins never get stuck when no HR person is available.') %></span>
+        </div>
+        <div class="form-group">
+          <label><%= _t('A request waits for (minutes)') %></label>
+          <input type="number" name="approval_ttl_minutes" min="1" max="60" value="<%= ttl %>">
+          <span class="field-help"><%= _t('After this the request expires and the person has to log in again. 1 to 60.') %></span>
+        </div>
+        <p class="muted tiny" style="margin:0"><%- _th('To let a single trusted account log in without approval, use <a href="/approvals">Login Approvals</a> (Super Admin only).') %></p>
+      </div>
+      <div class="card-footer" style="text-align:right">
+        <button type="submit" class="btn btn-primary"><%- icon('check', 15) %> <%= _t('Save') %></button>
+      </div>
+    </div>
+  </form>
 <% } %>
 
 <% if (tab === 'general') { %>

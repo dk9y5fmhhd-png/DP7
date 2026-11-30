@@ -47,7 +47,7 @@ const HR_PAGES = ['hr_report', 'wa_numbers', 'wa_history', 'security'];
 // so a route that forgets its own check still cannot leak data to HR.
 // WhatsApp history and single chats are read-only for HR: the routes refuse
 // every POST from an HR session.
-const HR_PATHS = /^\/(hr(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+const HR_PATHS = /^\/(hr(\/.*)?|approvals(\/.*)?|whatsapp\/numbers(\/.*)?|whatsapp\/history|whatsapp\/chat\/\d+|whatsapp\/customer\/[^/]+|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
 
 const ROLES = ['admin', 'super_admin', 'hr'];
 const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };
@@ -66,7 +66,8 @@ function landingPage(user) {
 function can(user, page) {
   if (!user) return false;
   if (user.role === 'super_admin') return true;
-  if (user.role === 'hr') return HR_PAGES.includes(page);
+  // Login approvals: HR too, when Settings → Security says "HR and Super Admin".
+  if (user.role === 'hr') return HR_PAGES.includes(page) || (page === 'approvals' && Boolean(user.approver));
   if (!PAGE_KEYS.includes(page)) return false;
   // HR-only pages are never granted to an ordinary account.
   if (PAGES.some((p) => p.key === page && p.hrOnly)) return false;
@@ -122,6 +123,7 @@ async function refreshUser(req, res, next) {
     u.page_access = row.page_access || [];
     u.name = row.name;
     u.wa_sender = Boolean(row.wa_sender);
+    u.approver = await isApprover(row.role);
   } catch (err) {
     return next(err);
   }
@@ -198,6 +200,33 @@ function hrFence(req, res, next) {
     title: 'Access denied',
     heading: 'Access denied',
     message: 'The HR account can only open Staff Activity and WhatsApp numbers and history.',
+  });
+}
+
+/* ------------------------------ login approvals ------------------------------ */
+
+// Who approves logins: always the Super Admin; HR as well unless Settings →
+// Security is set to "Super Admin only". Never HR alone, so logins can never
+// be stuck with nobody able to approve them.
+async function isApprover(role) {
+  if (role === 'super_admin') return true;
+  if (role !== 'hr') return false;
+  const who = await require('./settings').get('login_approvers', 'both').catch(() => 'both');
+  return who !== 'super_admin';
+}
+
+async function approvalTtlMinutes() {
+  const n = Number(await require('./settings').get('approval_ttl_minutes', 5).catch(() => 5));
+  return Number.isFinite(n) && n >= 1 && n <= 60 ? Math.round(n) : 5;
+}
+
+async function requireApprover(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  if (await isApprover(req.session.user.role)) return next();
+  return respond.fail(req, res, 403, {
+    title: 'Access denied',
+    heading: 'Access denied',
+    message: 'Only the people who approve logins can open this page.',
   });
 }
 
@@ -287,6 +316,9 @@ module.exports = {
   ROLE_LABEL,
   hrFence,
   requireHr,
+  isApprover,
+  approvalTtlMinutes,
+  requireApprover,
   landingPage,
   can,
   attachUser,

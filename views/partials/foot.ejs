@@ -1,4 +1,24 @@
     </div><!-- /.content -->
+<% if (typeof user !== 'undefined' && user && user.approver) { %>
+  <script>
+    // Approvers: keep the "Login Approvals" count fresh without reloading.
+    (function () {
+      var badge = document.querySelector('[data-pending-approvals]');
+      if (!badge) return;
+      setInterval(function () {
+        if (document.hidden) return;
+        fetch('/approvals/pending.json', { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d) return;
+            badge.textContent = d.count || '';
+            badge.style.display = d.count ? '' : 'none';
+          })
+          .catch(function () {});
+      }, 20000);
+    })();
+  </script>
+<% } %>
   </main>
 </div><!-- /.app -->
 
