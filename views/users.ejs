@@ -49,9 +49,10 @@
         </div>
         <div class="form-group">
           <label><%= _t('Role') %></label>
-          <select name="role" id="new_role" onchange="document.getElementById('new_access').style.display = this.value === 'super_admin' ? 'none' : 'block'">
+          <select name="role" id="new_role" onchange="document.getElementById('new_access').style.display = this.value === 'admin' ? 'block' : 'none'">
             <option value="admin"><%= _t('Admin') %></option>
             <option value="super_admin"><%= _t('Super Admin') %></option>
+            <option value="hr"><%= _t('HR — staff activity report only') %></option>
           </select>
         </div>
         <div class="form-group" id="new_access">
@@ -86,13 +87,13 @@
                 <div class="muted tiny"><%= u.login_id %><%= u.id === user.id ? ' · you' : '' %></div>
               </td>
               <td>
-                <span class="badge <%= u.role === 'super_admin' ? 'badge-accent' : 'badge-neutral' %>">
-                  <%= u.role === 'super_admin' ? _t('Super Admin') : _t('Admin') %>
+                <span class="badge <%= u.role === 'super_admin' ? 'badge-accent' : (u.role === 'hr' ? 'badge-info' : 'badge-neutral') %>">
+                  <%= _t(ROLE_LABEL[u.role] || 'Admin') %>
                 </span>
                 <% if (locked) { %><span class="badge badge-danger"><%= _t('Locked') %></span><% } %>
               </td>
               <td>
-                <% if (u.role === 'super_admin') { %><span class="muted">—</span>
+                <% if (u.role !== 'admin') { %><span class="muted">—</span>
                 <% } else { %>
                   <span class="badge <%= u.team === 'acquisition' ? 'badge-info' : 'badge-neutral' %>">
                     <%= u.team === 'acquisition' ? _t('Acq') : _t('Ret') %>
@@ -114,10 +115,10 @@
                 <% } %>
               </td>
               <td class="tiny muted">
-                <%= u.role === 'super_admin' ? _t('All pages') : ((u.page_access || []).includes('all') ? _t('All pages') : _t('{n} pages', { n: (u.page_access || []).length })) %>
+                <%= u.role === 'super_admin' ? _t('All pages') : u.role === 'hr' ? _t('Staff Activity only') : ((u.page_access || []).includes('all') ? _t('All pages') : _t('{n} pages', { n: (u.page_access || []).length })) %>
               </td>
               <td class="right num nowrap">
-                <% if (u.role === 'super_admin') { %><span class="muted">—</span>
+                <% if (u.role !== 'admin') { %><span class="muted">—</span>
                 <% } else { %>
                   <span title="<%= _t('No deposit') %>"><%= u.nodep_target != null ? u.nodep_target : 40 %></span>
                   <span class="muted">/</span>
@@ -192,12 +193,13 @@
         </div>
         <div class="form-group">
           <label><%= _t('Role') %></label>
-          <select name="role" onchange="document.getElementById('access<%= u.id %>').style.display = this.value === 'super_admin' ? 'none' : 'block'">
+          <select name="role" onchange="document.getElementById('access<%= u.id %>').style.display = this.value === 'admin' ? 'block' : 'none'">
             <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>><%= _t('Admin') %></option>
             <option value="super_admin" <%= u.role === 'super_admin' ? 'selected' : '' %>><%= _t('Super Admin') %></option>
+            <option value="hr" <%= u.role === 'hr' ? 'selected' : '' %>><%= _t('HR — staff activity report only') %></option>
           </select>
         </div>
-        <div class="form-group" id="access<%= u.id %>" style="<%= u.role === 'super_admin' ? 'display:none' : '' %>">
+        <div class="form-group" id="access<%= u.id %>" style="<%= u.role !== 'admin' ? 'display:none' : '' %>">
           <label><%= _t('Page access') %></label>
           <div class="check-row" data-check-scope>
             <label class="check-pill"><input type="checkbox" name="page_access" value="all" data-check-all

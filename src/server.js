@@ -91,11 +91,13 @@ app.use((req, res, next) => {
   res.locals.title = 'DP7';
   res.locals.mask = require('./lib/customers').maskMobile;
   res.locals.appVersion = pkg.version;
+  res.locals.ROLE_LABEL = auth.ROLE_LABEL;
   res.locals.icon = icon;
   res.locals.ACTION_TYPES = require('./lib/actions').ACTION_TYPES;
   next();
 });
 
+app.use(auth.refreshUser);
 app.use(auth.attachUser);
 
 // Language: what was picked in this session, then the user's saved choice, then
@@ -121,6 +123,9 @@ app.use(async (req, res, next) => {
 
 app.use(auth.checkCsrf);
 
+// HR accounts reach only the staff activity report and their own security page.
+app.use(auth.hrFence);
+
 // A WhatsApp number that silently dropped is otherwise only noticed when a
 // caller complains, so the Super Admin sees it on every page.
 app.use(async (req, res, next) => {
@@ -140,6 +145,7 @@ app.use('/', require('./routes/language'));
 app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/dashboard'));
 app.use('/daily', require('./routes/daily'));
+app.use('/hr', require('./routes/hr'));
 app.use('/assign', require('./routes/assign'));
 app.use('/cadence', require('./routes/cadence'));
 app.use('/callers', require('./routes/callers'));

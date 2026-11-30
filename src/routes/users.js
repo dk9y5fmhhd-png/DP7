@@ -9,7 +9,9 @@ const telecmi = require('../lib/telecmi');
 
 const router = express.Router();
 
-const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && p.key !== 'security');
+const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && !p.hrOnly && p.key !== 'security');
+
+const roleOf = (v) => (auth.ROLES.includes(v) ? v : 'admin');
 
 // Daily call target — 0 se 500. 0 = koi limit nahi.
 function targetOf(v, fallback = 40) {
@@ -111,8 +113,9 @@ router.post('/create', async (req, res, next) => {
     const name = String(req.body.name || '').trim();
     const loginId = String(req.body.login_id || '').trim();
     const password = String(req.body.password || '');
-    const role = req.body.role === 'super_admin' ? 'super_admin' : 'admin';
-    const access = role === 'super_admin' ? [] : normaliseAccess(req.body);
+    const role = roleOf(req.body.role);
+    // Super Admin sees everything and HR is fixed to its report: no page grants.
+    const access = role === 'admin' ? normaliseAccess(req.body) : [];
 
     if (!name || !loginId || password.length < 6) {
       req.session.flash = { type: 'error', message: 'Enter a name, a login ID and a password of at least 6 characters.' };
@@ -158,7 +161,7 @@ router.post('/:id/update', async (req, res, next) => {
     }
 
     const name = String(req.body.name || '').trim() || target.name;
-    const role = req.body.role === 'super_admin' ? 'super_admin' : 'admin';
+    const role = roleOf(req.body.role);
     const password = String(req.body.password || '');
 
     // Ek hi super admin ko demote mat hone do — warna system lock ho jayega.
@@ -170,7 +173,8 @@ router.post('/:id/update', async (req, res, next) => {
       }
     }
 
-    const access = role === 'super_admin' ? [] : normaliseAccess(req.body);
+    // Super Admin sees everything and HR is fixed to its report: no page grants.
+    const access = role === 'admin' ? normaliseAccess(req.body) : [];
     const agent = agentFields(req.body);
     if (agent?.error) {
       req.session.flash = { type: 'error', message: agent.error };

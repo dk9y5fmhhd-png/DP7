@@ -30,7 +30,7 @@ const upload = multer({
 router.use(async (req, res, next) => {
   try {
     const rows = await db.rows(
-      `SELECT login_id FROM users WHERE role <> 'super_admin' ORDER BY name`
+      `SELECT login_id FROM users WHERE role = 'admin' ORDER BY name`
     );
     res.locals.callerLogins = rows.map((r) => r.login_id).join(', ');
   } catch (e) {
@@ -161,7 +161,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
 
       if (kind === 'customers') {
         // caller column optional — login_id ya naam se match
-        const userRows = await db.rows('SELECT id, name, login_id FROM users WHERE role <> \'super_admin\'');
+        const userRows = await db.rows('SELECT id, name, login_id FROM users WHERE role = \'admin\'');
         const byCaller = new Map();
         for (const u of userRows) {
           byCaller.set(String(u.login_id).toLowerCase(), u);
@@ -228,7 +228,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
         // deposits
         // Deposit file me caller column optional — jo naya customer banega use
         // seedha usi caller ko denge (sirf jab wo abhi kisi ke paas na ho).
-        const depUsers = await db.rows(`SELECT id, name, login_id FROM users WHERE role <> 'super_admin'`);
+        const depUsers = await db.rows(`SELECT id, name, login_id FROM users WHERE role = 'admin'`);
         const depByCaller = new Map();
         for (const u of depUsers) {
           depByCaller.set(String(u.login_id).toLowerCase(), u);

@@ -30,8 +30,19 @@ const PAGES = [
   { key: 'backup', label: 'Backup', url: '/backup', icon: 'download', group: 'admin', superOnly: true },
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
+  { key: 'hr_report', label: 'Staff Activity', url: '/hr', icon: 'users', group: 'hr', hrOnly: true },
   { key: 'security', label: 'Security', url: '/security', icon: 'shield', group: 'account' },
 ];
+
+// HR sees staff activity only — never customers, deposits or settings.
+const HR_PAGES = ['hr_report', 'security'];
+
+// Anything an HR session may open. Everything else is refused in server.js,
+// so a route that forgets its own check still cannot leak data to HR.
+const HR_PATHS = /^\/(hr(\/.*)?|security(\/.*)?|logout|language|login(\/.*)?|health)\/?$/i;
+
+const ROLES = ['admin', 'super_admin', 'hr'];
+const ROLE_LABEL = { admin: 'Admin', super_admin: 'Super Admin', hr: 'HR' };
 
 const PAGE_KEYS = PAGES.map((p) => p.key);
 
@@ -47,7 +58,10 @@ function landingPage(user) {
 function can(user, page) {
   if (!user) return false;
   if (user.role === 'super_admin') return true;
+  if (user.role === 'hr') return HR_PAGES.includes(page);
   if (!PAGE_KEYS.includes(page)) return false;
+  // HR-only pages are never granted to an ordinary account.
+  if (PAGES.some((p) => p.key === page && p.hrOnly)) return false;
   const grant = user.page_access || [];
   return grant.includes('all') || grant.includes(page);
 }
@@ -72,6 +86,27 @@ function destroySession(req) {
     if (!req.session) return resolve();
     req.session.destroy(() => resolve());
   });
+}
+
+// Role and page access are read from the database on every request, so a
+// change on the Users page (or a deleted account) applies at once instead of
+// at the next login.
+async function refreshUser(req, res, next) {
+  const u = req.session && req.session.user;
+  if (!u) return next();
+  try {
+    const row = await db.row('SELECT role, page_access, name FROM users WHERE id = $1', [u.id]);
+    if (!row) {
+      await destroySession(req);
+      return res.redirect('/login');
+    }
+    u.role = row.role;
+    u.page_access = row.page_access || [];
+    u.name = row.name;
+  } catch (err) {
+    return next(err);
+  }
+  next();
 }
 
 function attachUser(req, res, next) {
@@ -129,6 +164,34 @@ function requireSuperAdmin(req, res, next) {
       title: 'Access denied',
       heading: 'Super Admin only',
       message: 'This page is only for the Super Admin.',
+    });
+  }
+  next();
+}
+
+// Locks an HR session to its own pages, before any route runs.
+function hrFence(req, res, next) {
+  const u = req.session && req.session.user;
+  if (!u || u.role !== 'hr') return next();
+  if (HR_PATHS.test(req.path)) return next();
+  if (req.method === 'GET' && req.path === '/') return res.redirect('/hr');
+  return respond.fail(req, res, 403, {
+    title: 'Access denied',
+    heading: 'Access denied',
+    message: 'The HR account can only open the Staff Activity report.',
+  });
+}
+
+function requireHr(req, res, next) {
+  if (!req.session.user) {
+    req.session.returnTo = req.originalUrl;
+    return res.redirect('/login');
+  }
+  if (!['hr', 'super_admin'].includes(req.session.user.role)) {
+    return respond.fail(req, res, 403, {
+      title: 'Access denied',
+      heading: 'Access denied',
+      message: 'This report is for HR and the Super Admin.',
     });
   }
   next();
@@ -201,9 +264,14 @@ function clientIp(req) {
 module.exports = {
   PAGES,
   PAGE_KEYS,
+  ROLES,
+  ROLE_LABEL,
+  hrFence,
+  requireHr,
   landingPage,
   can,
   attachUser,
+  refreshUser,
   sessionMs,
   sessionExpired,
   destroySession,
