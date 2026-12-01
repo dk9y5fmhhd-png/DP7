@@ -7,7 +7,7 @@ const express = require('express');
 const db = require('../db');
 const auth = require('../auth');
 const settings = require('../settings');
-const { notify } = require('../lib/notify');
+const { notify, localize } = require('../lib/notify');
 
 const router = express.Router();
 router.use(auth.requireLogin);
@@ -31,7 +31,8 @@ router.get('/', async (req, res, next) => {
         WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 100`, [me(req)]);
     const devices = Number(await db.value('SELECT COUNT(*)::int FROM push_tokens WHERE user_id = $1', [me(req)]));
     res.render('notifications', {
-      title: 'Notifications', page: null, rows, devices, push: await pushConfig(),
+      title: 'Notifications', page: null, devices, push: await pushConfig(),
+      rows: rows.map((n) => ({ ...n, ...localize(n, res.locals.lang) })),
     });
   } catch (err) {
     next(err);

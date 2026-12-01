@@ -43,6 +43,62 @@ check('finished message matched by pattern',
 check('unknown message left as it is', i18n.tm('Something typed by a person', 'hi') === 'Something typed by a person');
 check('typed values are escaped inside markup', !i18n.th('<strong>{n}</strong> rows', { n: '<script>' }, 'hi').includes('<script>'));
 
+// Full sentences written in server code (including both sides of a choice)
+// reach the screen through _tm, so each needs Hindi.
+const TOKENS = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|('(?:[^'\\\n]|\\.)*')|("(?:[^"\\\n]|\\.)*")|(`(?:\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}|[^`\\]|\\.)*`)|\/(?:[^\/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/(?=[gimsuy]*\s*[.,);\]])/g;
+// Not screen text: notes inside the (switched off) Excel templates, errors that
+// are only logged, and a nested template whose two results are checked below.
+const NOT_ON_SCREEN = ['Google sign-in for FCM failed (7).', 'FCM refused the message (7 7).',
+  'Every row is one deposit — the same username can appear many times on one date, and every amount counts.',
+  'The same file cannot be uploaded twice.', 'Blank status is treated as "successful".',
+  'In caller put the login_id (not the name) — e.g. arun, kamal, dikshadp7.', 'Test sent — in the bell7.'];
+const untranslated = [];
+for (const f of files.filter((x) => x.includes(`${path.sep}src${path.sep}`) && x.endsWith('.js'))) {
+  const source = fs.readFileSync(f, 'utf8');
+  for (const m of source.matchAll(TOKENS)) {
+    const raw = m[1] || m[2] || m[3];
+    if (!raw) continue;
+    const text = raw.slice(1, -1).replace(/\\(['"`\\])/g, '$1').replace(/\$\{(?:[^{}`]|\{[^{}]*\}|`[^`]*`)*\}/g, '7');
+    if (!/^(?:[A-Z"(]|7 |Line )/.test(text) || !/[a-z]{2,} [A-Za-z7"]/.test(text) || !/[.!?…]\)?$/.test(text)) continue;
+    if (/\b(SELECT|INSERT|UPDATE|DELETE FROM|ALTER|CREATE|WHERE|JOIN)\b|\n/.test(text)) continue;
+    if (/console\.\w+\([^;]*$/.test(source.slice(Math.max(0, m.index - 90), m.index))) continue;
+    if (!NOT_ON_SCREEN.includes(text) && i18n.tm(text, 'hi') === text) untranslated.push(`${path.basename(f)}: ${text}`);
+  }
+}
+check('every server message has Hindi', !untranslated.length, untranslated.slice(0, 6).join(' | '));
+const finished = ['Test sent — in the bell.', 'Test sent — in the bell, and pushed to 2 device(s).',
+  'Role "Team Lead" saved. It applies on everyone\'s next click.', '3 VIP Customer customers assigned to Asha.',
+  '3 VIP Customer customers unassigned.', 'Synced — 5 customers, 1 new, 2 updated, 0 cleared.',
+  'Line 7: rahul is VIP Customer — "asha" has no VIP Customer access.', '2 user(s) still have this role — give them another role first.',
+  'asha was already approved by Ravi at 10:15.'].filter((m) => !/[\u0900-\u097F]/.test(i18n.tm(m, 'hi')));
+check('finished messages with names and numbers show in Hindi', !finished.length, finished.join(' | '));
+
+// Hindi sentences call tabs and remarks what the menu and buttons call them.
+const englishNames = Object.entries(hi).filter(([, v]) => /[\u0900-\u097F]/.test(v)
+  && /(?<![A-Za-z_])(Deposited|No deposit|My Calls|Fake|Not Interested)(?![A-Za-z_])/.test(v.replace(/<code>.*?<\/code>|\{\w+\}/g, '')));
+check('Hindi sentences use the Hindi tab and remark names', !englishNames.length, englishNames.slice(0, 3).map(([k]) => k).join(' | '));
+
+// _t output is escaped, so an entity written inside it is printed as typed.
+const entity = [...files.filter((f) => f.endsWith('.ejs')).flatMap((f) => [...fs.readFileSync(f, 'utf8')
+  .matchAll(/<%=\s*_t\(\s*'((?:\\.|[^'\\])*)'/g)].map((m) => m[1]))].filter((k) => /&[a-z]+;/.test(k));
+check('no "&amp;" printed on screen', !entity.length, entity.slice(0, 3).join(' | '));
+check('Caller Load history has no fixed words', !/'Sab customers'|: 'Unassigned'/.test(fs.readFileSync(path.join(__dirname, '..', 'views', 'caller_load.ejs'), 'utf8')));
+
+const { localize } = require('../src/lib/notify');
+const reply = localize({ kind: 'whatsapp_reply', title: 'WhatsApp reply from Fake', body: 'Role deleted.' }, 'hi');
+check('notification title in Hindi, name as typed', reply.title === i18n.t('WhatsApp reply from {username}', { username: 'Fake' }, 'hi') && /Fake/.test(reply.title) && /[\u0900-\u097F]/.test(reply.title), reply.title);
+check('a customer\'s own words are never translated', reply.body === 'Role deleted.');
+const kinds = [
+  { kind: 'login_approval', title: 'Login waiting: Admin (admin)', body: 'Open Login Approvals to allow or reject.' },
+  { kind: 'vip_assigned', title: '1 new VIP Customer customer assigned to you', body: 'Open VIP Customer to call them.' },
+  { kind: 'vip_assigned', title: '4 new High Value customers assigned to you', body: 'Open High Value to call them.' },
+  { kind: 'whatsapp_reply', title: 'WhatsApp reply from rahul', body: 'Sent a message.' },
+  { kind: 'test', title: 'Test notification', body: 'Notifications are working.' },
+];
+const stillEnglish = kinds.filter((n) => { const out = localize(n, 'hi'); return !/[\u0900-\u097F]/.test(out.title) || !/[\u0900-\u097F]/.test(out.body); });
+check('every kind of notification shows in Hindi', !stillEnglish.length, stillEnglish.map((n) => n.title).join(' | '));
+check('  and stays as written in English', kinds.every((n) => { const out = localize(n, 'en'); return out.title === n.title && out.body === n.body; }));
+
 (async () => {
   const BASE = `http://127.0.0.1:${process.env.PORT}`;
   const db = require('../src/db');
@@ -85,6 +141,13 @@ check('typed values are escaped inside markup', !i18n.th('<strong>{n}</strong> r
   await a.post('/security/password', { csrf_token: t, current: 'x', current_password: 'x', new_password: '1', confirm_password: '2' });
   const flashed = (await a.req('/security')).text.match(/class="flash flash-error">[\s\S]*?<span>([^<]*)/);
   check('server message shown in Hindi', flashed && /[\u0900-\u097F]/.test(flashed[1]), flashed?.[1]);
+
+  await db.query(`INSERT INTO notifications (user_id, kind, title, body, link)
+    SELECT id, 'test', 'Test notification', 'Notifications are working.', '/notifications' FROM users WHERE login_id = 'admin'`);
+  const bell = (await a.req('/notifications')).text;
+  check('notifications page shows saved notifications in Hindi', bell.includes(hi['Test notification']) && bell.includes(hi['Notifications are working.']));
+  const levels = (await a.req('/settings?tab=levels')).text;
+  check('words for rows added in the browser are sent in Hindi', ['Level name', 'blank = and above', 'Remove'].every((k) => levels.includes(hi[k])) && levels.includes('data-t-level-name='));
 
   const pages = ['/', '/customers', '/new-clients', '/calling', '/calling/my', '/calling/due', '/calls', '/upload', '/add-data',
     '/reports', '/reports/level', '/reports/daily', '/reports/weekly', '/reports/biweekly', '/reports/monthly', '/followups',

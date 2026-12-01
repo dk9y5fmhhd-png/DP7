@@ -28,7 +28,7 @@
 
 <% if (isAdmin && !staff.length) { %>
   <div class="flash flash-error" style="margin-bottom:18px">
-    <span><%= _t('No staff has {tier} access yet. Give a staff role "{tier}" in Settings → Roles &amp; permissions, or give someone that role on the Users page.', { tier: _t(tier.label) }) %> <a<%- linkTo('/users') %>><%= _t('Users') %></a></span>
+    <span><%= _t('No staff has {tier} access yet. Give a staff role "{tier}" in Settings → Roles & permissions, or give someone that role on the Users page.', { tier: _t(tier.label) }) %> <a<%- linkTo('/users') %>><%= _t('Users') %></a></span>
   </div>
 <% } %>
 

@@ -26,11 +26,16 @@ function addLevelRow() {
   var body = document.getElementById('levelRows');
   if (!body) return;
   var tr = document.createElement('tr');
+  var words = document.body.dataset;
   tr.innerHTML =
-    '<td><input type="hidden" name="level_id" value=""><input type="text" name="level_name" maxlength="40" placeholder="Level name" style="width:100%"></td>' +
+    '<td><input type="hidden" name="level_id" value=""><input type="text" name="level_name" maxlength="40" style="width:100%"></td>' +
     '<td><input type="number" name="level_min" min="0" step="1" placeholder="0" style="width:100%"></td>' +
-    '<td><input type="number" name="level_max" min="0" step="1" placeholder="blank = and above" style="width:100%"></td>' +
-    '<td class="right"><button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'tr\').remove()">Remove</button></td>';
+    '<td><input type="number" name="level_max" min="0" step="1" style="width:100%"></td>' +
+    '<td class="right"><button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'tr\').remove()"></button></td>';
+  // Set as properties, so translated words need no escaping.
+  tr.querySelector('[name="level_name"]').placeholder = words.tLevelName || 'Level name';
+  tr.querySelector('[name="level_max"]').placeholder = words.tLevelAbove || 'blank = and above';
+  tr.querySelector('button').textContent = words.tRemove || 'Remove';
   body.appendChild(tr);
 }
 

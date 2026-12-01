@@ -178,6 +178,15 @@ async function main() {
   const saTok2 = csrf((await sa.req('/notifications')).text);
   await sa.json('/notifications/token', { token: 'gone-old-phone-0123456789abcdef' }, saTok2);
   check('Junk tokens are refused', (await hr.json('/notifications/token', { token: 'x' }, hrTok)).status === 400);
+  await db.query("UPDATE users SET language = 'hi' WHERE id = $1", [hrU.id]);
+  fcm.sent = [];
+  await login('ntest_staff', 'test1234');
+  await wait(1500);
+  const hindiPush = fcm.sent.find((s) => s.msg.token === 'hr-device-token-0123456789abcdef');
+  check('Push to someone using Hindi is in Hindi', /[\u0900-\u097F]/.test(hindiPush?.msg.notification.title || '')
+    && /ntest_staff/.test(hindiPush.msg.notification.title) && /[\u0900-\u097F]/.test(hindiPush.msg.notification.body));
+  check('  while the bell still stores the English', (await notes(hrU.id, 'login_approval')).every((n) => n.title.startsWith('Login waiting: ')));
+  await db.query("UPDATE users SET language = 'en' WHERE id = $1", [hrU.id]);
   fcm.sent = [];
   await login('ntest_staff', 'test1234');
   await wait(1500);
