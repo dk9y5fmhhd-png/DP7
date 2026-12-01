@@ -17,6 +17,14 @@
       <hr class="brand-rule">
       <div class="auth-title"><%= _t('Retention CRM') %></div>
 
+    <% if (typeof changed !== 'undefined' && changed) { %>
+      <div class="flash flash-info">
+        <span>
+          <strong><%= _t('Your access was changed.') %></strong><br>
+          <span class="muted tiny"><%= _t('Sign in again to continue with your new access.') %></span>
+        </span>
+      </div>
+    <% } %>
     <% if (typeof expired !== 'undefined' && expired) { %>
       <div class="flash flash-info">
         <span>

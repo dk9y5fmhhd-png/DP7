@@ -11,6 +11,9 @@
     <a class="chip" href="/settings/calling"><%- icon('phone', 13) %> <%= _t('Calling') %></a>
     <a class="chip" href="/whatsapp"><%- icon('whatsapp', 13) %> WhatsApp</a>
     <a class="chip <%= tab === 'levels' ? 'on' : '' %>" href="/settings?tab=levels"><%- icon('award', 13) %> <%= _t('Level bands') %></a>
+    <a class="chip <%= tab === 'security' ? 'on' : '' %>" href="/settings?tab=security"><%- icon('shield', 13) %> <%= _t('Security') %></a>
+    <a class="chip <%= tab === 'notifications' ? 'on' : '' %>" href="/settings?tab=notifications"><%- icon('alert', 13) %> <%= _t('Notifications') %></a>
+    <a class="chip <%= tab === 'roles' ? 'on' : '' %>" href="/settings?tab=roles"><%- icon('team', 13) %> <%= _t('Roles & permissions') %></a>
   </div>
 </div>
 
@@ -67,6 +70,246 @@
       </form>
     </div>
   </div>
+<% } %>
+
+<% if (tab === 'roles') {
+     // Opens on a role that can be edited, so the permissions show straight away.
+     const current = roles.find(function (r) { return r.key === editRole; })
+       || roles.find(function (r) { return !r.locked; }) || null;
+     const held = (current && current.permissions) || [];
+     // name, value, then "checked" first: the tests and roles.js read them.
+     const box = function (a, extra) {
+       return '<input type="checkbox" name="perm" value="' + a.key + '"' + (held.includes(a.key) ? ' checked' : '')
+         + (a.needs ? ' data-needs="' + a.needs.join(' ') + '"' : '')
+         + (a.needsAny ? ' data-needs-any="' + a.needsAny.join(' ') + '"' : '') + (extra || '') + '>';
+     }; %>
+  <div class="role-bar card">
+    <form method="get" action="/settings" class="role-pick">
+      <input type="hidden" name="tab" value="roles">
+      <label for="rolePick"><%= _t('Role') %></label>
+      <select name="role" id="rolePick" data-leave="<%= _t('Leave without saving your changes?') %>">
+        <% roles.forEach(function (r) { %>
+          <option value="<%= r.key %>"<%= current && current.key === r.key ? ' selected' : '' %>><%= _t(r.name) %> — <%= _t('People: {n}', { n: r.users }) %><%= r.extra_users ? ' (+' + r.extra_users + ')' : '' %></option>
+        <% }); %>
+      </select>
+      <noscript><button class="btn btn-sm" type="submit"><%= _t('View') %></button></noscript>
+    </form>
+    <button type="button" class="btn" data-open="roleNew"><%- icon('plus', 14) %> <%= _t('New role') %></button>
+    <div class="role-bar-end">
+      <% if (current && !current.locked) { %>
+        <% if (!current.built_in) { %>
+          <form method="post" action="/settings/roles/<%= encodeURIComponent(current.key) %>/delete">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <button class="btn btn-danger" type="submit" data-confirm="<%= _t('Delete the role {name}?', { name: current.name }) %>"><%- icon('trash', 13) %> <%= _t('Delete role') %></button>
+          </form>
+        <% } %>
+        <span class="muted tiny" data-unsaved hidden><%= _t('Unsaved changes') %></span>
+        <button class="btn btn-primary" type="submit" form="roleForm"><%- icon('check', 14) %> <%= _t('Save role') %></button>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (current && current.locked) { %>
+    <div class="card">
+      <div class="card-body"><p style="margin:0"><%= _t('The Super Admin role always has every permission. It cannot be changed or deleted.') %></p></div>
+    </div>
+  <% } else if (current) { %>
+    <form method="post" action="/settings/roles/<%= encodeURIComponent(current.key) %>" id="roleForm">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="card">
+        <div class="card-body role-details">
+          <div class="form-group"><label><%= _t('Name') %></label><input type="text" name="name" maxlength="60" value="<%= current.name %>" required></div>
+          <div class="form-group"><label><%= _t('Description') %></label><input type="text" name="description" maxlength="200" value="<%= current.description %>"></div>
+          <label class="role-callers"><input type="checkbox" name="takes_customers" value="1" <%= current.takes_customers ? 'checked' : '' %>>
+            <span><%= _t('People with this role can be given customers (callers)') %></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="module-tabs" role="tablist">
+          <% modules.forEach(function (m) { %>
+            <button type="button" role="tab" data-tab="<%= m.key %>"><%= _t(m.label) %> <span class="module-count" data-count-for="<%= m.key %>"></span></button>
+          <% }); %>
+        </div>
+        <% modules.forEach(function (m) { %>
+          <section class="module-panel" data-module="<%= m.key %>">
+            <div class="module-tools">
+              <strong><%= _t(m.label) %></strong>
+              <button type="button" class="btn btn-sm" data-module-all><%= _t('Tick all') %></button>
+              <button type="button" class="btn btn-sm" data-module-none><%= _t('Clear') %></button>
+            </div>
+            <p class="muted tiny perm-hint"><%= _t('Tick anything on a row and the page opens by itself. Untick "Open page" to remove the whole row.') %></p>
+            <div class="table-wrapper">
+              <table class="perm-table">
+                <thead><tr>
+                  <th class="perm-page-col"><%= _t('Page') %></th>
+                  <th class="perm-col"><%= _t('Open page') %></th>
+                  <th class="perm-col"><%= _t('Add') %></th>
+                  <th class="perm-col"><%= _t('Edit') %></th>
+                  <th class="perm-col"><%= _t('Delete') %></th>
+                  <th><%= _t('Sections and other actions') %></th>
+                </tr></thead>
+                <tbody>
+                  <% m.rows.forEach(function (row) { %>
+                    <tr>
+                      <th scope="row"><%= _t(row.label) %></th>
+                      <% if (row.superOnly) { %>
+                        <td colspan="5" class="muted tiny"><%= _t('Super Admin only') %> — <%= _t('Only the Super Admin: giving it would let someone make themselves Super Admin.') %></td>
+                      <% } else { %>
+                        <td class="perm-col">
+                          <% if (row.view) { %><label class="perm-cell"><%- box(row.view, ' aria-label="' + _t(row.label) + ' — ' + _t('Open page') + '"') %></label>
+                          <% } else { %><span class="perm-none">–</span><% } %>
+                        </td>
+                        <% ['add', 'edit', 'delete'].forEach(function (col) { %>
+                          <td class="perm-col<%= col === 'delete' ? ' perm-danger' : '' %>">
+                            <% row[col].forEach(function (a) { %>
+                              <label class="perm-cell" title="<%= _t(a.label) %>"><%- box(a) %><span><%= _t(a.short) %></span></label>
+                            <% }); %>
+                            <% if (!row[col].length) { %><span class="perm-none">–</span><% } %>
+                          </td>
+                        <% }); %>
+                        <td>
+                          <div class="perm-others">
+                            <% row.other.forEach(function (a) { %>
+                              <label class="perm-other<%= a.danger ? ' perm-danger' : '' %>"><%- box(a) %><span><%= _t(a.label) %></span></label>
+                            <% }); %>
+                            <% if (!row.other.length) { %><span class="perm-none">–</span><% } %>
+                          </div>
+                        </td>
+                      <% } %>
+                    </tr>
+                  <% }); %>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        <% }); %>
+        <div class="card-footer muted tiny">
+          <%= _t('Anything not ticked is hidden on screen and refused by the server.') %>
+          <%= _t('Downloading is turned off for everyone, so there is no download permission.') %>
+          <%= _t('Anyone on a WhatsApp number\'s "Who may send" list can also open the inbox and send, whatever their role.') %>
+        </div>
+      </div>
+    </form>
+  <% } %>
+
+  <dialog class="form-dialog" id="roleNew">
+    <form method="post" action="/settings/roles">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="dialog-head">
+        <h3><%= _t('New role') %></h3>
+        <button type="button" class="close-x" data-close aria-label="<%= _t('Close') %>">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <div class="form-group"><label><%= _t('Name') %></label><input type="text" name="name" maxlength="60" required placeholder="<%= _t('e.g. Team Lead') %>"></div>
+        <div class="form-group"><label><%= _t('Description') %></label><input type="text" name="description" maxlength="200"></div>
+        <div class="form-group" style="margin-bottom:0"><label><%= _t('Start from') %></label>
+          <select name="copy_from"><option value=""><%= _t('Nothing ticked') %></option>
+            <% roles.filter(function (r) { return !r.locked; }).forEach(function (r) { %><option value="<%= r.key %>"><%= _t(r.name) %></option><% }); %>
+          </select></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" data-close><%= _t('Cancel') %></button>
+        <button type="submit" class="btn btn-primary"><%- icon('check', 14) %> <%= _t('Create role') %></button>
+      </div>
+    </form>
+  </dialog>
+<% } %>
+
+<% if (tab === 'notifications') {
+     const ev = cfg.notify_events && typeof cfg.notify_events === 'object' ? cfg.notify_events : {};
+     const web = cfg.fcm_web_config && typeof cfg.fcm_web_config === 'object' ? cfg.fcm_web_config : {};
+     const pushOn = cfg.push_enabled === true || cfg.push_enabled === 'true'; %>
+  <form method="post" action="/settings/notifications" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div class="card">
+      <div class="card-header"><h3><%- icon('alert', 15) %> <%= _t('Who gets notified') %></h3></div>
+      <div class="card-body">
+        <% Object.keys(notifyEvents).forEach(function (k) { const e = notifyEvents[k]; %>
+          <div class="form-group">
+            <label class="check-pill"><input type="checkbox" name="event_<%= k %>" value="1" <%= ev[k] === false ? '' : 'checked' %>> <span><%= _t(e.label) %></span></label>
+            <span class="field-help"><%= _t('Goes to {who}.', { who: _t(e.to) }) %></span>
+          </div>
+        <% }); %>
+        <p class="muted tiny" style="margin:0"><%= _t('Every notification appears in the 🔔 bell. With push on, it also reaches the devices people have allowed.') %></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h3><%- icon('phone', 15) %> <%= _t('Push (Firebase Cloud Messaging)') %></h3>
+        <span class="muted tiny" style="margin-left:auto"><%= _t('{n} devices registered', { n: pushDevices }) %></span>
+      </div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="check-pill"><input type="checkbox" name="push_enabled" value="1" <%= pushOn ? 'checked' : '' %>> <span><%= _t('Send push notifications') %></span></label>
+          <span class="field-help"><%= _t('Needs every field below. People then turn push on for their own device from the 🔔 page.') %></span>
+        </div>
+        <div class="grid-2">
+          <div class="form-group"><label>apiKey</label><input type="text" name="fcm_api_key" value="<%= web.apiKey || '' %>"></div>
+          <div class="form-group"><label>authDomain</label><input type="text" name="fcm_auth_domain" value="<%= web.authDomain || '' %>"></div>
+          <div class="form-group"><label>projectId</label><input type="text" name="fcm_project_id" value="<%= web.projectId || '' %>"></div>
+          <div class="form-group"><label>messagingSenderId</label><input type="text" name="fcm_sender_id" value="<%= web.messagingSenderId || '' %>"></div>
+          <div class="form-group"><label>appId</label><input type="text" name="fcm_app_id" value="<%= web.appId || '' %>"></div>
+          <div class="form-group"><label><%= _t('Web push certificate key (VAPID)') %></label><input type="text" name="fcm_vapid_key" value="<%= cfg.fcm_vapid_key || '' %>"></div>
+        </div>
+        <span class="field-help"><%= _t('Firebase console → Project settings → General (web app config) and Cloud Messaging (Web Push certificates).') %></span>
+
+        <div class="form-group" style="margin-top:16px">
+          <label><%= _t('Service-account key (JSON)') %></label>
+          <% if (fcmKey && !fcmKey.broken) { %>
+            <div class="tiny" style="margin-bottom:6px"><span class="badge badge-success"><%= _t('Stored') %></span> <%= fcmKey.email %> · <%= fcmKey.project %></div>
+          <% } else if (fcmKey && fcmKey.broken) { %>
+            <div class="tiny" style="margin-bottom:6px"><span class="badge badge-danger"><%= _t('Stored key cannot be read — paste it again') %></span></div>
+          <% } %>
+          <% if (!encryptionReady) { %>
+            <div class="flash flash-error"><span><%= _t('CREDENTIALS_ENCRYPTION_KEY is not set on the server, so the key cannot be stored safely.') %></span></div>
+          <% } %>
+          <textarea name="fcm_service_account" rows="4" placeholder="<%= fcmKey ? _t('Leave empty to keep the stored key') : _t('Paste the JSON file from Firebase → Project settings → Service accounts → Generate new private key') %>"></textarea>
+          <span class="field-help"><%= _t('Stored encrypted. It is never shown again.') %></span>
+          <% if (fcmKey) { %><label class="check-pill" style="margin-top:8px"><input type="checkbox" name="fcm_remove_key" value="1"> <span><%= _t('Remove the stored key') %></span></label><% } %>
+        </div>
+      </div>
+      <div class="card-footer" style="text-align:right">
+        <button type="submit" class="btn btn-primary"><%- icon('check', 15) %> <%= _t('Save') %></button>
+      </div>
+    </div>
+  </form>
+<% } %>
+
+<% if (tab === 'security') {
+     const approvalOn = cfg.require_login_approval !== false && cfg.require_login_approval !== 'false';
+     const approvers = hrApproves ? 'both' : 'super_admin';
+     const ttl = Number(cfg.approval_ttl_minutes) || 5; %>
+  <form method="post" action="/settings/security">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div class="card">
+      <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t('Login approval') %></h3></div>
+      <div class="card-body">
+        <div class="form-group">
+          <label class="check-pill"><input type="checkbox" name="require_login_approval" value="1" <%= approvalOn ? 'checked' : '' %>> <span><%= _t('Staff logins need approval') %></span></label>
+          <span class="field-help"><%= _t('When on, every staff and HR login waits until an approver allows it. Super Admins never need approval.') %></span>
+        </div>
+        <div class="form-group">
+          <label><%= _t('Who approves logins') %></label>
+          <select name="login_approvers">
+            <option value="both" <%= approvers === 'both' ? 'selected' : '' %>><%= _t('HR and Super Admin') %></option>
+            <option value="super_admin" <%= approvers === 'super_admin' ? 'selected' : '' %>><%= _t('Super Admin only') %></option>
+          </select>
+          <span class="field-help"><%= _t('The Super Admin can always approve, so logins never get stuck when no HR person is available.') %></span>
+        </div>
+        <div class="form-group">
+          <label><%= _t('A request waits for (minutes)') %></label>
+          <input type="number" name="approval_ttl_minutes" min="1" max="60" value="<%= ttl %>">
+          <span class="field-help"><%= _t('After this the request expires and the person has to log in again. 1 to 60.') %></span>
+        </div>
+        <p class="muted tiny" style="margin:0"><%- _th('To let a single trusted account log in without approval, use <a href="/approvals">Login Approvals</a> (Super Admin only).') %></p>
+      </div>
+      <div class="card-footer" style="text-align:right">
+        <button type="submit" class="btn btn-primary"><%- icon('check', 15) %> <%= _t('Save') %></button>
+      </div>
+    </div>
+  </form>
 <% } %>
 
 <% if (tab === 'general') { %>

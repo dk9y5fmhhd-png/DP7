@@ -55,8 +55,13 @@ async function main() {
   const cleanup = async () => {
     await db.query("DELETE FROM customers WHERE username = 'hrtest_cust'");
     await db.query("DELETE FROM users WHERE login_id IN ('t_hr','t_hr_staff')");
+    await db.query("DELETE FROM roles WHERE key = 't_hr_caller'");
   };
   await cleanup();
+
+  // A caller role that has My Calls and nothing else.
+  await db.query("INSERT INTO roles (key, name, permissions, takes_customers) VALUES ('t_hr_caller', 't_hr caller', '{mycalls}', TRUE)");
+  require('../src/lib/rbac').invalidate();
 
   const sa = await login(process.env.SMOKE_LOGIN || 'admin', process.env.SMOKE_PASSWORD || 'admin123');
   check('Super Admin signs in', sa.status === 302);
@@ -69,7 +74,7 @@ async function main() {
     name: 'T HR', login_id: 't_hr', password: 'test1234', role: 'hr', page_access: ['customers', 'all'],
   }, t);
   await sa.post('/users/create', {
-    name: 'T HR Staff', login_id: 't_hr_staff', password: 'test1234', role: 'admin', page_access: ['mycalls'],
+    name: 'T HR Staff', login_id: 't_hr_staff', password: 'test1234', role: 't_hr_caller',
   }, t);
   const hr = await db.row("SELECT id, role, page_access FROM users WHERE login_id = 't_hr'");
   check('HR account created with no page grants', hr && hr.role === 'hr' && hr.page_access.length === 0);
@@ -105,8 +110,8 @@ async function main() {
   check('Staff Activity opens', r.status === 200);
   check('  shows the employee and their calls', r.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(r.text));
   check('  shows no customer usernames', !r.text.includes('hrtest_cust'));
-  check('  menu has only Staff Activity, WhatsApp numbers, WhatsApp history and Security',
-    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /whatsapp/history /security');
+  check('  menu has only Staff Activity, WhatsApp numbers, WhatsApp history, Login Approvals and Security',
+    [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /whatsapp/history /approvals /security');
   check('  no date picker or earlier days', !/name="d"|Previous day|last 7 days/i.test(r.text));
   const old = await h.req('/hr?d=2026-01-05');
   check('  an earlier date in the address still shows today',
@@ -116,7 +121,7 @@ async function main() {
 
   const closed = ['/customers', '/customers/hrtest_cust', '/calling', '/calling/my', '/calls', '/new-clients',
     '/vip/vip', '/whatsapp', '/whatsapp/templates', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
-    '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup', '/approvals',
+    '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup',
     '/HR/../customers', '//customers', '/hrx'];
   const open = [];
   for (const p of closed) {
@@ -217,6 +222,54 @@ async function main() {
   await db.query("DELETE FROM whatsapp_session_users WHERE session_id = $1", [num.id]);
   await db.query("DELETE FROM whatsapp_sessions WHERE id = $1", [num.id]);
   await db.query("DELETE FROM whatsapp_opt_outs WHERE number = '919876512345' AND source = 'manual'").catch(() => null);
+
+  console.log('--- HR approves logins (Settings → Security)');
+  const keep = await db.rows(
+    "SELECT key, value FROM settings WHERE key IN ('require_login_approval', 'login_approvers', 'approval_ttl_minutes')");
+  const saTok = csrf((await sa.req('/settings?tab=security')).text);
+  const setSec = (fields) => sa.post('/settings/security', fields, saTok);
+  let sec = await sa.req('/settings?tab=security');
+  check('Settings has a Security tab with the approval options',
+    sec.status === 200 && /name="login_approvers"/.test(sec.text) && /name="approval_ttl_minutes"/.test(sec.text));
+  await setSec({ require_login_approval: '1', login_approvers: 'both', approval_ttl_minutes: '7' });
+  await db.query("UPDATE users SET require_approval = TRUE WHERE login_id = 't_hr_staff'");
+
+  const waiting = await login('t_hr_staff', 'test1234');
+  check('Staff login waits for approval', waiting.location === '/login/waiting', String(waiting.location));
+  const reqRow = await db.row(
+    "SELECT id FROM login_requests WHERE login_id = 't_hr_staff' AND status = 'pending' ORDER BY id DESC LIMIT 1");
+  let ap = await h.req('/approvals');
+  check('HR opens Login Approvals and sees the request', ap.status === 200 && ap.text.includes('t_hr_staff'));
+  check('  with the waiting time from Settings (7 minutes)', /7 minutes/.test(ap.text));
+  check('  menu shows Login Approvals with a pending count',
+    /href="\/approvals"/.test(ap.text) && /data-pending-approvals[^>]*>\s*[1-9]/.test(ap.text));
+  check('  no "log in without approval" switches and no Users link for HR',
+    !/Can log in without approval/.test(ap.text) && !/href="\/users"/.test(ap.text));
+  const pj = JSON.parse((await h.req('/approvals/pending.json')).text);
+  check('  live count for HR', pj.count >= 1);
+  const apTok = csrf(ap.text);
+  await h.post(`/approvals/${reqRow.id}/approve`, {}, apTok);
+  const decided = await db.row('SELECT status, decided_by FROM login_requests WHERE id = $1', [reqRow.id]);
+  check('HR approves: request approved, recorded as HR', decided.status === 'approved' && decided.decided_by === hrId);
+  check('  the staff member is let in', /"status":"approved"/.test((await waiting.req('/login/status')).text));
+  check('  approval is in the audit log', Number(await db.value(
+    "SELECT COUNT(*)::int FROM audit_log WHERE action = 'login_approve' AND login_id = 't_hr'")) >= 1);
+  const tg = await h.post(`/approvals/user/${staff.id}/toggle`, {}, apTok);
+  check('HR cannot turn approval off for an account', tg.status === 403 &&
+    (await db.value("SELECT require_approval FROM users WHERE login_id = 't_hr_staff'")) === true);
+
+  await setSec({ require_login_approval: '1', login_approvers: 'super_admin', approval_ttl_minutes: '7' });
+  ap = await h.req('/approvals');
+  check('"Super Admin only": HR is refused at once', ap.status === 403);
+  check('  and Login Approvals leaves the HR menu', !/href="\/approvals"/.test((await h.req('/hr')).text));
+  check('  Super Admin still approves', (await sa.req('/approvals')).status === 200);
+  await setSec({ require_login_approval: '1', login_approvers: 'both', approval_ttl_minutes: '7' });
+  check('Back to "HR and Super Admin": HR can open it again', (await h.req('/approvals')).status === 200);
+  check('Staff cannot open Login Approvals', (await (await login('t_plain_appr_none', 'x')).req('/approvals')).status !== 200);
+
+  for (const k of keep) await db.query('UPDATE settings SET value = $2 WHERE key = $1', [k.key, JSON.stringify(k.value)]);
+  if (!keep.some((k) => k.key === 'login_approvers')) await db.query("DELETE FROM settings WHERE key IN ('login_approvers', 'approval_ttl_minutes')");
+  await db.query("UPDATE users SET require_approval = FALSE WHERE login_id = 't_hr_staff'");
 
   console.log('--- HR is never a caller');
   const callerLoad = await sa.req('/callers');

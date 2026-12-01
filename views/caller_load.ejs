@@ -69,7 +69,7 @@
       <tbody>
         <% if (!rows.length) { %>
           <tr><td colspan="10"><div class="empty">
-            <span class="big">—</span><%= _t('No caller accounts.') %><a href="/users"><%= _t('Users') %></a><%= _t('page to create one.') %></div></td></tr>
+            <span class="big">—</span><%= _t('No caller accounts.') %><a<%- linkTo('/users') %>><%= _t('Users') %></a><%= _t('page to create one.') %></div></td></tr>
         <% } %>
         <% rows.forEach(function (c) {
              const healthLabel = {
@@ -86,9 +86,9 @@
               <div class="muted tiny"><%= c.login_id %><%= c.totp_enabled ? ' · 2FA' : '' %></div>
             </td>
             <td>
-              <form method="post" action="/callers/<%= c.id %>/team" style="margin:0">
+              <form method="post" action="<%= can('callers.team') ? '/callers/' + c.id + '/team' : '' %>" style="margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-                <select name="team" onchange="this.form.submit()" style="font-size:11.5px;padding:3px 6px;min-height:26px">
+                <select name="team" <%= can('callers.team') ? '' : 'disabled' %> onchange="this.form.submit()" style="font-size:11.5px;padding:3px 6px;min-height:26px">
                   <option value="retention" <%= c.team === 'retention' ? 'selected' : '' %>><%= _t('Retention') %></option>
                   <option value="acquisition" <%= c.team === 'acquisition' ? 'selected' : '' %>><%= _t('Acquisition') %></option>
                 </select>
@@ -128,7 +128,7 @@
   </div>
 </div>
 
-<% if (preview) { %>
+<% if (preview && can('callers.split')) { %>
   <div class="card" id="preview" style="border-color:rgba(245,197,66,0.45)">
     <div class="card-header" style="background:rgba(245,197,66,0.06)">
       <h3><%- icon('alert', 15) %> <%= _t('Preview — nothing saved yet') %></h3>
@@ -178,6 +178,7 @@
   </div>
 <% } %>
 
+<% if (can('callers.split')) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('layers', 15) %> <%= _t('Even auto-split') %></h3>
@@ -237,6 +238,7 @@
     </div>
   </form>
 </div>
+<% } %>
 
 <% if (lastRuns.length) { %>
   <div class="card">

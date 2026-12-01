@@ -63,6 +63,7 @@ async function main() {
   const db = require('../src/db');
 
   await db.query("DELETE FROM users WHERE login_id IN ('limited_test','super_test')");
+  await db.query("DELETE FROM roles WHERE key = 'limited_reports'");
 
   // super admin login
   const superLogin = await login(process.env.SMOKE_LOGIN || 'admin', process.env.SMOKE_PASSWORD || 'admin123');
@@ -70,20 +71,24 @@ async function main() {
   const home = await req('/');
   const token = csrf(home.text);
 
-  // limited admin: sirf reports + followups
+  // Access comes from roles: a role with only Client Reports + Remarks Report
+  await post('/settings/roles', { name: 'Limited reports' }, token);
+  await post('/settings/roles/limited_reports', { name: 'Limited reports', perm: ['reports', 'followups', 'users'] }, token);
+  const roleRow = await db.row("SELECT permissions FROM roles WHERE key = 'limited_reports'");
+  check('role bana, sirf diye gaye pages', roleRow && roleRow.permissions.includes('reports') && !roleRow.permissions.includes('users'));
+
   const create = await post('/users/create', {
     name: 'Limited Tester',
     login_id: 'limited_test',
     password: 'test1234',
-    role: 'admin',
-    page_access: ['reports', 'followups'],
+    role: 'limited_reports',
+    page_access: ['users', 'settings'], // ignored: no per-person pages any more
   }, token);
   check('limited admin create', create.status === 302);
 
   await db.query("UPDATE users SET require_approval = FALSE WHERE login_id = 'limited_test'");
   const row = await db.row("SELECT id, role, page_access FROM users WHERE login_id='limited_test'");
-  check('role aur access save hue', row && row.role === 'admin' && row.page_access.includes('reports'));
-  check('access me sirf granted pages', row && !row.page_access.includes('users'));
+  check('user ko role mila, per-person pages nahi', row && row.role === 'limited_reports' && row.page_access.length === 0);
 
   // limited user login
   const limLogin = await login('limited_test', 'test1234');
@@ -120,6 +125,7 @@ async function main() {
 
   // cleanup
   await db.query("DELETE FROM users WHERE login_id IN ('limited_test','super_test')");
+  await db.query("DELETE FROM roles WHERE key = 'limited_reports'");
   check('cleanup', true);
 
   const failed = results.filter((r) => !r.ok);

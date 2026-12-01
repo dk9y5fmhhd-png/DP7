@@ -176,7 +176,7 @@ async function main() {
   console.log('--- VIP customers go to VIP office staff automatically');
   const V = require('../src/lib/vip-access');
   const office = async (key) => (await db.rows(
-    "SELECT id FROM users WHERE role = 'admin' AND $1 = ANY(page_access)", [key])).map((u) => u.id);
+    'SELECT id FROM users WHERE is_staff_role(role) AND user_has_perm(id, $1)', [key])).map((u) => u.id);
   await add('viptest_new', plain.id, 'normal');
   await db.query("UPDATE customers SET vip_category = 'vip' WHERE username = 'viptest_new'"); // just became VIP
   const auto = await V.autoAssign();

@@ -10,7 +10,7 @@ const CAD = require('../lib/cadence');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('cadence'));
 
 router.get('/', async (req, res, next) => {
   try {
@@ -33,7 +33,7 @@ router.get('/', async (req, res, next) => {
          FROM users u
          LEFT JOIN customer_board b
                 ON b.assigned_to = u.id AND b.do_not_contact = FALSE
-        WHERE u.role = 'admin'
+        WHERE is_staff_role(u.role)
         GROUP BY u.id, u.name, u.team, u.daily_target
         ORDER BY u.team, assigned DESC, u.name`,
       [days]

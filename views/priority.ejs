@@ -8,8 +8,8 @@
     </div>
   </div>
   <div class="chips">
-    <a class="chip" href="/calling/my"><%- icon('phone', 13) %> <%= _t('Today\'s work') %></a>
-    <a class="chip" href="/customers"><%- icon('team', 13) %> <%= _t('Customers') %></a>
+    <% if (canOpen('/calling/my')) { %><a class="chip" href="/calling/my"><%- icon('phone', 13) %> <%= _t('Today\'s work') %></a><% } %>
+    <% if (canOpen('/customers')) { %><a class="chip" href="/customers"><%- icon('team', 13) %> <%= _t('Customers') %></a><% } %>
   </div>
 </div>
 
@@ -51,7 +51,7 @@
   </form>
 
     <%# The assign form ends above the table: a form cannot hold the Call forms. %>
-    <% if (isAdmin) { %>
+    <% if (can('customers.assign')) { %>
     <form method="post" action="/customers/assign" id="bulkAssign">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
     <div class="card-body" style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -74,7 +74,7 @@
       <table>
         <thead>
           <tr>
-            <% if (isAdmin) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
+            <% if (can('customers.assign')) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
             <th><%= _t('Customer') %></th>
             <th><%= _t('Mobile') %></th>
             <th>VIP</th>
@@ -93,8 +93,8 @@
           <% } %>
           <% rows.forEach(function (r) { %>
             <tr>
-              <% if (isAdmin) { %><td><input type="checkbox" name="username" value="<%= r.username %>" form="bulkAssign" data-checkable></td><% } %>
-              <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a>
+              <% if (can('customers.assign')) { %><td><input type="checkbox" name="username" value="<%= r.username %>" form="bulkAssign" data-checkable></td><% } %>
+              <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a>
                 <% if (r.do_not_contact) { %><span class="badge badge-danger"><%= _t('DNC') %></span><% } %>
               </td>
               <td class="num nowrap"><%= r.mobile_shown %></td>
@@ -119,12 +119,14 @@
               </td>
               <td class="tiny"><% if (r.caller_name) { %><%= r.caller_name %><% } else { %><span class="muted"><%= _t('free') %></span><% } %></td>
               <td class="right nowrap">
+<% if (can('calls.dial')) { %>
                 <form method="post" action="/calls/call" style="display:inline;margin:0">
                   <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                   <input type="hidden" name="username" value="<%= r.username %>">
                   <button class="btn btn-sm btn-primary" type="submit" data-dial="<%= r.username %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %></button>
                 </form>
-                <% if (can('whatsapp')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span></a><% } %>
+<% } %>
+                <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span></a><% } %>
               </td>
             </tr>
           <% }); %>

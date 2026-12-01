@@ -154,6 +154,7 @@
 <% } %>
 
 <div class="grid-2 grid-equal">
+  <% if (can('upload.customers')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('team', 15) %><%= _t('A. New customers') %></h3>
@@ -180,7 +181,9 @@
       </div>
     </form>
   </div>
+  <% } %>
 
+  <% if (can('upload.deposits')) { %>
   <div class="card">
     <div class="card-header">
       <h3><%- icon('money', 15) %> <%= _t('B. Deposit transactions') %></h3>
@@ -212,6 +215,7 @@
       </div>
     </form>
   </div>
+  <% } %>
 </div>
 
 <div class="grid-2 grid-equal">
@@ -233,6 +237,7 @@
     </div>
   </div>
 
+  <% if (can('upload.clear')) { %>
   <div class="card">
     <div class="card-header"><h3><%- icon('trash', 15) %> <%= _t('Remove a bad upload') %></h3></div>
     <form method="post" action="/upload/clear">
@@ -258,6 +263,7 @@
       </div>
     </form>
   </div>
+  <% } %>
 </div>
 
 <div class="grid-2">

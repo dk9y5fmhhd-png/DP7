@@ -67,7 +67,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
     const day = req.query.d ? Math.min(Math.max(1, Number(req.query.d)), total) : null;
 
     const me = req.session.user;
-    const admin = me.role === 'super_admin';
+    const admin = require('../auth').seesAll(me);
     // Non-admin sirf apne assigned clients dekhta hai
     const scopeSql = admin ? '' : ' AND assigned_to = $2';
     const scopeParams = admin ? [] : [me.id];

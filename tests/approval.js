@@ -88,7 +88,7 @@ async function main() {
   check('login → /login/waiting', l1.location === '/login/waiting', 'loc=' + l1.location);
 
   const wait = await user.req('/login/waiting');
-  check('waiting page dikhta hai', wait.status === 200 && /intezaar/i.test(wait.text));
+  check('waiting page dikhta hai', wait.status === 200 && /Waiting for admin approval/i.test(wait.text));
 
   const st1 = await user.req('/login/status');
   check('status = pending', /"status":"pending"/.test(st1.text), st1.text.slice(0, 42));
@@ -165,7 +165,7 @@ async function main() {
 
   // expired banner wala login page
   const loginPage = await newBrowser().req('/login?expired=1');
-  check('login page par "Session khatam" message', /Session khatam ho gaya/.test(loginPage.text));
+  check('login page par "Session khatam" message', /Session expired/.test(loginPage.text));
 
   // dobara login → phir se approval
   await db.query("DELETE FROM login_requests WHERE login_id = 'ap_call'");

@@ -106,10 +106,13 @@ function client() {
   const service = new WhatsappService({ loadBaileys: fakeBaileys, minGapMs: 0, maxGapMs: 0 });
   const waServer = createApp({ service, token: process.env.WA_INTERNAL_TOKEN, isReady: () => true }).listen(WAP, '127.0.0.1');
 
+  await db.query(`INSERT INTO roles (key, name, permissions, takes_customers)
+    VALUES ('itest_caller', 'itest caller', '{mycalls,customers,whatsapp,followups,calls.dial,remarks.add,remarks.fake_delete,whatsapp.send,followups.delete}', TRUE) ON CONFLICT (key) DO NOTHING`);
+  require('../src/lib/rbac').invalidate();
   const hash = await bcrypt.hash('caller123', 10);
   const user = async (login) => db.value(
     `INSERT INTO users (name, login_id, password_hash, role, page_access, require_approval)
-     VALUES ($1,$1,$2,'admin','{mycalls,customers,whatsapp,followups}',FALSE) RETURNING id`, [login, hash]);
+     VALUES ($1,$1,$2,'itest_caller','{}',FALSE) RETURNING id`, [login, hash]);
   const ownerId = await user('owner1');
   await user('other1');
   const customer = async (name, mobile, assigned) => db.value(
@@ -155,7 +158,7 @@ function client() {
   await admin.post(`/users/${await db.value("SELECT id FROM users WHERE login_id='other1'")}/telecmi`, { telecmi_agent_id: '5001_1111112', telecmi_password: '' });
   const usersPage = (await admin.req('/users')).text;
   check('Users page shows account and shared ID', usersPage.includes('5001_1111112') && /Same ID as (owner1|other1)/.test(usersPage) && usersPage.includes('Main'));
-  await admin.post(`/users/${ownerId}/update`, { name: 'owner1', role: 'admin', page_access: ['mycalls', 'customers', 'whatsapp', 'followups'] });
+  await admin.post(`/users/${ownerId}/update`, { name: 'owner1', role: 'itest_caller' });
   check('editing a user without TeleCMI fields keeps the ID', (await db.value('SELECT telecmi_agent_id FROM users WHERE id=$1', [ownerId])) === '5001_1111112');
   await admin.post('/users/create', { name: 'New Agent', login_id: 'agent9', password: 'agent999', role: 'admin', telecmi_agent_id: '5009_1111112' });
   check('agent ID set while creating a user', (await db.value("SELECT telecmi_agent_id FROM users WHERE login_id='agent9'")) === '5009_1111112');

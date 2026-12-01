@@ -12,8 +12,10 @@
     <div class="sub"><%= _t('Company phones linked by QR code. This is an unofficial connection: WhatsApp can restrict or ban a number, so keep the daily limit low.') %></div>
   </div>
   <div class="page-actions">
-    <% if (!isHr) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+    <% if (showSettings) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+<% if (can('wa_numbers.add')) { %>
     <button type="button" class="btn btn-primary" data-open="numNew"><%- icon('plus', 14) %> <%= _t('Add a number') %></button>
+<% } %>
   </div>
 </div>
 <% if (!isHr) { %><%- include('partials/wa_tabs') %><% } %>
@@ -57,17 +59,19 @@
           </div>
         </div>
         <div class="card-footer">
+<% if (can('wa_numbers.link')) { %>
           <form method="post" action="/whatsapp/numbers/<%= n.id %>/connect">
             <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
             <button class="btn btn-sm <%= n.status === 'connected' ? '' : 'btn-primary' %>" type="submit"><%= n.status === 'connected' ? _t('Check connection') : _t('Link with QR') %></button>
           </form>
-          <button type="button" class="btn btn-sm" data-open="num<%= n.id %>"><%= _t('Edit') %></button>
-          <% if (n.status === 'connected') { %>
+<% } %>
+          <% if (can('wa_numbers.edit')) { %><button type="button" class="btn btn-sm" data-open="num<%= n.id %>"><%= _t('Edit') %></button><% } %>
+          <% if (n.status === 'connected' && can('wa_numbers.link')) { %>
             <form method="post" action="/whatsapp/numbers/<%= n.id %>/logout" class="push">
               <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
               <button class="btn btn-sm btn-danger" type="submit" data-confirm="<%= _t('Log this phone out?') %>"><%= _t('Log out') %></button>
             </form>
-          <% } else { %>
+          <% } else if (n.status !== 'connected' && can('wa_numbers.delete')) { %>
             <form method="post" action="/whatsapp/numbers/<%= n.id %>/delete" class="push">
               <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
               <button class="btn btn-sm btn-danger btn-icon" type="submit" title="<%= _t('Remove') %>" data-confirm="<%= _t('Remove this number? Its message history is kept.') %>"><%- icon('trash', 13) %></button>
@@ -79,15 +83,17 @@
   </div>
 <% } %>
 
-<% if (!isHr) { %>
+<% if (showOptOuts) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('alert', 15) %> <%= _t('Do-not-contact list') %></h3>
+<% if (can('whatsapp.optouts.add')) { %>
     <form method="post" action="/whatsapp/opt-outs" class="row-actions" style="margin-left:auto">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <input type="text" name="number" required placeholder="<%= _t('Mobile number') %>" aria-label="<%= _t('Mobile number') %>">
       <button class="btn" type="submit"><%= _t('Block') %></button>
     </form>
+<% } %>
   </div>
   <% if (!optOuts.length) { %>
     <div class="empty"><%= _t('Nobody is blocked. A customer who replies STOP appears here.') %></div>
@@ -101,10 +107,12 @@
               <td class="num">+<%= mask(o.number) %></td>
               <td class="muted"><%= o.source === 'reply' ? _t('Replied "{text}"', { text: o.trigger_text || '' }) : _t('added by an admin') %></td>
               <td>
+<% if (can('whatsapp.optouts.remove')) { %>
                 <form method="post" action="/whatsapp/opt-outs/<%= o.id %>/delete" class="row-actions">
                   <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
                   <button class="btn btn-sm" type="submit" data-confirm="<%= _t('Allow messages to this number again?') %>"><%= _t('Remove') %></button>
                 </form>
+<% } %>
               </td>
             </tr>
           <% }); %>
@@ -116,7 +124,7 @@
 
 <% } %>
 
-<%- include('partials/wa_number_dialog', { n: null }) %>
-<% numbers.forEach(function (n) { %><%- include('partials/wa_number_dialog', { n: n }) %><% }); %>
+<% if (can('wa_numbers.add')) { %><%- include('partials/wa_number_dialog', { n: null }) %><% } %>
+<% if (can('wa_numbers.edit')) { numbers.forEach(function (n) { %><%- include('partials/wa_number_dialog', { n: n }) %><% }); } %>
 
 <%- include('partials/foot') %>

@@ -8,7 +8,7 @@
     </div>
   </div>
   <div class="chips">
-    <a class="chip" href="/calling/due"><%- icon('alert', 13) %> <%= _t('Follow-ups Due') %></a>
+    <% if (canOpen('/calling/due')) { %><a class="chip" href="/calling/due"><%- icon('alert', 13) %> <%= _t('Follow-ups Due') %></a><% } %>
     <% if (cfg.enabled) { %>
       <span class="chip on"><%- icon('check', 13) %> <%= _t('TeleCMI connected') %></span>
     <% } else { %>
@@ -19,7 +19,7 @@
 
 <% if (!cfg.enabled) { %>
   <div class="flash flash-info">
-    <span><strong><%= _t('TeleCMI is not set up.') %></strong> <% if (isAdmin) { %><%= _t('Add an account in') %> <a href="/settings/calling"><%= _t('Settings → Calling') %></a>.<% } else { %><%= _t('Ask your admin to set it up.') %><% } %></span>
+    <span><strong><%= _t('TeleCMI is not set up.') %></strong> <% if (isAdmin) { %><%= _t('Add an account in') %> <a<%- linkTo('/settings/calling') %>><%= _t('Settings → Calling') %></a>.<% } else { %><%= _t('Ask your admin to set it up.') %><% } %></span>
   </div>
 <% } %>
 
@@ -62,7 +62,7 @@
         <% rows.forEach(function (k) { %>
           <tr>
             <td class="nowrap muted tiny"><%= helpers.prettyDateTime(k.called_at) %></td>
-            <td><a href="/customers/<%= encodeURIComponent(k.username) %>"><strong><%= k.username %></strong></a></td>
+            <td><a<%- linkTo('/customers/' + encodeURIComponent(k.username)) %>><strong><%= k.username %></strong></a></td>
             <td class="tiny"><%= k.caller_name || '—' %></td>
             <td><span class="badge badge-neutral"><%= k.provider %></span></td>
             <td class="tiny"><%= _t(k.status) %></td>

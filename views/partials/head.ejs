@@ -22,14 +22,16 @@
         { label: 'VIP',       keys: ['vip_customers', 'premium_vip', 'high_value'] },
         { label: 'Data',      keys: ['adddata'] },
         { label: 'Reports',   keys: ['reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report'] },
-        { label: 'HR',        keys: ['hr_report', 'wa_numbers', 'wa_history'] },
+        { label: 'HR',        keys: ['hr_report', 'wa_numbers', 'wa_history', 'approvals'] },
         { label: 'Admin',     keys: ['daily', 'followups', 'assign', 'cadence', 'callers', 'approvals', 'backup', 'users', 'settings'] },
         { label: 'Account',   keys: ['security'] }
       ];
     %>
 
+    <% const shownKeys = new Set(); %>
     <% GROUPS.forEach(function (g) { %>
-      <% const visible = g.keys.filter(function (k) { return can(k); }); %>
+      <% const visible = g.keys.filter(function (k) { return can(k) && !shownKeys.has(k); }); %>
+      <% visible.forEach(function (k) { shownKeys.add(k); }); %>
       <% if (!visible.length) { return; } %>
       <div class="nav-group">
         <div class="nav-label"><%= _t(g.label) %></div>
@@ -39,6 +41,7 @@
             <a class="nav-item <%= page === key ? 'active' : '' %>" href="<%= item.url %>">
               <span class="ico"><%- icon(item.icon, 15) %></span>
               <span><%= _t(item.label) %></span>
+              <% if (key === 'approvals') { const pa = typeof pendingApprovals !== 'undefined' ? pendingApprovals : 0; %><span class="badge badge-warn" data-pending-approvals style="margin-left:auto;<%= pa ? '' : 'display:none' %>"><%= pa || '' %></span><% } %>
             </a>
           <% } %>
         <% }); %>
@@ -55,6 +58,10 @@
     <header class="topbar">
       <div class="today"><%- icon('clock', 13) %> <%= helpers.prettyDateLong(helpers.today()) %></div>
       <div class="spacer"></div>
+      <% const unread = typeof unreadNotifications !== 'undefined' ? unreadNotifications : 0; %>
+      <a class="bell" href="/notifications" title="<%= _t('Notifications') %>" aria-label="<%= _t('Notifications') %>">
+        <%- icon('alert', 17) %><span class="bell-count" data-unread style="<%= unread ? '' : 'display:none' %>"><%= unread > 99 ? '99+' : unread %></span>
+      </a>
       <%- include('lang_switch') %>
       <div class="user-chip">
         <div class="avatar"><%= (user.name || 'U').slice(0, 1).toUpperCase() %></div>

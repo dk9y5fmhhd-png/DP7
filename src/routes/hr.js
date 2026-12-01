@@ -21,7 +21,7 @@ router.use(auth.requireHr);
 
 // Office employees: ordinary staff accounts. Super Admins and HR are not
 // measured here.
-const STAFF = "u.role = 'admin'";
+const STAFF = 'is_staff_role(u.role)';
 
 async function todayReport(date) {
   return db.rows(

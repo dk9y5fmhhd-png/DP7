@@ -68,7 +68,7 @@ app.use(
 // Newest change among the stylesheet and scripts, so their addresses change
 // whenever they do and a cached copy is never reused.
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const assetVersion = () => Math.max(...['style.css', 'ui.js', 'app.js', 'wa.js', 'popups.js', 'users.js']
+const assetVersion = () => Math.max(...['style.css', 'ui.js', 'app.js', 'wa.js', 'popups.js', 'users.js', 'push.js']
   .map((f) => fs.statSync(path.join(PUBLIC_DIR, f)).mtimeMs)).toString(36).replace('.', '');
 const bootAssetVersion = assetVersion();
 
@@ -91,14 +91,25 @@ app.use((req, res, next) => {
   res.locals.title = 'DP7';
   res.locals.mask = require('./lib/customers').maskMobile;
   res.locals.appVersion = pkg.version;
-  res.locals.ROLE_LABEL = auth.ROLE_LABEL;
+  res.locals.ROLE_LABEL = auth.ROLE_LABEL; // replaced by the names from the roles table below
   res.locals.icon = icon;
   res.locals.ACTION_TYPES = require('./lib/actions').ACTION_TYPES;
   next();
 });
 
 app.use(auth.refreshUser);
+// Role names as set in Settings → Roles & permissions.
+app.use(async (req, res, next) => {
+  try {
+    const list = await require('./lib/rbac').roles();
+    res.locals.ROLE_LABEL = { ...auth.ROLE_LABEL, ...Object.fromEntries(list.map((r) => [r.key, r.name])) };
+  } catch {
+    res.locals.ROLE_LABEL = auth.ROLE_LABEL;
+  }
+  next();
+});
 app.use(auth.attachUser);
+app.use(require('./lib/policy').viewHelpers);
 
 // Language: what was picked in this session, then the user's saved choice, then
 // the system default. Runs before the CSRF check so its error page is translated.
@@ -123,22 +134,49 @@ app.use(async (req, res, next) => {
 
 app.use(auth.checkCsrf);
 
+// FCM service worker: fetched by the browser itself, from the site root.
+app.use('/', require('./routes/notifications').sw);
+
 // HR accounts reach only the staff activity report and their own security page.
-app.use(auth.hrFence);
+// Before the routes: no role can download or export customer data.
+const noExport = require('./lib/no-export');
+app.use(noExport.PATHS, noExport.refuse);
+
+// Every address needs its permission (lib/policy.js), refused by default
+// (after the download block, so an old download link still says why).
+app.use(require('./lib/policy').enforce);
+
+// Approvers see how many logins are waiting, next to "Login Approvals";
+// everyone sees their unread notifications on the 🔔 bell.
+app.use(async (req, res, next) => {
+  res.locals.pendingApprovals = 0;
+  res.locals.unreadNotifications = 0;
+  const u = req.session.user;
+  if (req.method === 'GET' && u) {
+    res.locals.unreadNotifications = Number(await db.value(
+      'SELECT COUNT(*)::int FROM notifications WHERE user_id = $1 AND read_at IS NULL', [u.id]
+    ).catch(() => 0));
+  }
+  if (req.method === 'GET' && u && u.approver) {
+    res.locals.pendingApprovals = Number(await db.value(
+      `SELECT COUNT(*)::int FROM login_requests
+        WHERE status = 'pending' AND requested_at > NOW() - make_interval(mins => $1)`,
+      [await auth.approvalTtlMinutes()]
+    ).catch(() => 0));
+  }
+  next();
+});
 
 // A WhatsApp number that silently dropped is otherwise only noticed when a
 // caller complains, so the Super Admin sees it on every page.
 app.use(async (req, res, next) => {
   res.locals.waAlerts = [];
-  if (req.method === 'GET' && req.session.user?.role === 'super_admin') {
+  if (req.method === 'GET' && auth.can(req.session.user, 'wa_numbers')) {
     res.locals.waAlerts = await require('./lib/whatsapp-inbox').numberAlerts().catch(() => []);
   }
   next();
 });
 
-// Before the routes: no role can download or export customer data.
-const noExport = require('./lib/no-export');
-app.use(noExport.PATHS, noExport.refuse);
 
 // Routes
 app.use('/', require('./routes/language'));
@@ -146,6 +184,7 @@ app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/dashboard'));
 app.use('/daily', require('./routes/daily'));
 app.use('/hr', require('./routes/hr'));
+app.use('/notifications', require('./routes/notifications').router);
 app.use('/assign', require('./routes/assign'));
 app.use('/cadence', require('./routes/cadence'));
 app.use('/callers', require('./routes/callers'));

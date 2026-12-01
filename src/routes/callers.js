@@ -10,7 +10,7 @@ const split = require('../lib/split');
 
 const router = express.Router();
 
-router.use(auth.requireSuperAdmin);
+router.use(auth.requirePerm('callers'));
 
 async function callerOptions() {
   return db.rows(
@@ -18,7 +18,7 @@ async function callerOptions() {
             (SELECT COUNT(*)::int FROM customer_board b
               WHERE b.assigned_to = u.id AND b.do_not_contact = FALSE) AS assigned
        FROM users u
-      WHERE u.role = 'admin'
+      WHERE is_staff_role(u.role)
       ORDER BY u.team, u.name`
   );
 }

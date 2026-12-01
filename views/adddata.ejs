@@ -120,7 +120,7 @@
           </tbody>
         </table>
       </div>
-      <% if (result.dryRun && result.pending) { %>
+      <% if (result.dryRun && result.pending && can('adddata.save')) { %>
         <form method="post" action="/add-data" class="card-footer" style="display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap">
           <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
           <input type="hidden" name="pending" value="<%= result.pending %>">
@@ -212,6 +212,7 @@
       <h3><%- icon('download', 15) %> <%= _t('Excel / CSV upload') %></h3>
       <span class="muted tiny" style="margin-left:auto"><%= _t('.xlsx · .csv') %></span>
     </div>
+<% if (can('adddata.save')) { %>
     <form method="post" action="/add-data" enctype="multipart/form-data" id="uploadForm">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <div class="card-body">
@@ -236,6 +237,7 @@
         <button type="submit" name="dry" value="0" class="btn btn-primary"><%- icon('check', 15) %> <%- _th('Upload &amp; save') %></button>
       </div>
     </form>
+<% } %>
   </div>
 
   <div class="card">
@@ -263,6 +265,7 @@
   </div>
 </div>
 
+<% if (can('adddata.save')) { %>
 <details class="card" style="padding:0">
   <summary class="card-header" style="cursor:pointer;list-style:none">
     <h3 style="display:inline-flex"><%- icon('plus', 15) %><%= _t('Or paste directly') %></h3>
@@ -289,7 +292,9 @@
     </div>
   </form>
 </details>
+<% } %>
 
+<% if (can('adddata.delete_day')) { %>
 <div class="card">
   <div class="card-header">
     <h3><%- icon('alert', 15) %> <%= _t('Danger zone — delete one day\'s data') %></h3>
@@ -315,6 +320,7 @@
     </div>
   </form>
 </div>
+<% } %>
 
 <%- include('partials/foot') %>
 

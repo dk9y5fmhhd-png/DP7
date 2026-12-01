@@ -49,26 +49,23 @@
         </div>
         <div class="form-group">
           <label><%= _t('Role') %></label>
-          <select name="role" id="new_role" onchange="document.getElementById('new_access').style.display = this.value === 'admin' ? 'block' : 'none'">
-            <option value="admin"><%= _t('Admin') %></option>
-            <option value="super_admin"><%= _t('Super Admin') %></option>
-            <option value="hr"><%= _t('HR — staff activity report only') %></option>
+          <select name="role" id="new_role">
+            <% roles.forEach(function (r) { %><option value="<%= r.key %>"<%= r.key === 'admin' ? ' selected' : '' %>><%= _t(r.name) %></option><% }); %>
           </select>
+          <span class="field-help"><%- _th('What each role may do is set in <a href="/settings?tab=roles">Settings → Roles &amp; permissions</a>.') %></span>
         </div>
-        <div class="form-group" id="new_access">
-          <label><%= _t('Page access') %></label>
-          <div class="check-row" data-check-scope>
-            <label class="check-pill"><input type="checkbox" name="page_access" value="all" data-check-all> <span><%= _t('All pages') %></span></label>
-            <% grantable.filter(function (p) { return p.key !== 'security' && !p.vipTier; }).forEach(function (p) { %>
-              <label class="check-pill"><input type="checkbox" name="page_access" value="<%= p.key %>" data-checkable> <span><%= _t(p.label) %></span></label>
+        <div class="form-group">
+          <input type="hidden" name="extra_roles_form" value="1">
+          <label><%= _t('Extra roles') %> <span class="muted tiny"><%= _t('— optional; their permissions are added to the main role') %></span></label>
+          <div class="check-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <% roles.filter(function (r) { return !r.locked; }).forEach(function (r) { %>
+              <span style="display:flex;gap:8px;align-items:center">
+                <label class="check-pill"><input type="checkbox" name="extra_role" value="<%= r.key %>"> <span><%= _t(r.name) %></span></label>
+                <span class="muted tiny"><%= _t('until') %></span><input type="date" name="until_<%= r.key %>" style="min-height:28px;font-size:12px">
+              </span>
             <% }); %>
           </div>
-          <label style="margin-top:10px"><%= _t('VIP access') %> <span class="muted tiny"><%= _t('— tick by name; "All pages" does not include these') %></span></label>
-          <div class="check-row">
-            <% grantable.filter(function (p) { return p.vipTier; }).forEach(function (p) { %>
-              <label class="check-pill"><input type="checkbox" name="page_access" value="<%= p.key %>"> <span><%= _t(p.label) %></span></label>
-            <% }); %>
-          </div>
+          <span class="field-help"><%= _t('Leave the date empty to keep it. With a date, the extra role ends by itself after that day.') %></span>
         </div>
       </div>
       <div class="card-footer" style="text-align:right">
@@ -96,10 +93,13 @@
                 <span class="badge <%= u.role === 'super_admin' ? 'badge-accent' : (u.role === 'hr' ? 'badge-info' : 'badge-neutral') %>">
                   <%= _t(ROLE_LABEL[u.role] || 'Admin') %>
                 </span>
+                <% (extras[u.id] || []).filter(function (x) { return !x.expired; }).forEach(function (x) { %>
+                  <span class="badge badge-info" title="<%= _t('extra role') %>">+ <%= _t(x.name) %><%= x.until ? ' · ' + _t('until {d}', { d: x.until }) : '' %></span>
+                <% }); %>
                 <% if (locked) { %><span class="badge badge-danger"><%= _t('Locked') %></span><% } %>
               </td>
               <td>
-                <% if (u.role !== 'admin') { %><span class="muted">—</span>
+                <% if (!(roles.find(function (r) { return r.key === u.role; }) || {}).takes_customers) { %><span class="muted">—</span>
                 <% } else { %>
                   <span class="badge <%= u.team === 'acquisition' ? 'badge-info' : 'badge-neutral' %>">
                     <%= u.team === 'acquisition' ? _t('Acq') : _t('Ret') %>
@@ -121,10 +121,10 @@
                 <% } %>
               </td>
               <td class="tiny muted">
-                <%= u.role === 'super_admin' ? _t('All pages') : u.role === 'hr' ? _t('Staff Activity only') : ((u.page_access || []).includes('all') ? _t('All pages') : _t('{n} pages', { n: (u.page_access || []).length })) %>
+                <%= _t('As the role') %>
               </td>
               <td class="right num nowrap">
-                <% if (u.role !== 'admin') { %><span class="muted">—</span>
+                <% if (!(roles.find(function (r) { return r.key === u.role; }) || {}).takes_customers) { %><span class="muted">—</span>
                 <% } else { %>
                   <span title="<%= _t('No deposit') %>"><%= u.nodep_target != null ? u.nodep_target : 40 %></span>
                   <span class="muted">/</span>
@@ -199,34 +199,25 @@
         </div>
         <div class="form-group">
           <label><%= _t('Role') %></label>
-          <select name="role" onchange="document.getElementById('access<%= u.id %>').style.display = this.value === 'admin' ? 'block' : 'none'">
-            <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>><%= _t('Admin') %></option>
-            <option value="super_admin" <%= u.role === 'super_admin' ? 'selected' : '' %>><%= _t('Super Admin') %></option>
-            <option value="hr" <%= u.role === 'hr' ? 'selected' : '' %>><%= _t('HR — staff activity report only') %></option>
+          <select name="role">
+            <% roles.forEach(function (r) { %><option value="<%= r.key %>"<%= u.role === r.key ? ' selected' : '' %>><%= _t(r.name) %></option><% }); %>
           </select>
         </div>
-        <div class="form-group" id="access<%= u.id %>" style="<%= u.role !== 'admin' ? 'display:none' : '' %>">
-          <label><%= _t('Page access') %></label>
-          <div class="check-row" data-check-scope>
-            <label class="check-pill"><input type="checkbox" name="page_access" value="all" data-check-all
-              <%= (u.page_access || []).includes('all') ? 'checked' : '' %>> <span><%= _t('All pages') %></span></label>
-            <% grantable.filter(function (p) { return p.key !== 'security' && !p.vipTier; }).forEach(function (p) { %>
-              <label class="check-pill">
-                <input type="checkbox" name="page_access" value="<%= p.key %>" data-checkable
-                  <%= (u.page_access || []).includes(p.key) ? 'checked' : '' %>>
-                <span><%= _t(p.label) %></span>
-              </label>
+        <% const mine = extras[u.id] || []; %>
+        <div class="form-group">
+          <input type="hidden" name="extra_roles_form" value="1">
+          <label><%= _t('Extra roles') %> <span class="muted tiny"><%= _t('— optional; their permissions are added to the main role') %></span></label>
+          <div class="check-row" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <% roles.filter(function (r) { return !r.locked && r.key !== u.role; }).forEach(function (r) {
+                 const has = mine.find(function (x) { return x.role === r.key; }); %>
+              <span style="display:flex;gap:8px;align-items:center">
+                <label class="check-pill"><input type="checkbox" name="extra_role" value="<%= r.key %>" <%= has ? 'checked' : '' %>> <span><%= _t(r.name) %></span></label>
+                <span class="muted tiny"><%= _t('until') %></span><input type="date" name="until_<%= r.key %>" value="<%= has && has.until ? has.until : '' %>" style="min-height:28px;font-size:12px">
+                <% if (has && has.expired) { %><span class="badge badge-neutral"><%= _t('ended') %></span><% } %>
+              </span>
             <% }); %>
           </div>
-          <label style="margin-top:10px"><%= _t('VIP access') %> <span class="muted tiny"><%= _t('— tick by name; "All pages" does not include these') %></span></label>
-          <div class="check-row">
-            <% grantable.filter(function (p) { return p.vipTier; }).forEach(function (p) { %>
-              <label class="check-pill">
-                <input type="checkbox" name="page_access" value="<%= p.key %>" <%= (u.page_access || []).includes(p.key) ? 'checked' : '' %>>
-                <span><%= _t(p.label) %></span>
-              </label>
-            <% }); %>
-          </div>
+          <span class="field-help"><%= _t('Saving a change of roles signs this person out; they sign in again with the new access.') %></span>
         </div>
         <%- include('partials/telecmi_fields', { u: u }) %>
         <div class="form-group">

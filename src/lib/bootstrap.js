@@ -25,11 +25,15 @@ const DEFAULT_SETTINGS = {
   vip_min_count: 25,
   vip_premium_count: 51,
   vip_high_count: 101,
+  // ---- login approval (Settings → Security) ----
+  require_login_approval: true,
+  login_approvers: 'both', // 'super_admin' or 'both' (HR and Super Admin)
+  approval_ttl_minutes: 5,
 };
 
 async function run() {
   const root = path.join(__dirname, '..', '..', 'db');
-  for (const f of ['schema.sql', 'schema-v3.sql', 'schema-v3.2.sql', 'schema-v3.4.sql', 'schema-v3.5.sql', 'schema-v3.8.sql', 'schema-v3.8.1.sql', 'schema-v3.9.sql', 'schema-v4.1.sql', 'schema-v4.2.sql', 'schema-v4.3.sql', 'schema-v4.4.sql', 'schema-v4.5.sql', 'schema-v4.8.sql', 'schema-v4.9.sql', 'schema-v5.0.sql', 'schema-v5.1.sql', 'schema-v5.2.sql']) {
+  for (const f of ['schema.sql', 'schema-v3.sql', 'schema-v3.2.sql', 'schema-v3.4.sql', 'schema-v3.5.sql', 'schema-v3.8.sql', 'schema-v3.8.1.sql', 'schema-v3.9.sql', 'schema-v4.1.sql', 'schema-v4.2.sql', 'schema-v4.3.sql', 'schema-v4.4.sql', 'schema-v4.5.sql', 'schema-v4.8.sql', 'schema-v4.9.sql', 'schema-v5.0.sql', 'schema-v5.1.sql', 'schema-v5.2.sql', 'schema-v5.3.sql', 'schema-v5.4.sql', 'schema-v5.5.sql', 'schema-v5.6.sql', 'schema-v5.7.sql', 'schema-v5.8.sql']) {
     const file = path.join(root, f);
     if (!fs.existsSync(file)) continue;
     await db.query(fs.readFileSync(file, 'utf8'));

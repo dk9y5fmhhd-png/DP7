@@ -12,7 +12,6 @@ const router = express.Router();
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
-const APPROVAL_TTL_MIN = 5; // admin ke paas itne minute tak request zinda
 
 function publicUser(u) {
   return {
@@ -49,7 +48,10 @@ function finishLogin(req, user) {
         } catch (e) {
           console.error('[login]', e.message);
         }
-        resolve(returnTo || auth.landingPage(publicUser(user)));
+        // Permissions now, so the first page is one this person may open.
+        const first = publicUser(user);
+        first.perms = await auth.loadPerms(first).catch(() => []);
+        resolve(returnTo || auth.landingPage(first));
       });
     });
   });
@@ -66,20 +68,33 @@ async function needsApproval(user) {
 }
 
 async function createApproval(req, user) {
-  // purani pending requests expire kar do
-  await db.query(
-    `UPDATE login_requests SET status = 'expired', decided_at = NOW()
-      WHERE user_id = $1 AND status = 'pending'`,
-    [user.id]
-  );
-
-  const row = await db.row(
-    `INSERT INTO login_requests (user_id, login_id, name, role, ip, user_agent)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, requested_at`,
-    [user.id, user.login_id, user.name, user.role,
-      auth.clientIp(req), String(req.get('user-agent') || '').slice(0, 200)]
-  );
-  return row;
+  // One pending request per person: the user's row is locked while the old
+  // request is expired and the new one added, so two logins at the same
+  // moment cannot both leave a request in the approvers' queue.
+  return db.tx(async (client) => {
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+    await client.query(
+      `UPDATE login_requests SET status = 'expired', decided_at = NOW()
+        WHERE user_id = $1 AND status = 'pending'`,
+      [user.id]
+    );
+    const out = await client.query(
+      `INSERT INTO login_requests (user_id, login_id, name, role, ip, user_agent)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, requested_at`,
+      [user.id, user.login_id, user.name, user.role,
+        auth.clientIp(req), String(req.get('user-agent') || '').slice(0, 200)]
+    );
+    return out.rows[0];
+  }).then((row) => {
+    const { notify, approverIds } = require('../lib/notify');
+    approverIds().then((ids) => notify({
+      userIds: ids, kind: 'login_approval',
+      title: `Login waiting: ${user.name} (${user.login_id})`,
+      body: 'Open Login Approvals to allow or reject.',
+      link: '/approvals',
+    })).catch(() => null);
+    return row;
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -93,6 +108,7 @@ router.get('/login', (req, res) => {
     error: null,
     loginId: '',
     expired: req.query.expired === '1',
+    changed: req.query.changed === '1',
   });
 });
 
@@ -206,6 +222,7 @@ router.get('/login/waiting', async (req, res, next) => {
     if (r.status === 'approved') return res.redirect('/login/complete');
 
     const ageMin = Math.floor((Date.now() - new Date(r.requested_at).getTime()) / 60000);
+    const APPROVAL_TTL_MIN = await auth.approvalTtlMinutes(); // Settings → Security
     res.render('login_waiting', {
       title: 'Waiting for approval',
       request: r,
@@ -228,6 +245,7 @@ router.get('/login/status', async (req, res, next) => {
     if (!r) return res.json({ status: 'none' });
 
     const ageMin = Math.floor((Date.now() - new Date(r.requested_at).getTime()) / 60000);
+    const APPROVAL_TTL_MIN = await auth.approvalTtlMinutes(); // Settings → Security
     if (r.status === 'pending' && ageMin >= APPROVAL_TTL_MIN) {
       await db.query(
         `UPDATE login_requests SET status = 'expired', decided_at = NOW() WHERE id = $1 AND status = 'pending'`,
@@ -253,8 +271,18 @@ router.post('/login/complete', async (req, res, next) => {
     const user = await db.row('SELECT * FROM users WHERE id = $1 AND id = $2', [pa.userId, r.user_id]);
     if (!user) return res.redirect('/login');
 
+    // One approval opens one session: claim it in a single UPDATE, so a
+    // double-click or a second tab cannot use the same approval again.
+    const claimed = await db.query(
+      `UPDATE login_requests SET note = 'session created'
+        WHERE id = $1 AND status = 'approved' AND note IS DISTINCT FROM 'session created'`,
+      [r.id]
+    );
+    if (!claimed.rowCount) {
+      delete req.session.pendingApproval;
+      return res.redirect('/login');
+    }
     delete req.session.pendingApproval;
-    await db.query('UPDATE login_requests SET note = $2 WHERE id = $1', [r.id, 'session created']);
     const to = await finishLogin(req, user);
     return res.redirect(to);
   } catch (err) {
@@ -274,6 +302,41 @@ router.post('/login/cancel', async (req, res, next) => {
     delete req.session.pendingApproval;
   }
   res.redirect('/login');
+});
+
+/* ---------------------- my permissions ---------------------- */
+
+// What the signed-in person may do: main role, extra roles, every permission
+// key and the pages to show. Pages and buttons are already built from the same
+// check on the server; this is for screens or apps that load it themselves.
+router.get('/me/permissions', auth.requireLogin, async (req, res, next) => {
+  try {
+    const rbac = require('../lib/rbac');
+    const u = req.session.user;
+    const main = await rbac.role(u.role);
+    const extra = await rbac.extraRoles(u.id);
+    res.set('Cache-Control', 'no-store').json({
+      user: { id: u.id, name: u.name, login_id: u.login_id },
+      role: main ? { key: main.key, name: main.name, takes_customers: main.takes_customers } : null,
+      extra_roles: extra.map((x) => ({ key: x.role, name: x.name, until: x.until })),
+      all: auth.isSuper(u),
+      permissions: auth.isSuper(u) ? rbac.KEYS : rbac.KEYS.filter((k) => auth.can(u, k)),
+      pages: auth.PAGES.filter((p) => auth.can(u, p.key)).map((p) => ({ key: p.key, label: p.label, url: p.url })),
+      // module → page → { view, actions: { key: true | false } }
+      modules: rbac.MODULES.map((m) => ({
+        key: m.key,
+        label: m.label,
+        pages: m.pages.map((p) => ({
+          key: p.key,
+          label: p.label,
+          view: p.virtual ? null : auth.can(u, p.key),
+          actions: Object.fromEntries(p.actions.map((a) => [a.key, auth.can(u, a.key)])),
+        })),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 /* ---------------------- logout ---------------------- */

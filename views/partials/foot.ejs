@@ -1,7 +1,48 @@
     </div><!-- /.content -->
+<% if (typeof user !== 'undefined' && user) { %>
+  <script>
+    // 🔔 keep the unread count fresh without reloading.
+    (function () {
+      var bell = document.querySelector('[data-unread]');
+      if (!bell) return;
+      setInterval(function () {
+        if (document.hidden) return;
+        fetch('/notifications/unread.json', { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d) return;
+            bell.textContent = d.count > 99 ? '99+' : (d.count || '');
+            bell.style.display = d.count ? '' : 'none';
+          })
+          .catch(function () {});
+      }, 20000);
+    })();
+  </script>
+<% } %>
+<% if (typeof user !== 'undefined' && user && user.approver) { %>
+  <script>
+    // Approvers: keep the "Login Approvals" count fresh without reloading.
+    (function () {
+      var badge = document.querySelector('[data-pending-approvals]');
+      if (!badge) return;
+      setInterval(function () {
+        if (document.hidden) return;
+        fetch('/approvals/pending.json', { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d) return;
+            badge.textContent = d.count || '';
+            badge.style.display = d.count ? '' : 'none';
+          })
+          .catch(function () {});
+      }, 20000);
+    })();
+  </script>
+<% } %>
   </main>
 </div><!-- /.app -->
 
+<% if (can('remarks.add')) { %>
 <dialog id="followupDialog">
   <form method="post" action="/followups">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
@@ -16,7 +57,7 @@
         <label><%= _t('Action Type') %></label>
         <select name="action_type" id="fu_action" required>
           <option value=""><%= _t('Select action…') %></option>
-          <% ACTION_TYPES.forEach(function (a) { %>
+          <% ACTION_TYPES.filter(function (a) { return a !== 'Fake' || can('remarks.fake_delete'); }).forEach(function (a) { %>
             <option value="<%= a %>"><%= _t(a) %></option>
           <% }); %>
         </select>
@@ -36,9 +77,11 @@
     </div>
   </form>
 </dialog>
+<% } %>
 
 <script src="/ui.js?v=<%= assetVersion %>"></script>
 <script src="/app.js?v=<%= assetVersion %>"></script>
+<% if (page === 'settings') { %><script src="/roles.js?v=<%= assetVersion %>"></script><% } %>
 <% if (page === 'users') { %><script src="/users.js?v=<%= assetVersion %>"></script><% } %>
 <script src="/wa.js?v=<%= assetVersion %>"></script>
 <script src="/popups.js?v=<%= assetVersion %>"></script>

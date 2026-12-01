@@ -16,7 +16,7 @@ const PRIORITIES = ['PD', 'P1', 'P2', 'P3', 'P4'];
 async function callerList() {
   return db.rows(
     `SELECT id, name FROM users
-      WHERE role IN ('super_admin','admin') OR page_access && ARRAY['mycalls','all']
+      WHERE role = 'super_admin' OR is_staff_role(role) OR page_access && ARRAY['mycalls','all']
       ORDER BY name`
   );
 }
@@ -28,7 +28,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
     const priority = PRIORITIES.includes(req.query.p) ? req.query.p : 'P1';
     const today = D.todayISO();
     const me = req.session.user;
-    const admin = me.role === 'super_admin';
+    const admin = auth.seesAll(me);
 
     // caller ko poora master nahi — sirf apne assigned customers
     const caller = admin && req.query.caller ? Number(req.query.caller) : null;
@@ -73,7 +73,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       priority, counts: new Map(counts.map((c) => [c.priority, c])),
       filters: { caller: caller || '', free: onlyFree },
       isAdmin: admin,
-      callers: admin ? await callerList() : [],
+      callers: admin || auth.can(me, 'customers.assign') ? await callerList() : [],
       labels: { VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
       today,
       roleWeights: {
@@ -417,6 +417,13 @@ router.post('/remark', auth.requireLogin, async (req, res, next) => {
       throw new Error('That customer is not assigned to you.');
     }
     if (!R.ALL_ACTIONS.includes(action)) throw new Error('Choose a remark.');
+    // "Fake" deletes the customer, so it needs its own permission.
+    if (R.DELETES.has(action) && !auth.can(req.session.user, 'remarks.fake_delete')) {
+      return require('../lib/respond').fail(req, res, 403, {
+        title: 'Access denied', heading: 'Access denied',
+        message: 'Your role cannot use "Fake" — it deletes the customer. Ask the Super Admin.',
+      });
+    }
 
     const q = R.info(action);
 

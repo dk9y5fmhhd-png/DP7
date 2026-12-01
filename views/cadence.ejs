@@ -9,10 +9,12 @@
     <% [7, 15, 30].forEach(function (d) { %>
       <a class="chip <%= days === d ? 'on' : '' %>" href="/cadence?days=<%= d %>"><%= _t('{d} days', { d: (d) }) %></a>
     <% }); %>
+<% if (can('cadence.refresh')) { %>
     <form method="post" action="/cadence/refresh" style="margin:0">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <button class="chip" type="submit"><%- icon('refresh', 13) %> <%= _t('Recompute') %></button>
     </form>
+<% } %>
   </div>
 </div>
 
@@ -184,7 +186,7 @@
         <tbody>
           <% worst.forEach(function (r) { %>
             <tr>
-              <td class="who"><a href="/customers/<%= encodeURIComponent(r.username) %>"><strong><%= r.username %></strong></a></td>
+              <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
               <td><span class="badge badge-neutral"><%= r.cadence_tier || '—' %></span></td>
               <td class="right num"><strong><%= r.deposit_count %></strong></td>
               <td class="money right"><%= helpers.money(r.deposit_amount) %></td>

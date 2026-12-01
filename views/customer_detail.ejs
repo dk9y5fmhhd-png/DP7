@@ -13,13 +13,15 @@
     </div>
   </div>
   <div class="chips">
-    <a class="chip" href="/customers"><%- icon('left', 13) %> <%= _t('Customers') %></a>
+    <% if (canOpen('/customers')) { %><a class="chip" href="/customers"><%- icon('left', 13) %> <%= _t('Customers') %></a><% } %>
+<% if (can('calls.dial')) { %>
     <form method="post" action="/calls/call" style="margin:0">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <input type="hidden" name="username" value="<%= c.username %>">
       <button class="chip" type="submit" data-dial="<%= c.username %>" data-mobile="<%= mobileShown %>" <%= c.do_not_contact ? 'disabled' : '' %>><%- icon('phone', 13) %> <%= _t('Call') %></button>
     </form>
-    <% if (can('whatsapp') && !c.do_not_contact) { %><a class="chip" href="/whatsapp/customer/<%= encodeURIComponent(c.username) %>" data-wa><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
+<% } %>
+    <% if (can('whatsapp.send') && !c.do_not_contact) { %><a class="chip" href="/whatsapp/customer/<%= encodeURIComponent(c.username) %>" data-wa><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
   </div>
 </div>
 
@@ -108,6 +110,7 @@
 </div>
 
 <div class="grid-2">
+  <% if (can('remarks.add')) { %>
   <div class="card">
     <div class="card-header"><h3><%- icon('phone', 15) %><%= _t('Add remark') %></h3></div>
     <form method="post" action="/calling/remark">
@@ -118,7 +121,7 @@
           <label><%= _t('Remark') %></label>
           <select name="action_type" required>
             <option value=""><%= _t('— choose —') %></option>
-            <% REMARKS.forEach(function (r) { %>
+            <% REMARKS.filter(function (r) { return r.key !== 'Fake' || can('remarks.fake_delete'); }).forEach(function (r) { %>
               <option value="<%= r.key %>"><%= _t(r.key) %> → <%= _t(r.next) %></option>
             <% }); %>
           </select>
@@ -132,13 +135,16 @@
     </form>
   </div>
 
-  <% if (isAdmin) { %>
+  <% } %>
+
+  <% if (can('customers.assign') || can('customers.flag')) { %>
   <div class="card">
     <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Assign caller') %></h3></div>
-    <form method="post" action="/customers/assign">
+    <form method="post" action="<%= can('customers.assign') ? '/customers/assign' : '/customers/' + c.id + '/flags' %>">
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <input type="hidden" name="username" value="<%= c.username %>">
       <div class="card-body">
+        <% if (can('customers.assign')) { %>
         <div class="form-group">
           <label><%= _t('Caller') %></label>
           <select name="caller_id">
@@ -149,6 +155,7 @@
           </select>
           <span class="muted tiny"><%= _t('Each customer stays with one caller.') %></span>
         </div>
+        <% } %>
         <div class="form-group">
           <label><%= _t('Do Not Contact') %></label>
           <span class="muted tiny" style="display:block;margin-bottom:6px">
@@ -157,19 +164,21 @@
         </div>
       </div>
       <div class="card-footer" style="display:flex;justify-content:space-between;align-items:center">
+<% if (can('customers.flag')) { %>
         <button class="btn btn-sm <%= c.do_not_contact ? 'btn-success' : 'btn-danger' %>" type="submit"
                 formaction="/customers/<%= c.id %>/flags" formmethod="post"
                 name="do_not_contact" value="<%= c.do_not_contact ? '0' : '1' %>">
           <%= c.do_not_contact ? _t('Back to the call list') : _t('Do Not Contact') %>
         </button>
-        <button class="btn btn-primary" type="submit"><%- icon('check', 15) %> <%= _t('Assign') %></button>
+<% } %>
+        <% if (can('customers.assign')) { %><button class="btn btn-primary" type="submit"><%- icon('check', 15) %> <%= _t('Assign') %></button><% } %>
       </div>
     </form>
   </div>
   <% } %>
 </div>
 
-<% if (isAdmin) { %>
+<% if (can('customers.delete')) { %>
 <div class="card" style="border-color:rgba(255,90,118,0.35)">
   <div class="card-header" style="background:rgba(255,90,118,0.07)">
     <h3><%- icon('trash', 15) %> <%= _t('Delete this customer') %></h3>
@@ -179,7 +188,7 @@
     <input type="hidden" name="back" value="detail">
     <div class="card-body" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
       <p class="muted tiny" style="margin:0;flex:1 1 260px">
-        <%- _th('<strong>{username}</strong> master record, all remarks and the call log are deleted. Deposit rows are separate — to clear those too, first use', { username: (c.username) }) %><a href="/upload"><%= _t('Daily Upload') %></a><%= _t('to remove them as well.') %></p>
+        <%- _th('<strong>{username}</strong> master record, all remarks and the call log are deleted. Deposit rows are separate — to clear those too, first use', { username: (c.username) }) %><a<%- linkTo('/upload') %>><%= _t('Daily Upload') %></a><%= _t('to remove them as well.') %></p>
       <button class="btn btn-danger" type="submit"
               data-confirm="<%= _t('Permanently delete {username}?', { username: (c.username) }) %>">
         <%- icon('trash', 15) %> <%= _t('Customer delete') %> </button>
