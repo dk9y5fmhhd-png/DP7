@@ -58,8 +58,12 @@ async function parse(rowsMatrix) {
   const startIdx = USER_KEYS.includes(norm(detected[userCol])) || CALLER_KEYS.includes(norm(detected[callerCol])) ? 1 : 0;
 
   // Callers — login_id aur naam dono se match karo (case-insensitive)
+  // tiers: the VIP tiers each caller may hold, from any of their roles.
   const users = await db.rows(
-    `SELECT id, name, login_id, team, daily_target, page_access FROM users WHERE is_staff_role(role)`
+    `SELECT u.id, u.name, u.login_id, u.team, u.daily_target,
+            ARRAY(SELECT t FROM unnest($1::text[]) t WHERE user_has_perm(u.id, t)) AS tiers
+       FROM users u WHERE is_staff_role(u.role)`,
+    [V.TIER_KEYS]
   );
   const byKey = new Map();
   for (const u of users) {
@@ -135,7 +139,7 @@ async function parse(rowsMatrix) {
 
     // VIP tiers go only to staff with that tier's access.
     const tier = V.TIERS.find((t) => t.category === cust.vip_category);
-    if (tier && !(caller.page_access || []).includes(tier.key)) {
+    if (tier && !caller.tiers.includes(tier.key)) {
       vipBlocked++;
       errors.push({ line: lineNo, type: 'vip_no_access',
         message: `Line ${lineNo}: ${uName} is ${tier.label} — "${cName}" has no ${tier.label} access.` });

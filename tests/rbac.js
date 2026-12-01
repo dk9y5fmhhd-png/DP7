@@ -200,6 +200,21 @@ async function main() {
     && (await db.value("SELECT user_has_perm($1, 'premium_vip')", [lead.id])) === false
     && (await db.value("SELECT user_has_perm(id, 'anything') FROM users WHERE role = 'super_admin' LIMIT 1")) === true);
 
+  console.log('--- VIP by Excel, tier given only by the role');
+  await db.query("UPDATE customers SET assigned_to = NULL WHERE username = 'rbtest_c_free'");
+  const vipFile = [['username', 'caller'], ['rbtest_c_free', 'rbtest_lead']];
+  prev = await A.parse(vipFile);
+  check('Excel preview accepts a VIP customer for a caller whose role has the tier',
+    prev.rows.length === 1 && prev.stats.vipBlocked === 0, JSON.stringify(prev.stats));
+  const done = await A.apply(prev.rows, { fileName: 'rbtest.xlsx', total: 1 });
+  check('  and applying it assigns the customer',
+    done.applied === 1 && (await db.value("SELECT assigned_to FROM customers WHERE username = 'rbtest_c_free'")) === lead.id);
+  await db.query("UPDATE customers SET assigned_to = NULL, vip_category = 'premium_vip' WHERE username = 'rbtest_c_free'");
+  prev = await A.parse(vipFile);
+  check('  a tier the role does not have is still refused', prev.rows.length === 0 && prev.stats.vipBlocked === 1);
+  await db.query("UPDATE customers SET vip_category = 'vip', assigned_to = $1 WHERE username = 'rbtest_c_free'", [lead.id]);
+  await db.query("DELETE FROM assign_imports WHERE file_name = 'rbtest.xlsx'");
+
   console.log('--- deleting roles');
   await sa.post('/settings/roles/rbtest_team_lead/delete', {}, tok);
   check('A role still in use cannot be deleted', Boolean(await db.value("SELECT 1 FROM roles WHERE key = 'rbtest_team_lead'")));
