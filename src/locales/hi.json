@@ -1861,5 +1861,11 @@
  "Synced — {total} customers, {created} new, {updated} updated, {cleared} cleared.": "सिंक पूरा — {total} ग्राहक, {created} नए, {updated} अपडेट, {cleared} खाली किए गए।",
  "Line {line}: {username} is {tier} — \"{caller}\" has no {level} access.": "लाइन {line}: {username} {tier} है — \"{caller}\" के पास {level} पहुँच नहीं है।",
  "All customers": "सभी ग्राहक",
- "· only {priority}": "· सिर्फ़ {priority}"
+ "· only {priority}": "· सिर्फ़ {priority}",
+  "No remark yet": "अभी कोई रिमार्क नहीं",
+  "Remark match": "रिमार्क का मिलान",
+  "Remark from": "रिमार्क की तारीख से",
+  "Remark to": "रिमार्क की तारीख तक",
+  "Latest remark is this": "आख़िरी रिमार्क यही है",
+  "Ever had this remark": "कभी यह रिमार्क लगा"
 }

@@ -63,6 +63,7 @@ async function main() {
     ['schema-v5.7.sql', 'schema v5.7 (permissions per page action)'],
     ['schema-v5.8.sql', 'schema v5.8 (dashboard sections)'],
     ['schema-v5.9.sql', 'schema v5.9 (Office Users start at 26 deposits)'],
+    ['schema-v6.0.sql', 'schema v6.0 (indexes for the remark search)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

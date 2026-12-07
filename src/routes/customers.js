@@ -6,6 +6,7 @@ const auth = require('../auth');
 const C = require('../lib/customers');
 const D = require('../lib/dates');
 const V = require('../lib/vip-access');
+const RF = require('../lib/remark-filter');
 
 const router = express.Router();
 
@@ -58,6 +59,9 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
       if (caller === 'none') { conds.push('b.assigned_to IS NULL'); }
       else if (caller) { params.push(Number(caller)); conds.push(`b.assigned_to = $${params.length}`); }
     }
+    const remarkFilter = RF.read(req.query);
+    const remarkSql = RF.condition(remarkFilter, params, 'b');
+    if (remarkSql) conds.push(remarkSql);
     if (q) {
       params.push(`%${q.toLowerCase()}%`);
       conds.push(`(LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`);
@@ -110,7 +114,9 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
       callers: admin || auth.can(me, 'customers.assign') ? await callers() : [],
       isAdmin: admin,
       vipCounts: new Map(vipCounts.map((v) => [v.vip_category, v.c])),
-      filters: { status, vip, priority, caller, q },
+      filters: { status, vip, priority, caller, q, remark: remarkFilter.remark, rmode: remarkFilter.mode, rfrom: remarkFilter.from, rto: remarkFilter.to },
+      remarkTypes: require('../lib/actions').ACTION_TYPES,
+      remarkQs: RF.query(remarkFilter),
       labels: { STATUS_LABEL: C.STATUS_LABEL, VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
     });
   } catch (err) {

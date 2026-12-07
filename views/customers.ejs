@@ -61,6 +61,31 @@
         <% }); %>
       </select>
     </div>
+    <div>
+      <label><%= _t('Remark') %></label>
+      <select name="remark" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <option value="__none" <%= filters.remark === '__none' ? 'selected' : '' %>><%= _t('No remark yet') %></option>
+        <% remarkTypes.forEach(function (k) { %>
+          <option value="<%= k %>" <%= filters.remark === k ? 'selected' : '' %>><%= _t(k) %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Remark match') %></label>
+      <select name="rmode">
+        <option value="last" <%= filters.rmode === 'last' ? 'selected' : '' %>><%= _t('Latest remark is this') %></option>
+        <option value="ever" <%= filters.rmode === 'ever' ? 'selected' : '' %>><%= _t('Ever had this remark') %></option>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Remark from') %></label>
+      <input type="date" name="rfrom" value="<%= filters.rfrom %>">
+    </div>
+    <div>
+      <label><%= _t('Remark to') %></label>
+      <input type="date" name="rto" value="<%= filters.rto %>">
+    </div>
     <% if (isAdmin) { %>
     <div>
       <label><%= _t('Caller') %></label>
@@ -201,7 +226,7 @@
 
   <div class="card-footer pagination">
     <span class="page-info"><%= _t('Page {page} of {pages}', { page: (page), pages: (pages) }) %></span>
-    <% const qs = 'q=' + encodeURIComponent(filters.q) + '&status=' + filters.status + '&vip=' + filters.vip + '&priority=' + filters.priority + '&caller=' + filters.caller; %>
+    <% const qs = 'q=' + encodeURIComponent(filters.q) + '&status=' + filters.status + '&vip=' + filters.vip + '&priority=' + filters.priority + '&caller=' + filters.caller + remarkQs; %>
     <% if (page > 1) { %><a class="btn btn-sm" href="/customers?<%= qs %>&page=<%= page - 1 %>"><%- icon('left', 14) %> <%= _t('Prev') %></a><% } %>
     <% if (page < pages) { %><a class="btn btn-sm" href="/customers?<%= qs %>&page=<%= page + 1 %>"><%= _t('Next') %> <%- icon('right', 14) %></a><% } %>
   </div>
