@@ -245,6 +245,7 @@ app.listen(PORT, '0.0.0.0', async () => {
     await db.query('SELECT 1');
     // har deploy par schema/settings khud check ho jaayein
     await require('./lib/bootstrap').start();
+    require('./lib/scheduler').start();
     const cfg = await settings.all();
     console.log(`✓ db connected · session ${Math.round(auth.sessionMs() / 3600000)}h · active window ${cfg.active_window_days}d · TZ ${D.APP_TZ}`);
   } catch (err) {
