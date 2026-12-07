@@ -14,6 +14,7 @@ const db = require('../db');
 const auth = require('../auth');
 const D = require('../lib/dates');
 const { ACTION_TYPES } = require('../lib/actions');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -46,6 +47,8 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
     const callers = await db.rows(
       `SELECT id, name, login_id FROM users WHERE is_staff_role(role) ORDER BY name`
     );
+    // VIP-tier customers' remarks are for their own office staff only.
+    const viewer = await V.viewer(req.session.user);
 
     /* ---------------- caller-wise summary ---------------- */
 
@@ -57,6 +60,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
            FROM remark_events
           WHERE action_date BETWEEN $1::date AND $2::date
             AND caller_id IS NOT NULL
+            AND ${V.visibleInline(viewer, 'remark_events.username')}
           GROUP BY caller_id, action_type
        ),
        old AS (
@@ -65,6 +69,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
            FROM followups f
           WHERE f.action_date BETWEEN $1::date AND $2::date
             AND f.created_by IS NOT NULL
+            AND ${V.visibleInline(viewer, 'f.username')}
             AND NOT EXISTS (
               SELECT 1 FROM remark_events e
                WHERE e.caller_id = f.created_by
@@ -111,11 +116,13 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
                f.created_by    AS created_by,
                f.created_at    AS created_at
           FROM followups f
+         WHERE ${V.visibleInline(viewer, 'f.username')}
         UNION ALL
         SELECT NULL, e.id, e.username, e.action_type, e.action_date, e.note, NULL,
                e.caller_id, e.created_at
           FROM remark_events e
-         WHERE NOT EXISTS (
+         WHERE ${V.visibleInline(viewer, 'e.username')}
+           AND NOT EXISTS (
            SELECT 1 FROM followups f2
             WHERE f2.created_by IS NOT DISTINCT FROM e.caller_id
               AND f2.action_date = e.action_date

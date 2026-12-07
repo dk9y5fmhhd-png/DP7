@@ -214,6 +214,37 @@ async function main() {
   check('Removing VIP access closes the page without re-login', (await vs.req('/vip/vip')).status === 403);
   check('  and hides the customers', !(await vs.req('/customers')).text.includes('viptest_own'));
 
+  console.log('--- Office Users: remarks and cadence pages, and the 26-deposit line');
+  const CU = require('../src/lib/customers');
+  const cfg = await CU.thresholds();
+  check('Office Users start above 25 deposits', CU.vipForCount(25, cfg) === 'normal' && CU.vipForCount(26, cfg) === 'vip',
+    `25→${CU.vipForCount(25, cfg)} 26→${CU.vipForCount(26, cfg)}`);
+  check('Premium and High Value lines are unchanged', CU.vipForCount(51, cfg) === 'premium_vip' && CU.vipForCount(101, cfg) === 'high_value_vip');
+  await db.query("UPDATE users SET page_access = '{all,followups,cadence}' WHERE id = $1", [plain.id]);
+  for (const u of ['viptest_own', 'viptest_norm']) {
+    await db.query(
+      `INSERT INTO remark_events (username, action_type, action_date, note, caller_id) VALUES ($1, 'Interested', CURRENT_DATE, 'office-wall', $2)`,
+      [u, plain.id]);
+    await db.query(
+      `INSERT INTO followups (username, action_type, action_date, response, created_by) VALUES ($1, 'Interested', CURRENT_DATE, 'office-wall', $2)`,
+      [u, plain.id]);
+  }
+  await db.query(`UPDATE customers SET next_touch_on = CURRENT_DATE - 10, do_not_contact = FALSE, deposit_count = 30
+                   WHERE username IN ('viptest_other', 'viptest_norm')`);
+  const wide = '/followups?from=2000-01-01&to=2999-12-31';
+  r = await ps.req(wide);
+  check('Remarks Report (staff with the page): normal customer shown', r.status === 200 && r.text.includes('viptest_norm'), String(r.status));
+  check('Remarks Report: VIP customer\'s remarks hidden', !r.text.includes('viptest_own'));
+  r = await sa.req(wide);
+  check('Remarks Report: Super Admin sees both', r.text.includes('viptest_norm') && r.text.includes('viptest_own'));
+  r = await ps.req('/cadence');
+  check('Cadence (staff with the page): overdue VIP customer hidden', r.status === 200 && !r.text.includes('viptest_other'), String(r.status));
+  check('Cadence: overdue normal customer shown', r.text.includes('viptest_norm'));
+  r = await sa.req('/cadence');
+  check('Cadence: Super Admin sees the VIP customer', r.text.includes('viptest_other'));
+  await db.query("DELETE FROM remark_events WHERE note = 'office-wall'");
+  await db.query("DELETE FROM followups WHERE response = 'office-wall'");
+
   await cleanup();
   const failed = results.filter((ok) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);

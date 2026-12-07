@@ -79,10 +79,17 @@ async function main() {
   const c1 = await db.row("SELECT * FROM customers WHERE username='SumTest01'");
   check('summary row se count 25', c1 && c1.deposit_count === 25, c1 ? String(c1.deposit_count) : 'none');
   check('total amount 30000', c1 && Number(c1.deposit_amount) === 30000, c1 ? String(c1.deposit_amount) : 'none');
-  check('25 → VIP', c1 && c1.vip_category === 'vip', c1 ? c1.vip_category : 'none');
+  check('25 → still normal (VIP needs more than 25)', c1 && c1.vip_category === 'normal', c1 ? c1.vip_category : 'none');
 
   const raw = await db.row("SELECT txn_count FROM deposits WHERE username='SumTest01'");
   check('txn_count DB me 25', raw && raw.txn_count === 25, raw ? String(raw.txn_count) : 'none');
+
+  await uploadRows(token, [
+    ['username', 'transaction id', 'deposit date', 'amount', 'status', 'deposit count'],
+    ['SumTest26', '', '2026-04-30', 30000, 'successful', 26],
+  ], false);
+  const cSix = await db.row("SELECT * FROM customers WHERE username='SumTest26'");
+  check('26 → VIP (Office User)', cSix && cSix.deposit_count === 26 && cSix.vip_category === 'vip', cSix ? cSix.vip_category : 'none');
 
   /* ---- 2. count 1 hi ho to normal (amount bada hone se VIP nahi) ---- */
   await uploadRows(token, [
@@ -109,7 +116,7 @@ async function main() {
     ['SumTest04', '', '2026-04-30', 20000, 'successful', 23],
   ], false);
   const c4 = await db.row("SELECT * FROM customers WHERE username='SumTest04'");
-  check('mix: 2 rows + 23 = 25 → VIP', c4 && c4.deposit_count === 25 && c4.vip_category === 'vip',
+  check('mix: 2 rows + 23 = 25 → normal', c4 && c4.deposit_count === 25 && c4.vip_category === 'normal',
     c4 ? `${c4.deposit_count} / ${c4.vip_category}` : 'none');
   check('mix total = 21200', c4 && Number(c4.deposit_amount) === 21200, c4 ? String(c4.deposit_amount) : 'none');
 

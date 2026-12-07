@@ -114,7 +114,10 @@ async function main() {
     ['CntTest02', 'VIP102', D, 100, 'successful'],
   ], false);
   const vip25 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
-  check('25 deposits → VIP', vip25 && vip25.vip_category === 'vip', vip25 ? `${vip25.deposit_count} / ${vip25.vip_category}` : 'none');
+  check('25 deposits → still normal (Office Users need MORE than 25)', vip25 && vip25.deposit_count === 25 && vip25.vip_category === 'normal', vip25 ? `${vip25.deposit_count} / ${vip25.vip_category}` : 'none');
+  await uploadDeposits(token, [['CntTest02', 'VIP103', D2, 100, 'successful']], false);
+  const vip26 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
+  check('26 deposits → VIP (Office User)', vip26 && vip26.deposit_count === 26 && vip26.vip_category === 'vip', vip26 ? `${vip26.deposit_count} / ${vip26.vip_category}` : 'none');
 
   /* ---- 4. failed deposit count me nahi ---- */
   await uploadDeposits(token, [

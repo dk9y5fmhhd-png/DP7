@@ -7,6 +7,7 @@ const express = require('express');
 const db = require('../db');
 const auth = require('../auth');
 const CAD = require('../lib/cadence');
+const V = require('../lib/vip-access');
 
 const router = express.Router();
 
@@ -55,6 +56,7 @@ router.get('/', async (req, res, next) => {
     totals.daysToFinish = totals.target ? Math.ceil(totals.stale / totals.target) : null;
     totals.coverage = totals.assigned ? Math.round((totals.covered / totals.assigned) * 100) : 0;
 
+    const viewer = await V.viewer(req.session.user);
     // Overdue cadence — jinka touch date nikal gaya
     const worst = await db.rows(
       `SELECT b.username, b.cadence_tier, b.next_touch_on::text AS next_touch_on,
@@ -63,6 +65,7 @@ router.get('/', async (req, res, next) => {
          FROM customer_board b
          LEFT JOIN users u ON u.id = b.assigned_to
         WHERE b.do_not_contact = FALSE
+          AND ${V.visibleInline(viewer, 'b.username')}
           AND b.next_touch_on IS NOT NULL
           AND b.next_touch_on < CURRENT_DATE - 3
           AND b.deposit_count >= 2

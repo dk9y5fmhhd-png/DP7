@@ -28,7 +28,7 @@ const DEFAULT_SETTINGS = {
   // retention CRM (spec) — 7-din rule, VIP by count, priority
   inactive_days: 7,
   recent_inactive_days: 14,
-  vip_min_count: 25,
+  vip_min_count: 26,
   vip_premium_count: 51,
   vip_high_count: 101,
 };
@@ -62,6 +62,7 @@ async function main() {
     ['schema-v5.6.sql', 'schema v5.6 (more than one role per person)'],
     ['schema-v5.7.sql', 'schema v5.7 (permissions per page action)'],
     ['schema-v5.8.sql', 'schema v5.8 (dashboard sections)'],
+    ['schema-v5.9.sql', 'schema v5.9 (Office Users start at 26 deposits)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

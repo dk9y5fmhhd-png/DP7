@@ -56,7 +56,7 @@ router.post('/retention', async (req, res, next) => {
     const cfg = {
       inactive_days: Math.round(num(req.body.inactive_days, 7, 1, 90)),
       recent_inactive_days: Math.round(num(req.body.recent_inactive_days, 14, 1, 180)),
-      vip_min_count: Math.round(num(req.body.vip_min_count, 25, 1, 1000)),
+      vip_min_count: Math.round(num(req.body.vip_min_count, 26, 1, 1000)),
       vip_premium_count: Math.round(num(req.body.vip_premium_count, 51, 2, 2000)),
       vip_high_count: Math.round(num(req.body.vip_high_count, 101, 3, 5000)),
     };

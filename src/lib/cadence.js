@@ -31,7 +31,7 @@ const TIERS = {
 const ORDER = ['N', 'A', 'B', 'C', 'D'];
 
 const DORMANT_DAYS = 60; // isse purana = tier C
-const HIGH_VALUE_COUNT = 25; // itne deposit = high value
+const HIGH_VALUE_COUNT = 26; // itne deposit = high value
 
 // SQL expression — tier nikaalne ka ek hi source of truth
 // N = ID bana par ek bhi deposit nahi. Sirf 30 din tak — uske baad C (dormant).

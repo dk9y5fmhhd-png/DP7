@@ -22,7 +22,7 @@ const DEFAULT_SETTINGS = {
   // ---- retention CRM (spec) ----
   inactive_days: 7,
   recent_inactive_days: 14,
-  vip_min_count: 25,
+  vip_min_count: 26, // Office Users: MORE than 25 successful deposits
   vip_premium_count: 51,
   vip_high_count: 101,
   // ---- login approval (Settings → Security) ----
