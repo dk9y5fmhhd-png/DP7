@@ -32,7 +32,7 @@
   <form method="get" action="/customers" class="filter-bar">
     <div style="flex:1 1 200px">
       <label><%= _t('Search') %></label>
-      <input type="search" name="q" value="<%= filters.q %>" placeholder="<%= _t('username or mobile…') %>" style="width:100%">
+      <input type="search" name="q" value="<%= filters.q %>" placeholder="<%= isAdmin ? _t('username or mobile…') : _t('username…') %>" style="width:100%">
     </div>
     <div>
       <label><%= _t('Status') %></label>

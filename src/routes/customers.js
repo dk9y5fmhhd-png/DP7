@@ -64,7 +64,11 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
     if (remarkSql) conds.push(remarkSql);
     if (q) {
       params.push(`%${q.toLowerCase()}%`);
-      conds.push(`(LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`);
+      // Numbers are masked for callers; searching by digits would give a
+      // number away one digit at a time. Only "see all" accounts may.
+      conds.push(admin
+        ? `(LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`
+        : `LOWER(b.username) LIKE $${params.length}`);
     }
     const where = conds.join(' AND ');
 
