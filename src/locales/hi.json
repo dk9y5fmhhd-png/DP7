@@ -1867,5 +1867,19 @@
   "Remark from": "रिमार्क की तारीख से",
   "Remark to": "रिमार्क की तारीख तक",
   "Latest remark is this": "आख़िरी रिमार्क यही है",
-  "Ever had this remark": "कभी यह रिमार्क लगा"
+  "Ever had this remark": "कभी यह रिमार्क लगा",
+  "Calling Report": "कॉलिंग रिपोर्ट",
+  "Customer Calling Report": "ग्राहक कॉलिंग रिपोर्ट",
+  "Customer Calling Report (regular customers only, no VIP)": "ग्राहक कॉलिंग रिपोर्ट (सिर्फ़ सामान्य ग्राहक, VIP नहीं)",
+  "Customer-wise": "ग्राहक-वार",
+  "Remark-wise": "रिमार्क-वार",
+  "How the callers work on regular customers. Office Users are never included, and mobile numbers are always masked.": "कॉलर सामान्य ग्राहकों पर कैसे काम कर रहे हैं। ऑफ़िस यूज़र कभी शामिल नहीं होते और मोबाइल नंबर हमेशा छिपे रहते हैं।",
+  "New ID": "नई ID",
+  "No customers match.": "कोई ग्राहक नहीं मिला।",
+  "No remarks in these dates.": "इन तारीख़ों में कोई रिमार्क नहीं।",
+  "Staff Activity (office staff calls and login times)": "स्टाफ़ गतिविधि (ऑफ़िस स्टाफ़ की कॉल और लॉगिन समय)",
+  "Total callers": "कुल कॉलर",
+  "Total calls": "कुल कॉल",
+  "in the dates above": "ऊपर की तारीख़ों में",
+  "username…": "यूज़रनेम…"
 }

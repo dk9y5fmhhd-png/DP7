@@ -1,8 +1,12 @@
 'use strict';
 
-// Staff Activity — the HR report. TODAY ONLY.
+// Two reports live here:
+//   /hr        Customer Calling Report — what HR sees (regular customers only,
+//              see lib/hr-report.js).
+//   /hr/staff  Staff Activity — the office employees' own calls and login
+//              times, TODAY ONLY. Not given to HR.
 //
-// What HR sees, per office employee, for today:
+// Staff Activity, per office employee, for today:
 //   - calls made (and how many connected, total talk time)
 //   - call remarks given, by type
 //   - login and logout times
@@ -14,10 +18,12 @@ const express = require('express');
 const db = require('../db');
 const auth = require('../auth');
 const D = require('../lib/dates');
+const H = require('../lib/hr-report');
+const RF = require('../lib/remark-filter');
+const { ACTION_TYPES } = require('../lib/actions');
 
 const router = express.Router();
 
-router.use(auth.requireHr);
 
 // Office employees: ordinary staff accounts. Super Admins and HR are not
 // measured here.
@@ -87,7 +93,28 @@ function minutes(sec) {
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
 }
 
-router.get('/', async (req, res, next) => {
+router.get('/', auth.requireHr, async (req, res, next) => {
+  try {
+    const r = H.range(req.query);
+    const filter = RF.read(req.query);
+    const report = await H.summary(r);
+    const list = await H.customerList(r, filter, req.query);
+    const callers = report.callers.map((c) => ({ id: c.id, name: c.name }));
+    await auth.audit(req, 'hr_report_view', `calling ${r.from}..${r.to}`);
+    res.render('hr_report', {
+      title: 'Calling Report',
+      page: 'hr_report',
+      range: r, report, list, callers, filter,
+      remarkTypes: ACTION_TYPES,
+      remarkQs: RF.query(filter),
+      statuses: H.STATUSES,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/staff', auth.requirePerm('hr_staff'), async (req, res, next) => {
   try {
     // Always today — a date in the address is ignored.
     const date = D.todayISO();
@@ -102,10 +129,10 @@ router.get('/', async (req, res, next) => {
       remarks: a.remarks + s.remarks,
     }), { staff: 0, loggedIn: 0, calls: 0, connected: 0, talk_sec: 0, remarks: 0 });
 
-    await auth.audit(req, 'hr_report_view', `date=${date}`);
-    res.render('hr_report', {
+    await auth.audit(req, 'hr_staff_view', `date=${date}`);
+    res.render('hr_staff', {
       title: 'Staff Activity',
-      page: 'hr_report',
+      page: 'hr_staff',
       date,
       staff,
       totals,

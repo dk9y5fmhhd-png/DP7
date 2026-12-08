@@ -73,6 +73,7 @@ const RULES = [
   ['GET', '/reports/monthly', 'monthly_report'],
 
   ['GET', '/hr', 'hr_report'],
+  ['GET', '/hr/staff', 'hr_staff'],
 
   ['GET', '/whatsapp/numbers', 'wa_numbers'],
   ['POST', '/whatsapp/numbers', 'wa_numbers.add'],

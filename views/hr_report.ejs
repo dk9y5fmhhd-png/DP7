@@ -2,49 +2,78 @@
 
 <div class="page-head">
   <div class="titles">
-    <h1><%= _t('Staff Activity') %> — <%= _t('Today') %></h1>
+    <h1><%= _t('Customer Calling Report') %></h1>
     <div class="sub">
-      <%= _t('Calls made by each staff member, their call remarks, and login and logout times — today only.') %>
+      <%= _t('How the callers work on regular customers. Office Users are never included, and mobile numbers are always masked.') %>
     </div>
   </div>
   <div class="chips">
-    <span class="chip"><%- icon('day', 13) %> <%= helpers.prettyDateLong(date) %></span>
+    <span class="chip"><%- icon('day', 13) %> <%= helpers.prettyDateLong(range.from) %><% if (range.to !== range.from) { %> → <%= helpers.prettyDateLong(range.to) %><% } %></span>
   </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/hr" class="filter-bar">
+    <div>
+      <label><%= _t('From') %></label>
+      <input type="date" name="from" value="<%= range.from %>">
+    </div>
+    <div>
+      <label><%= _t('To') %></label>
+      <input type="date" name="to" value="<%= range.to %>">
+    </div>
+    <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button></div>
+    <div><a href="/hr" class="btn btn-outline"><%- icon('refresh', 15) %> <%= _t('Today') %></a></div>
+  </form>
 </div>
 
 <div class="stat-grid">
   <div class="stat">
-    <div class="label"><%= _t('Logged in today') %></div>
-    <div class="value"><%= totals.loggedIn %><span class="muted" style="font-size:15px"> / <%= totals.staff %></span></div>
-    <div class="hint"><%= _t('staff members') %></div>
+    <div class="label"><%= _t('Total callers') %></div>
+    <div class="value"><%= report.totals.callers %></div>
   </div>
   <div class="stat">
-    <div class="label"><%= _t('Calls made') %></div>
-    <div class="value"><%= totals.calls.toLocaleString('en-IN') %></div>
-    <div class="hint"><%= _t('{n} connected', { n: totals.connected.toLocaleString('en-IN') }) %> · <%= minutes(totals.talk_sec) %></div>
+    <div class="label"><%= _t('Total calls') %></div>
+    <div class="value"><%= report.totals.calls.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('{n} connected', { n: report.totals.connected.toLocaleString('en-IN') }) %></div>
   </div>
   <div class="stat">
     <div class="label"><%= _t('Call remarks') %></div>
-    <div class="value"><%= totals.remarks.toLocaleString('en-IN') %></div>
-    <div class="hint"><%= _t('all staff together') %></div>
+    <div class="value"><%= report.totals.remarks.toLocaleString('en-IN') %></div>
+  </div>
+  <div class="stat ok">
+    <div class="label"><%= _t('Active') %></div>
+    <div class="value"><%= report.status.active.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('deposit within 7 days') %></div>
+  </div>
+  <div class="stat bad">
+    <div class="label"><%= _t('Inactive') %></div>
+    <div class="value"><%= report.status.inactive.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('more than 7 days') %></div>
+  </div>
+  <div class="stat warn">
+    <div class="label"><%= _t('Reactivated') %></div>
+    <div class="value"><%= report.status.reactivated.toLocaleString('en-IN') %></div>
+    <div class="hint"><%= _t('returned') %></div>
+  </div>
+  <div class="stat">
+    <div class="label"><%= _t('New ID') %></div>
+    <div class="value"><%= report.status.new.toLocaleString('en-IN') %></div>
   </div>
 </div>
 
 <div class="card">
   <div class="card-header">
-    <h3><%- icon('users', 15) %> <%= _t('Staff member-wise') %></h3>
+    <h3><%- icon('users', 15) %> <%= _t('Caller-wise') %></h3>
     <span class="muted tiny" style="margin-left:auto"><%= _t('most calls first') %></span>
   </div>
   <div class="table-wrapper">
     <table>
       <thead>
         <tr>
-          <th><%= _t('Staff member') %></th>
-          <th><%= _t('Login') %></th>
-          <th><%= _t('Logout') %></th>
+          <th><%= _t('Caller') %></th>
           <th class="right"><%= _t('Calls') %></th>
           <th class="right"><%= _t('Connected') %></th>
-          <th class="right"><%= _t('Talk time') %></th>
           <th class="right"><%= _t('Remarks') %></th>
           <th class="right"><%= _t('Interested') %></th>
           <th class="right"><%= _t('Will deposit') %></th>
@@ -54,29 +83,17 @@
         </tr>
       </thead>
       <tbody>
-        <% if (!staff.length) { %>
-          <tr><td colspan="12"><div class="empty">
-            <span class="big">—</span><%= _t('No staff accounts yet.') %>
-          </div></td></tr>
+        <% if (!report.callers.length) { %>
+          <tr><td colspan="9"><div class="empty"><span class="big">—</span><%= _t('No callers yet.') %></div></td></tr>
         <% } %>
-        <% staff.forEach(function (s) { %>
+        <% report.callers.forEach(function (s) { %>
           <tr>
             <td class="who">
               <strong><%= s.name %></strong>
               <div class="muted tiny"><%= s.login_id %> · <%= s.team === 'acquisition' ? _t('Acquisition') : _t('Retention') %></div>
             </td>
-            <td class="num nowrap">
-              <% if (s.login_at) { %><%= s.login_at %><% if (s.logins > 1) { %> <span class="muted tiny" title="<%= _t('times logged in today') %>">×<%= s.logins %></span><% } %>
-              <% } else { %><span class="badge badge-neutral"><%= _t('Not logged in') %></span><% } %>
-            </td>
-            <td class="num nowrap">
-              <% if (!s.login_at) { %><span class="muted">—</span>
-              <% } else if (s.signed_in) { %><span class="badge badge-success"><%= _t('Still logged in') %></span><% if (s.logout_at) { %> <span class="muted tiny"><%= _t('last out {t}', { t: s.logout_at }) %></span><% } %>
-              <% } else { %><%= s.logout_at %><% } %>
-            </td>
             <td class="right num"><strong><%= s.calls %></strong></td>
             <td class="right num"><%= s.connected %></td>
-            <td class="right num"><%= minutes(s.talk_sec) %></td>
             <td class="right num"><strong><%= s.remarks %></strong></td>
             <td class="right num muted"><%= s.interested %></td>
             <td class="right num muted"><%= s.will_dep %></td>
@@ -88,8 +105,132 @@
       </tbody>
     </table>
   </div>
-  <div class="card-footer muted tiny">
-    <%= _t('Logout is the time the staff member pressed Sign out. If they closed the browser instead, it shows "Still logged in" until the session ends.') %>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('list', 15) %> <%= _t('Remark-wise') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('in the dates above') %></span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Remark') %></th>
+          <th class="right"><%= _t('Remarks') %></th>
+          <th class="right"><%= _t('Customers') %></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!report.byRemark.length) { %>
+          <tr><td colspan="4"><div class="empty"><span class="big">—</span><%= _t('No remarks in these dates.') %></div></td></tr>
+        <% } %>
+        <% report.byRemark.forEach(function (r) { %>
+          <tr>
+            <td><%= _t(r.action_type) %></td>
+            <td class="right num"><strong><%= r.remarks %></strong></td>
+            <td class="right num"><%= r.customers %></td>
+            <td class="right"><a class="btn btn-sm" href="/hr?from=<%= range.from %>&to=<%= range.to %>&remark=<%= encodeURIComponent(r.action_type) %>&rmode=ever&rfrom=<%= range.from %>&rto=<%= range.to %>#customers"><%= _t('Customers') %></a></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card" id="customers">
+  <div class="card-header">
+    <h3><%- icon('team', 15) %> <%= _t('Customer-wise') %></h3>
+    <span class="badge badge-neutral" style="margin-left:auto"><%= _t('{total} records', { total: list.count.toLocaleString('en-IN') }) %></span>
+  </div>
+  <form method="get" action="/hr" class="filter-bar">
+    <input type="hidden" name="from" value="<%= range.from %>">
+    <input type="hidden" name="to" value="<%= range.to %>">
+    <div style="flex:1 1 200px">
+      <label><%= _t('Search') %></label>
+      <input type="search" name="q" value="<%= list.q %>" placeholder="<%= _t('username…') %>" style="width:100%">
+    </div>
+    <div>
+      <label><%= _t('Status') %></label>
+      <select name="status" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <% statuses.forEach(function (k) { %>
+          <option value="<%= k %>" <%= list.status === k ? 'selected' : '' %>><%= k === 'new' ? _t('New ID') : _t(k.charAt(0).toUpperCase() + k.slice(1)) %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Caller') %></label>
+      <select name="caller" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <% callers.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= list.caller === c.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Remark') %></label>
+      <select name="remark" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <option value="__none" <%= filter.remark === '__none' ? 'selected' : '' %>><%= _t('No remark yet') %></option>
+        <% remarkTypes.forEach(function (k) { %>
+          <option value="<%= k %>" <%= filter.remark === k ? 'selected' : '' %>><%= _t(k) %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Remark match') %></label>
+      <select name="rmode">
+        <option value="last" <%= filter.mode === 'last' ? 'selected' : '' %>><%= _t('Latest remark is this') %></option>
+        <option value="ever" <%= filter.mode === 'ever' ? 'selected' : '' %>><%= _t('Ever had this remark') %></option>
+      </select>
+    </div>
+    <div>
+      <label><%= _t('Remark from') %></label>
+      <input type="date" name="rfrom" value="<%= filter.from %>">
+    </div>
+    <div>
+      <label><%= _t('Remark to') %></label>
+      <input type="date" name="rto" value="<%= filter.to %>">
+    </div>
+    <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button></div>
+    <div><a href="/hr?from=<%= range.from %>&to=<%= range.to %>" class="btn btn-outline"><%- icon('refresh', 15) %> <%= _t('Reset') %></a></div>
+  </form>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Customer') %></th>
+          <th><%= _t('Mobile') %></th>
+          <th><%= _t('Status') %></th>
+          <th><%= _t('Caller') %></th>
+          <th class="right"><%= _t('Calls') %></th>
+          <th><%= _t('Last remark') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!list.rows.length) { %>
+          <tr><td colspan="6"><div class="empty"><span class="big">—</span><%= _t('No customers match.') %></div></td></tr>
+        <% } %>
+        <% list.rows.forEach(function (r) { %>
+          <tr>
+            <td><strong><%= r.username %></strong></td>
+            <td class="num nowrap"><%= r.mobile_shown %></td>
+            <td><%= r.status === 'new' ? _t('New ID') : _t(r.status.charAt(0).toUpperCase() + r.status.slice(1)) %></td>
+            <td><%= r.caller_name || '—' %></td>
+            <td class="right num"><%= r.calls %></td>
+            <td class="muted tiny"><% if (r.last_remark) { %><%= _t(r.last_remark) %> · <%= r.last_remark_on %><% } else { %>—<% } %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer pagination">
+    <span class="page-info"><%= _t('Page {page} of {pages}', { page: list.page, pages: list.pages }) %></span>
+    <% const qs = 'from=' + range.from + '&to=' + range.to + '&q=' + encodeURIComponent(list.q) + '&status=' + list.status + '&caller=' + (list.caller || '') + remarkQs; %>
+    <% if (list.page > 1) { %><a class="btn btn-sm" href="/hr?<%= qs %>&page=<%= list.page - 1 %>#customers"><%- icon('left', 14) %> <%= _t('Prev') %></a><% } %>
+    <% if (list.page < list.pages) { %><a class="btn btn-sm" href="/hr?<%= qs %>&page=<%= list.page + 1 %>#customers"><%= _t('Next') %> <%- icon('right', 14) %></a><% } %>
   </div>
 </div>
 

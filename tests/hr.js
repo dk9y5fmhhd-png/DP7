@@ -97,7 +97,7 @@ async function main() {
   const st2 = csrf((await st.req('/calling/my')).text);
   await st.post('/logout', {}, st2);
 
-  r = await sa.req('/hr');
+  r = await sa.req('/hr/staff');
   check('Super Admin can open Staff Activity', r.status === 200);
   const row = (r.text.split('T HR Staff')[1] || '').split('</tr>')[0];
   const times = row.match(/\b\d{2}:\d{2}\b/g) || [];
@@ -105,23 +105,21 @@ async function main() {
 
   console.log('--- HR session');
   const h = await login('t_hr', 'test1234');
-  check('HR signs in and lands on Staff Activity', h.status === 302 && h.location === '/hr', `${h.status} ${h.location}`);
+  check('HR signs in and lands on the Calling Report', h.status === 302 && h.location === '/hr', `${h.status} ${h.location}`);
   r = await h.req('/hr');
-  check('Staff Activity opens', r.status === 200);
-  check('  shows the employee and their calls', r.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(r.text));
-  check('  shows no customer usernames', !r.text.includes('hrtest_cust'));
-  check('  menu has only Staff Activity, WhatsApp numbers, WhatsApp history, Login Approvals and Security',
+  check('Calling Report opens', r.status === 200);
+  check('  shows the caller and their calls', r.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(r.text));
+  check('  shows no login/logout times or talk time', !/Talk time|Still logged in|Not logged in|Logout/.test(r.text));
+  check('  menu has only Calling Report, WhatsApp numbers, WhatsApp history, Login Approvals and Security',
     [...r.text.matchAll(/class="nav-item[^"]*" href="([^"]+)"/g)].map((m) => m[1]).join(' ') === '/hr /whatsapp/numbers /whatsapp/history /approvals /security');
-  check('  no date picker or earlier days', !/name="d"|Previous day|last 7 days/i.test(r.text));
-  const old = await h.req('/hr?d=2026-01-05');
-  check('  an earlier date in the address still shows today',
-    old.status === 200 && old.text.includes('T HR Staff') && /<strong>2<\/strong>/.test(old.text));
-  check('Home sends HR to Staff Activity', (await h.req('/')).location === '/hr');
+  const old = await h.req('/hr?from=2026-01-05&to=2026-01-05');
+  check('  an earlier day shows that day (no calls then)', old.status === 200 && !/<strong>2<\/strong>/.test(old.text.split('Caller-wise')[1] || ''));
+  check('Home sends HR to the Calling Report', (await h.req('/')).location === '/hr');
   check('Security page opens', (await h.req('/security')).status === 200);
 
   const closed = ['/customers', '/customers/hrtest_cust', '/calling', '/calling/my', '/calls', '/new-clients',
     '/vip/vip', '/whatsapp', '/whatsapp/templates', '/upload', '/add-data', '/reports', '/reports/level', '/reports/weekly',
-    '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup',
+    '/hr/staff', '/followups', '/daily', '/assign', '/callers', '/users', '/settings', '/backup',
     '/HR/../customers', '//customers', '/hrx'];
   const open = [];
   for (const p of closed) {
