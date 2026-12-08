@@ -74,6 +74,10 @@ const RULES = [
 
   ['GET', '/hr', 'hr_report'],
   ['GET', '/hr/staff', 'hr_staff'],
+  ['GET', '/hr/telecmi', 'hr_telecmi'],
+  ['POST', '/hr/telecmi/test', 'hr_telecmi'],
+  ['POST', '/hr/telecmi/:id', 'hr_telecmi'],
+  ['POST', '/hr/telecmi/:id/remove', 'hr_telecmi'],
 
   ['GET', '/whatsapp/numbers', 'wa_numbers'],
   ['POST', '/whatsapp/numbers', 'wa_numbers.add'],

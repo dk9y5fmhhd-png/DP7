@@ -34,6 +34,7 @@ const PAGES = [
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
   { key: 'hr_report', label: 'Calling Report', url: '/hr', icon: 'users', group: 'hr', hrOnly: true },
+  { key: 'hr_telecmi', label: 'TeleCMI IDs', url: '/hr/telecmi', icon: 'phone', group: 'hr', hrOnly: true },
   { key: 'hr_staff', label: 'Staff Activity', url: '/hr/staff', icon: 'users', group: 'hr', hrOnly: true },
   { key: 'wa_numbers', label: 'WhatsApp numbers', url: '/whatsapp/numbers', icon: 'whatsapp', group: 'hr', hrOnly: true },
   { key: 'wa_history', label: 'WhatsApp history', url: '/whatsapp/history', icon: 'list', group: 'hr', hrOnly: true },

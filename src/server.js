@@ -183,6 +183,7 @@ app.use('/', require('./routes/language'));
 app.use('/', require('./routes/auth'));
 app.use('/', require('./routes/dashboard'));
 app.use('/daily', require('./routes/daily'));
+app.use('/hr/telecmi', require('./routes/hr-telecmi'));
 app.use('/hr', require('./routes/hr'));
 app.use('/notifications', require('./routes/notifications').router);
 app.use('/assign', require('./routes/assign'));

@@ -1881,5 +1881,12 @@
   "Total callers": "कुल कॉलर",
   "Total calls": "कुल कॉल",
   "in the dates above": "ऊपर की तारीख़ों में",
-  "username…": "यूज़रनेम…"
+  "username…": "यूज़रनेम…",
+  "Enter the TeleCMI agent ID (use Remove to clear it).": "TeleCMI एजेंट ID डालें (हटाने के लिए 'हटाएँ' दबाएँ)।",
+  "If a caller cannot make calls, remove their TeleCMI ID, add it again and save. Nothing else about a caller can be changed here.": "अगर कोई कॉलर कॉल नहीं कर पा रहा, तो उसकी TeleCMI ID हटाएँ, दोबारा जोड़ें और सेव करें। यहाँ कॉलर की और कोई जानकारी नहीं बदली जा सकती।",
+  "Remove the TeleCMI ID of {name}? They cannot call until a new one is added.": "{name} की TeleCMI ID हटाएँ? नई ID जुड़ने तक वे कॉल नहीं कर पाएँगे।",
+  "TeleCMI ID removed.": "TeleCMI ID हटा दी गई।",
+  "TeleCMI IDs": "TeleCMI ID",
+  "TeleCMI IDs (add, update or remove a caller's ID only)": "TeleCMI ID (सिर्फ़ कॉलर की ID जोड़ना, बदलना या हटाना)",
+  "Update": "अपडेट"
 }

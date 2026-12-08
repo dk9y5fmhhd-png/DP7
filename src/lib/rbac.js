@@ -97,6 +97,7 @@ const MODULES = [
   ] },
   { key: 'hr', label: 'HR', pages: [
     { key: 'hr_report', label: 'Customer Calling Report (regular customers only, no VIP)', actions: [] },
+    { key: 'hr_telecmi', label: 'TeleCMI IDs (add, update or remove a caller\'s ID only)', actions: [] },
     { key: 'hr_staff', label: 'Staff Activity (office staff calls and login times)', actions: [] },
     { key: 'wa_numbers', label: 'WhatsApp numbers', actions: [
       A('wa_numbers.add', 'Add a number', { col: 'add', short: 'Number', needs: ['wa_numbers'] }),
