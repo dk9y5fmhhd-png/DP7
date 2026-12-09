@@ -66,7 +66,10 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
     else if (v.admin && caller) { params.push(Number(caller)); conds.push(`b.assigned_to = $${params.length}`); }
     if (q) {
       params.push(`%${q.toLowerCase()}%`);
-      conds.push(`(LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`);
+      // Callers never get the number, not even through a search by digits.
+      conds.push(v.admin
+        ? `(LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`
+        : `LOWER(b.username) LIKE $${params.length}`);
     }
     const where = conds.join(' AND ');
 

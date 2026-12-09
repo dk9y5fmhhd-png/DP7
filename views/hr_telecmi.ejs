@@ -1,0 +1,85 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%= _t('TeleCMI IDs') %></h1>
+    <div class="sub"><%= _t('If a caller cannot make calls, remove their TeleCMI ID, add it again and save. Nothing else about a caller can be changed here.') %></div>
+  </div>
+</div>
+
+<% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'danger' : 'success' %>"><%= _tm(flash.message) %></div><% } %>
+
+<div class="card">
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Name') %></th>
+          <th><%= _t('Login ID') %></th>
+          <th><%= _t('TeleCMI agent ID') %></th>
+          <th class="right"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!users.length) { %>
+          <tr><td colspan="4"><div class="empty"><span class="big">—</span><%= _t('No callers yet.') %></div></td></tr>
+        <% } %>
+        <% users.forEach(function (u) { %>
+          <tr>
+            <td><strong><%= u.name %></strong></td>
+            <td class="muted"><%= u.login_id %></td>
+            <td class="tiny">
+              <% if (!u.telecmi_agent_id) { %>
+                <span class="muted"><%= _t('Not set') %></span>
+              <% } else {
+                   const appId = (u.telecmi_agent_id.match(/_(\d+)$/) || [])[1];
+                   const account = appId ? telecmiAccounts.find((a) => a.app_id === appId) : telecmiAccounts.find((a) => a.is_active);
+                   const shared = users.filter((o) => o.id !== u.id && o.telecmi_agent_id === u.telecmi_agent_id).map((o) => o.name); %>
+                <code><%= u.telecmi_agent_id %></code>
+                <% if (!account) { %><div style="color:var(--danger)"><%= appId ? _t('No account for app {id}', { id: appId }) : _t('No active TeleCMI account') %></div>
+                <% } else if (!account.is_active) { %><div style="color:var(--danger)"><%= _t('{name} is off', { name: account.label }) %></div>
+                <% } else { %><div class="muted"><%= account.label %></div><% } %>
+                <% if (shared.length) { %><div style="color:var(--warn)"><%= _t('Same ID as {names}', { names: shared.join(', ') }) %></div><% } %>
+              <% } %>
+            </td>
+            <td class="right nowrap">
+              <button type="button" class="btn btn-sm btn-primary" onclick="document.getElementById('agentUser<%= u.id %>').showModal()"><%= u.telecmi_agent_id ? _t('Update') : _t('Add') %></button>
+              <% if (u.telecmi_agent_id) { %>
+              <form method="post" action="/hr/telecmi/<%= u.id %>/remove" style="display:inline"
+                    data-confirm="<%= _t('Remove the TeleCMI ID of {name}? They cannot call until a new one is added.', { name: u.name }) %>">
+                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-danger"><%= _t('Remove') %></button>
+              </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% users.forEach(function (u) { %>
+  <dialog id="agentUser<%= u.id %>">
+    <form method="post" action="/hr/telecmi/<%= u.id %>">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="dialog-head">
+        <h3><%= _t('TeleCMI ID for {name}', { name: u.name }) %></h3>
+        <button type="button" class="close-x" onclick="document.getElementById('agentUser<%= u.id %>').close()">&times;</button>
+      </div>
+      <div class="dialog-body"><%- include('partials/telecmi_fields', { u: u }) %></div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" onclick="document.getElementById('agentUser<%= u.id %>').close()"><%= _t('Cancel') %></button>
+        <button type="submit" class="btn btn-primary"><%= _t('Save') %></button>
+      </div>
+    </form>
+  </dialog>
+<% }); %>
+
+<script type="application/json" id="telecmiDirectory"><%- JSON.stringify({
+  testUrl: '/hr/telecmi/test',
+  accounts: telecmiAccounts,
+  users: users.filter((u) => u.telecmi_agent_id).map((u) => ({ id: u.id, name: u.name, agent: u.telecmi_agent_id })),
+  text: { noApp: _t('No account for app {id}'), off: _t('{name} is off'), shared: _t('Same ID as {names}'), uses: _t('Calls with {name}'), testing: _t('Testing…'), failed: _t('Could not check. Retrying…') },
+}).replace(/</g, '\\u003c') %></script>
+<%- include('partials/foot') %>

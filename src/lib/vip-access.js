@@ -57,6 +57,21 @@ function visibleSql(v, usernameCol, params) {
 }
 
 /**
+ * Same rule as visibleSql, with no placeholders: the viewer's id (an integer
+ * read from the database) and the fixed tier names are written into the text.
+ * For SQL that is reused with different parameter lists.
+ */
+function visibleInline(v, usernameCol) {
+  if (v.admin) return 'TRUE';
+  const cats = v.categories.filter((c) => TIERS.some((t) => t.category === c)).map((c) => `'${c}'`).join(',') || "''";
+  return `NOT EXISTS (
+    SELECT 1 FROM customers hv
+     WHERE LOWER(hv.username) = LOWER(${usernameCol})
+       AND hv.vip_category <> 'normal'
+       AND NOT (hv.vip_category IN (${cats}) AND hv.assigned_to IS NOT DISTINCT FROM ${Number(v.id) || 0}))`;
+}
+
+/**
  * For lists already limited to "assigned to me" (`meParam` is that user's id
  * placeholder): drop VIP-tier customers whose tier the account lacks.
  * Needs no extra parameters.
@@ -156,4 +171,4 @@ async function autoAssign() {
   return { moved, byTier };
 }
 
-module.exports = { autoAssign, TIERS, TIER_KEYS, bySlug, viewer, visibleSql, ownedVisibleSql, assignableSql, hiddenNames, canSee };
+module.exports = { autoAssign, TIERS, TIER_KEYS, bySlug, viewer, visibleSql, visibleInline, ownedVisibleSql, assignableSql, hiddenNames, canSee };

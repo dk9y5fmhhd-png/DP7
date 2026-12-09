@@ -15,6 +15,7 @@
 
 const db = require('../db');
 const settings = require('../settings');
+const i18n = require('./i18n');
 
 const EVENTS = {
   login_approval: { label: 'A login is waiting for approval', to: 'HR and Super Admin (whoever approves)' },
@@ -42,15 +43,51 @@ async function pushSetup() {
   }
 }
 
+/**
+ * A notification is saved in English and shown in the reader's language.
+ * Names are filled in as they are, and a customer's own WhatsApp words are
+ * never translated.
+ */
+function localize({ kind, title, body = '' }, lang) {
+  const t = (key, vars) => i18n.t(key, vars, lang);
+  let m;
+  if (kind === 'login_approval') {
+    m = /^Login waiting: ([\s\S]*)$/.exec(title);
+    return { title: m ? t('Login waiting: {who}', { who: m[1] }) : title, body: t(body) };
+  }
+  if (kind === 'whatsapp_reply') {
+    m = /^WhatsApp reply from ([\s\S]*)$/.exec(title);
+    return {
+      title: m ? t('WhatsApp reply from {username}', { username: m[1] }) : title,
+      body: body === 'Sent a message.' ? t('Sent a message.') : body,
+    };
+  }
+  if (kind === 'vip_assigned') {
+    let head = title;
+    if ((m = /^1 new (.+) customer assigned to you$/.exec(title))) {
+      head = t('1 new {tier} customer assigned to you', { tier: t(m[1]) });
+    } else if ((m = /^(\d+) new (.+) customers assigned to you$/.exec(title))) {
+      head = t('{n} new {tier} customers assigned to you', { n: m[1], tier: t(m[2]) });
+    }
+    m = /^Open (.+) to call them\.$/.exec(body);
+    return { title: head, body: m ? t('Open {tier} to call them.', { tier: t(m[1]) }) : body };
+  }
+  return { title: t(title), body: t(body) };
+}
+
 async function push(userIds, msg) {
   const sa = await pushSetup();
   if (!sa) return { sent: 0, gone: 0, failed: 0 };
   const fcm = require('./fcm');
-  const tokens = await db.rows('SELECT id, token FROM push_tokens WHERE user_id = ANY($1::int[])', [userIds]);
+  const tokens = await db.rows(
+    `SELECT p.id, p.token, u.language FROM push_tokens p JOIN users u ON u.id = p.user_id
+      WHERE p.user_id = ANY($1::int[])`, [userIds]);
+  const fallback = await settings.get('default_language', 'en').catch(() => 'en');
   const out = { sent: 0, gone: 0, failed: 0 };
   for (const t of tokens) {
     try {
-      const r = await fcm.send(sa, t.token, msg);
+      const lang = i18n.isLang(t.language) ? t.language : fallback;
+      const r = await fcm.send(sa, t.token, { ...localize(msg, lang), link: msg.link });
       if (r === 'gone') {
         await db.query('DELETE FROM push_tokens WHERE id = $1', [t.id]);
         out.gone++;
@@ -80,7 +117,7 @@ async function notify({ userIds, kind, title, body = '', link = '', force = fals
        SELECT u, $2, $3, $4, $5 FROM UNNEST($1::int[]) AS u`,
       [ids, kind, t, b, l]
     );
-    const pushed = await push(ids, { title: t, body: b, link: l });
+    const pushed = await push(ids, { kind, title: t, body: b, link: l });
     return { saved: saved.rowCount, ...pushed };
   } catch (err) {
     console.error('[notify]', kind, err.message);
@@ -94,4 +131,4 @@ async function approverIds() {
   return rows.map((r) => r.id);
 }
 
-module.exports = { EVENTS, notify, approverIds, eventOn };
+module.exports = { EVENTS, notify, approverIds, eventOn, localize };

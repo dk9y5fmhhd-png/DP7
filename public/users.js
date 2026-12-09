@@ -37,7 +37,7 @@
         telecmi_agent_id: input.value,
         telecmi_password: box.querySelector('[name=telecmi_password]').value
       });
-      fetch('/users/telecmi-test', { method: 'POST', body: body })
+      fetch(data.testUrl || '/users/telecmi-test', { method: 'POST', body: body })
         .then(function (r) { return r.json(); })
         .then(function (r) { out.textContent = ''; UI.toast(r.message, r.ok ? 'success' : 'error'); })
         .catch(function () { out.textContent = ''; UI.toast(data.text.failed, 'error'); });

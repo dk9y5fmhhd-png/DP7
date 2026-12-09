@@ -136,7 +136,7 @@
     </div>
     <div class="card-body">
       <p class="soft" style="margin-top:0">
-        <%- _th('{n} {n2} · total available <strong>{available}</strong> · about <strong>{perCaller}</strong>', { n: (preview.scope === 'all' ? 'All customers (re-split)' : 'Unassigned'), n2: (preview.priority ? '· sirf ' + preview.priority : ''), available: (preview.available), perCaller: (preview.perCaller) }) %>
+        <%- _th('{n} {n2} · total available <strong>{available}</strong> · about <strong>{perCaller}</strong>', { n: (preview.scope === 'all' ? _t('All customers (re-split)') : _t('Unassigned')), n2: (preview.priority ? _t('· only {priority}', { priority: preview.priority }) : ''), available: (preview.available), perCaller: (preview.perCaller) }) %>
       </p>
       <div class="table-wrapper" style="border:1px solid var(--border);border-radius:10px">
         <table>
@@ -251,7 +251,7 @@
             <tr>
               <td class="nowrap muted tiny"><%= helpers.prettyDateTime(r.run_at) %></td>
               <td class="tiny"><%= r.by_name || '—' %></td>
-              <td class="tiny"><%= r.scope === 'all' ? 'Sab customers' : 'Unassigned' %></td>
+              <td class="tiny"><%= r.scope === 'all' ? _t('All customers') : _t('Unassigned') %></td>
               <td class="right num"><strong><%= r.total %></strong></td>
               <td class="right num"><%= r.callers %></td>
               <td class="right num">~<%= r.per_caller %></td>

@@ -28,7 +28,7 @@
 
 <% if (isAdmin && !staff.length) { %>
   <div class="flash flash-error" style="margin-bottom:18px">
-    <span><%= _t('No staff has {tier} access yet. Give a staff role "{tier}" in Settings → Roles &amp; permissions, or give someone that role on the Users page.', { tier: _t(tier.label) }) %> <a<%- linkTo('/users') %>><%= _t('Users') %></a></span>
+    <span><%= _t('No staff has {tier} access yet. Give a staff role "{tier}" in Settings → Roles & permissions, or give someone that role on the Users page.', { tier: _t(tier.label) }) %> <a<%- linkTo('/users') %>><%= _t('Users') %></a></span>
   </div>
 <% } %>
 
@@ -36,7 +36,7 @@
   <form method="get" action="/vip/<%= tier.slug %>" class="filter-bar">
     <div style="flex:1 1 200px">
       <label><%= _t('Search') %></label>
-      <input type="search" name="q" value="<%= filters.q %>" placeholder="<%= _t('username or mobile…') %>" style="width:100%">
+      <input type="search" name="q" value="<%= filters.q %>" placeholder="<%= seesAll ? _t('username or mobile…') : _t('username…') %>" style="width:100%">
     </div>
     <div>
       <label><%= _t('Status') %></label>
