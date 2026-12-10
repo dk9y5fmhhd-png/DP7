@@ -1888,5 +1888,11 @@
   "TeleCMI ID removed.": "TeleCMI ID हटा दी गई।",
   "TeleCMI IDs": "TeleCMI ID",
   "TeleCMI IDs (add, update or remove a caller's ID only)": "TeleCMI ID (सिर्फ़ कॉलर की ID जोड़ना, बदलना या हटाना)",
-  "Update": "अपडेट"
+  "Update": "अपडेट",
+  "Office Users": "ऑफ़िस यूज़र्स",
+  "Every customer with more than 25 deposits, in one place.": "25 से ज़्यादा डिपॉज़िट वाले सभी ग्राहक, एक जगह।",
+  "Your customers with more than 25 deposits — only the ones assigned to you.": "25 से ज़्यादा डिपॉज़िट वाले आपके ग्राहक — सिर्फ़ वही जो आपको सौंपे गए हैं।",
+  "more than 25 deposits": "25 से ज़्यादा डिपॉज़िट",
+  "No customers are assigned to you yet.": "अभी आपको कोई ग्राहक नहीं सौंपा गया है।",
+  "Your account has no access to Office Users. Ask the Super Admin.": "आपके अकाउंट को ऑफ़िस यूज़र्स की अनुमति नहीं है। सुपर एडमिन से कहें।"
 }
