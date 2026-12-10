@@ -9,7 +9,7 @@ const telecmi = require('../lib/telecmi');
 
 const router = express.Router();
 
-const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && !p.hrOnly && p.key !== 'security');
+const GRANTABLE = auth.PAGES.filter((p) => !p.superOnly && !p.hrOnly && !p.derived && p.key !== 'security');
 
 const rbac = require('../lib/rbac');
 // Any role from Settings → Roles & permissions; unknown → Staff.

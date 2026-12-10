@@ -49,6 +49,7 @@ const RULES = [
   ['GET', '/calls', 'calls'],
   ['POST', '/calls/call', 'calls.dial'],
 
+  ['GET', '/office', [...VIP, 'vip.all']],
   ['GET', '/vip/vip', 'vip_customers'],
   ['GET', '/vip/premium', 'premium_vip'],
   ['GET', '/vip/high-value', 'high_value'],

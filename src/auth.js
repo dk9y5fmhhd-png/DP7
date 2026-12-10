@@ -8,6 +8,7 @@ const PAGES = [
   { key: 'dashboard', label: 'Dashboard', url: '/', icon: 'grid', group: 'main' },
   { key: 'customers', label: 'Customers', url: '/customers', icon: 'team', group: 'main' },
   { key: 'newclients', label: 'New Clients', url: '/new-clients', icon: 'day', group: 'main' },
+  { key: 'office_users', label: 'Office Users', url: '/office', icon: 'award', group: 'vip', derived: true },
   { key: 'vip_customers', label: 'VIP Customer', url: '/vip/vip', icon: 'award', group: 'vip', vipTier: true },
   { key: 'premium_vip', label: 'Premium VIP', url: '/vip/premium', icon: 'award', group: 'vip', vipTier: true },
   { key: 'high_value', label: 'High Value', url: '/vip/high-value', icon: 'award', group: 'vip', vipTier: true },
@@ -47,7 +48,7 @@ const ROLE_LABEL = { admin: 'Staff', super_admin: 'Super Admin', hr: 'HR' };
 
 const ROLES = ['admin', 'super_admin', 'hr']; // built-in; custom roles live in the table
 
-const PAGE_KEYS = PAGES.map((p) => p.key);
+const PAGE_KEYS = PAGES.filter((p) => !p.derived).map((p) => p.key);
 
 // Login ke baad user ko uske pehle allowed page par bhejo — warna dashboard
 // access na hone par seedha 403 milta hai.
@@ -67,6 +68,8 @@ function can(user, key) {
   if (!user) return false;
   if (key === 'security') return true; // everyone manages their own password / 2FA
   const perms = user.perms || [];
+  // Office Users is not ticked on its own: anyone holding a VIP tier (or all VIP) has it.
+  if (key === 'office_users') return perms.includes('*') || perms.includes('vip.all') || ['vip_customers', 'premium_vip', 'high_value'].some((k) => perms.includes(k));
   return perms.includes('*') || perms.includes(key);
 }
 
