@@ -55,6 +55,7 @@ const MODULES = [
     { key: 'mycalls', label: 'My Calls', actions: [] },
     { key: 'due', label: 'Follow-ups Due', actions: [] },
     { key: 'calls', label: 'Call Log', actions: [] },
+    { key: 'caller_report', label: 'Performance Report (own customers by status, calls and remarks)', actions: [] },
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
       A('remarks.add', 'Save a remark', { col: 'add', short: 'Remark', needsAny: [...CALL_PAGES, 'followups'] }),
@@ -189,7 +190,7 @@ function satisfied(set) {
 }
 
 // "All pages" on the Users page has always meant the ordinary pages only.
-const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'whatsapp',
+const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'caller_report', 'whatsapp',
   'upload', 'adddata', 'reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report'];
 
 /* ------------------------------ roles (cached briefly) ------------------------------ */

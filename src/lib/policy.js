@@ -47,6 +47,7 @@ const RULES = [
   ['GET', '/calling/due', 'due'],
   ['POST', '/calling/remark', 'remarks.add'],
   ['GET', '/calls', 'calls'],
+  ['GET', '/performance', 'caller_report'],
   ['POST', '/calls/call', 'calls.dial'],
 
   ['GET', '/office', [...VIP, 'vip.all']],

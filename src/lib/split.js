@@ -47,6 +47,8 @@ async function buildPlan({ callerIds, scope = 'unassigned', priority = '', perCa
   if (scope !== 'all') where += " AND b.do_not_contact = FALSE";
   // VIP tiers are assigned on their own pages, only to staff with access.
   where += " AND b.vip_category = 'normal'";
+  // Reactivated customers came back on their own — nobody is given them to call.
+  where += " AND b.status <> 'reactivated'";
 
   // Priority ke hisaab se order — P1 pehle, phir zyada deposits wale
   const rows = await db.rows(
