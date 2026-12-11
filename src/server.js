@@ -39,6 +39,8 @@ app.use('/telecmi', require('./routes/telecmi-webhook'));
 // 1,000 par "too many parameters" error deta tha.
 app.use(express.urlencoded({ extended: false, limit: '8mb', parameterLimit: 20000 }));
 app.use(express.json({ limit: '8mb' }));
+// Browsers ask for /favicon.ico on their own; the icon is the PNG.
+app.get('/favicon.ico', (req, res) => res.type('image/png').sendFile(path.join(__dirname, '..', 'public', 'favicon.png')));
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 
 const sessionSecret =

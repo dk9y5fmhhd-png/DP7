@@ -168,10 +168,23 @@ function attachUser(req, res, next) {
   next();
 }
 
+/* Where to go after signing in: only a real page the person asked for.
+   Browsers ask for /favicon.ico, images, scripts and JSON on their own before
+   anyone is signed in; none of those may become the first page after login. */
+function rememberReturn(req) {
+  const url = req.originalUrl || '';
+  const path = url.split('?')[0];
+  const isPage = req.method === 'GET'
+    && /text\/html/.test(String(req.get('accept') || ''))
+    && !/\.[a-z0-9]{2,5}$/i.test(path)
+    && !/\.json$/i.test(path);
+  if (isPage) req.session.returnTo = url;
+}
+
 function requireLogin(req, res, next) {
   if (sessionExpired(req)) return destroySession(req).then(() => res.redirect('/login?expired=1'));
   if (!req.session.user) {
-    req.session.returnTo = req.originalUrl;
+    rememberReturn(req);
     return res.redirect('/login');
   }
   next();
@@ -182,7 +195,7 @@ function requirePage(page) {
   return function (req, res, next) {
     if (sessionExpired(req)) return destroySession(req).then(() => res.redirect('/login?expired=1'));
     if (!req.session.user) {
-      req.session.returnTo = req.originalUrl;
+      rememberReturn(req);
       return res.redirect('/login');
     }
     if (!can(req.session.user, page)) {
@@ -236,7 +249,7 @@ async function requireApprover(req, res, next) {
 
 function requireHr(req, res, next) {
   if (!req.session.user) {
-    req.session.returnTo = req.originalUrl;
+    rememberReturn(req);
     return res.redirect('/login');
   }
   if (!can(req.session.user, 'hr_report')) {
@@ -314,6 +327,7 @@ function clientIp(req) {
 }
 
 module.exports = {
+  rememberReturn,
   PAGES,
   PAGE_KEYS,
   ROLES,

@@ -160,7 +160,7 @@ function enforce(req, res, next) {
   if (found === 'public') return next();
   const user = req.session && req.session.user;
   if (!user) {
-    if (req.method === 'GET') req.session.returnTo = req.originalUrl;
+    auth.rememberReturn(req);
     return res.redirect('/login');
   }
   if (found === 'self' || auth.isSuper(user)) return next();

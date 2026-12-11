@@ -22,7 +22,7 @@ function tierGuard(req, res, next) {
   const tier = V.bySlug(req.params.slug);
   if (!tier) return next('route');
   if (!req.session.user) {
-    req.session.returnTo = req.originalUrl;
+    auth.rememberReturn(req);
     return res.redirect('/login');
   }
   if (!auth.can(req.session.user, tier.key)) {
