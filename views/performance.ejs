@@ -1,0 +1,150 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('list', 18) %> <%= _t('Performance Report') %></h1>
+    <div class="sub">
+      <% if (all) { %><%= _t('Every caller: their customers by status, and the work they did in the dates below.') %>
+      <% } else { %><%= _t('Your customers by status, and the work you did in the dates below.') %><% } %>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip"><%- icon('day', 13) %> <%= helpers.prettyDateLong(range.from) %><% if (range.to !== range.from) { %> → <%= helpers.prettyDateLong(range.to) %><% } %></span>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/performance" class="filter-bar">
+    <div>
+      <label><%= _t('From') %></label>
+      <input type="date" name="from" value="<%= range.from %>">
+    </div>
+    <div>
+      <label><%= _t('To') %></label>
+      <input type="date" name="to" value="<%= range.to %>">
+    </div>
+    <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button></div>
+    <div><a href="/performance" class="btn btn-outline"><%- icon('refresh', 15) %> <%= _t('Last 7 days') %></a></div>
+  </form>
+</div>
+
+<div class="stat-grid">
+  <div class="stat"><div class="label"><%= _t('Total customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= all ? _t('assigned to callers') : _t('assigned to you') %></div></div>
+  <div class="stat ok"><div class="label"><%= _t('Active') %></div><div class="value"><%= totals.active.toLocaleString('en-IN') %></div><div class="hint"><%= _t('deposit within 7 days') %></div></div>
+  <div class="stat warn"><div class="label"><%= _t('Reactivated') %></div><div class="value"><%= totals.reactivated.toLocaleString('en-IN') %></div><div class="hint"><%= _t('returned') %></div></div>
+  <div class="stat bad"><div class="label"><%= _t('Inactive') %></div><div class="value"><%= totals.inactive.toLocaleString('en-IN') %></div><div class="hint"><%= _t('more than 7 days') %></div></div>
+  <div class="stat"><div class="label"><%= _t('New') %></div><div class="value"><%= totals.new.toLocaleString('en-IN') %></div><div class="hint"><%= _t('first deposit') %></div></div>
+  <div class="stat ok"><div class="label"><%= _t('Active %') %></div><div class="value"><%= totals.active_pct %>%</div><div class="hint"><%= _t('Active + Reactivated') %></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('team', 15) %> <%= _t('Customers right now') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('status as of today') %></span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Caller') %></th>
+          <th class="right"><%= _t('Total customers') %></th>
+          <th class="right"><%= _t('Active') %></th>
+          <th class="right"><%= _t('Reactivated') %></th>
+          <th class="right"><%= _t('Inactive') %></th>
+          <th class="right"><%= _t('New') %></th>
+          <th class="right"><%= _t('No deposit yet') %></th>
+          <th class="right"><%= _t('Active %') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!list.length) { %>
+          <tr><td colspan="8"><div class="empty"><span class="big">—</span><%= _t('No callers yet.') %></div></td></tr>
+        <% } %>
+        <% list.forEach(function (c) { %>
+          <tr>
+            <td class="who"><strong><%= c.name %></strong><div class="muted tiny"><%= c.login_id %></div></td>
+            <td class="right num"><strong><%= c.total.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><%= c.active.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.reactivated.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.inactive.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.new.toLocaleString('en-IN') %></td>
+            <td class="right num muted"><%= c.no_deposit.toLocaleString('en-IN') %></td>
+            <td class="right num"><strong><%= c.active_pct %>%</strong></td>
+          </tr>
+        <% }); %>
+        <% if (all && list.length > 1) { %>
+          <tr>
+            <td><strong><%= _t('All callers') %></strong></td>
+            <td class="right num"><strong><%= totals.total.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.active.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.reactivated.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.inactive.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.new.toLocaleString('en-IN') %></strong></td>
+            <td class="right num muted"><strong><%= totals.no_deposit.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.active_pct %>%</strong></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('phone', 15) %> <%= _t('Work done') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('in the dates above') %></span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Caller') %></th>
+          <th class="right"><%= _t('Calls') %></th>
+          <th class="right"><%= _t('Connected') %></th>
+          <th class="right"><%= _t('Connected %') %></th>
+          <th class="right"><%= _t('Customers handled') %></th>
+          <th class="right"><%= _t('Remarks') %></th>
+          <th class="right"><%= _t('Interested') %></th>
+          <th class="right"><%= _t('Will deposit') %></th>
+          <th class="right"><%= _t('Not interested') %></th>
+          <th class="right"><%= _t('No answer') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!list.length) { %>
+          <tr><td colspan="10"><div class="empty"><span class="big">—</span><%= _t('No callers yet.') %></div></td></tr>
+        <% } %>
+        <% list.forEach(function (c) { %>
+          <tr>
+            <td class="who"><strong><%= c.name %></strong></td>
+            <td class="right num"><strong><%= c.calls.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><%= c.connected.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.connect_pct %>%</td>
+            <td class="right num"><%= c.handled.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.remarks.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.interested.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.will_dep.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.not_int.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= c.no_answer.toLocaleString('en-IN') %></td>
+          </tr>
+        <% }); %>
+        <% if (all && list.length > 1) { %>
+          <tr>
+            <td><strong><%= _t('All callers') %></strong></td>
+            <td class="right num"><strong><%= totals.calls.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.connected.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.connect_pct %>%</strong></td>
+            <td class="right num"><strong><%= totals.handled.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.remarks.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.interested.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.will_dep.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.not_int.toLocaleString('en-IN') %></strong></td>
+            <td class="right num"><strong><%= totals.no_answer.toLocaleString('en-IN') %></strong></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('partials/foot') %>

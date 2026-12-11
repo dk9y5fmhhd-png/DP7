@@ -41,7 +41,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       if (onlyFree) extra += ' AND b.assigned_to IS NULL';
     } else {
       params.push(me.id);
-      extra += ` AND b.assigned_to = $${params.length} AND ${V.ownedVisibleSql('b', `$${params.length}`)}`;
+      extra += ` AND b.assigned_to = $${params.length} AND ${V.ownedVisibleSql('b', `$${params.length}`)} AND ${C.callableSql('b')}`;
     }
 
     const rows = await db.rows(
@@ -61,7 +61,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       `SELECT priority, COUNT(*)::int AS c,
               COUNT(*) FILTER (WHERE assigned_to IS NULL)::int AS free
          FROM customer_board b
-        WHERE ${admin ? 'TRUE' : `b.assigned_to = $1 AND ${V.ownedVisibleSql('b', '$1')}`}
+        WHERE ${admin ? 'TRUE' : `b.assigned_to = $1 AND ${V.ownedVisibleSql('b', '$1')} AND ${C.callableSql('b')}`}
         GROUP BY priority ORDER BY priority`,
       admin ? [] : [me.id]
     );
@@ -156,6 +156,7 @@ function mineCte() {
         LEFT JOIN latest_followup lf ON lf.uname = LOWER(b.username)
        WHERE b.assigned_to = $1 AND b.do_not_contact = FALSE
          AND ${V.ownedVisibleSql('b', '$1')}
+         AND ${C.callableSql('b')}
     )`;
 }
 
@@ -354,7 +355,7 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
          JOIN users u ON u.id = b.assigned_to
          LEFT JOIN latest_followup lf ON lf.uname = LOWER(b.username)
          LEFT JOIN done d ON d.caller_id = u.id
-        WHERE b.do_not_contact = FALSE
+        WHERE b.do_not_contact = FALSE AND ${C.callableSql('b')}
         GROUP BY u.id, u.name, u.nodep_target, u.dep_target, u.daily_target,
                  d.nodep, d.dep, d.all_done
         ORDER BY overdue DESC, due DESC`
@@ -375,7 +376,7 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
          FROM customer_board b
          JOIN users u ON u.id = b.assigned_to
          JOIN latest_followup lf ON lf.uname = LOWER(b.username)
-        WHERE b.do_not_contact = FALSE AND lf.follow_up_on < CURRENT_DATE
+        WHERE b.do_not_contact = FALSE AND ${C.callableSql('b')} AND lf.follow_up_on < CURRENT_DATE
         ORDER BY days_late DESC, b.deposit_count DESC
         LIMIT 100`
     );

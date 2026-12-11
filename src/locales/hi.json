@@ -1894,5 +1894,18 @@
   "Your customers with more than 25 deposits — only the ones assigned to you.": "25 से ज़्यादा डिपॉज़िट वाले आपके ग्राहक — सिर्फ़ वही जो आपको सौंपे गए हैं।",
   "more than 25 deposits": "25 से ज़्यादा डिपॉज़िट",
   "No customers are assigned to you yet.": "अभी आपको कोई ग्राहक नहीं सौंपा गया है।",
-  "Your account has no access to Office Users. Ask the Super Admin.": "आपके अकाउंट को ऑफ़िस यूज़र्स की अनुमति नहीं है। सुपर एडमिन से कहें।"
+  "Your account has no access to Office Users. Ask the Super Admin.": "आपके अकाउंट को ऑफ़िस यूज़र्स की अनुमति नहीं है। सुपर एडमिन से कहें।",
+  "Performance Report": "परफ़ॉर्मेंस रिपोर्ट",
+  "Every caller: their customers by status, and the work they did in the dates below.": "हर कॉलर: उनके ग्राहक स्टेटस के हिसाब से, और नीचे की तारीखों में उनका किया काम।",
+  "Your customers by status, and the work you did in the dates below.": "आपके ग्राहक स्टेटस के हिसाब से, और नीचे की तारीखों में आपका किया काम।",
+  "assigned to callers": "कॉलर्स को सौंपे गए",
+  "first deposit": "पहला डिपॉज़िट",
+  "Active %": "सक्रिय %",
+  "Active + Reactivated": "सक्रिय + पुनः सक्रिय",
+  "Customers right now": "अभी के ग्राहक",
+  "No deposit yet": "अभी डिपॉज़िट नहीं",
+  "Customers handled": "संभाले गए ग्राहक",
+  "Connected %": "कनेक्ट %",
+  "Work done": "किया गया काम",
+  "status as of today": "आज का स्टेटस"
 }

@@ -65,6 +65,7 @@ async function main() {
     ['schema-v5.9.sql', 'schema v5.9 (Office Users start at 26 deposits)'],
     ['schema-v6.0.sql', 'schema v6.0 (indexes for the remark search)'],
     ['schema-v6.1.sql', 'schema v6.1 (HR manages TeleCMI IDs)'],
+    ['schema-v6.2.sql', 'schema v6.2 (Performance Report for callers)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

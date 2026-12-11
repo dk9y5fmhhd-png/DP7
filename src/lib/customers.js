@@ -235,7 +235,14 @@ function maskMobile(mobile) {
   return m.slice(0, 2) + '*'.repeat(m.length - 4) + m.slice(-2);
 }
 
+/* A regular customer who is Reactivated is not called again: they came back on
+   their own, so they stay out of My Calls, the callers' Calling List, the
+   Follow-ups Due counts and the automatic split. VIP-tier customers are not
+   touched by this rule. `a` is the customer_board alias. */
+const callableSql = (a) => `(${a}.status <> 'reactivated' OR ${a}.vip_category <> 'normal')`;
+
 module.exports = {
+  callableSql,
   VIP_ORDER, VIP_LABEL, STATUS_LABEL, PRIORITY_LABEL,
   vipForCount, syncCustomers, thresholds, priorityFor, maskMobile, daysBetween, rank,
 };
