@@ -106,7 +106,7 @@
     </table>
   </div>
   <div class="card-footer muted tiny">
-    <%= _t('Deposited and Fake come from a permanent log, so they are counted even when the customer record was deleted.') %>
+    <%= _t('Deposited and Fake come from a permanent log, so they are counted even when the customer is no longer in the lists.') %>
   </div>
 </div>
 
@@ -202,7 +202,7 @@
       <dt><%= _t('Not Interested') %></dt>
       <dd><%- _th('Back after <strong>15 days</strong>.') %></dd>
       <dt><%= _t('Fake') %></dt>
-      <dd><%= _t('Customer deleted permanently. Still counted here because every remark is logged separately.') %></dd>
+      <dd><%= _t('Customer put on the Blacklist. Counted here because every remark is logged separately.') %></dd>
       <dt><%= _t('No Answer / Not reachable') %></dt>
       <dd><%- _th('Back <strong>tomorrow</strong>.') %></dd>
     </dl>

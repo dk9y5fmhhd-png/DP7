@@ -141,7 +141,7 @@ async function autoAssign() {
 
     const waiting = await db.rows(
       `SELECT id FROM customers
-        WHERE vip_category = $1
+        WHERE vip_category = $1 AND blacklisted_at IS NULL
           AND (assigned_to IS NULL OR NOT (assigned_to = ANY($2::int[])))
         ORDER BY deposit_count DESC, id`,
       [t.category, staff.map((s) => s.id)]

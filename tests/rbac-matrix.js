@@ -200,6 +200,11 @@ async function main() {
   await cust('mx_fresh', 'normal', null);
   await db.query("UPDATE customers SET first_deposit = CURRENT_DATE, created_at = NOW() WHERE username = 'mx_fresh'").catch(() => null);
   await db.query("INSERT INTO followups (username, action_type, action_date, follow_up_on, caller_id, created_by) VALUES ('mx_own', 'Interested', CURRENT_DATE, CURRENT_DATE, $1, $1)", [me.id]);
+  // A wrong number to correct and a blacklisted customer, so those pages have rows (and buttons).
+  await cust('mx_wrongnum', 'normal', me.id);
+  await db.query("INSERT INTO followups (username, action_type, action_date, caller_id, created_by) VALUES ('mx_wrongnum', 'Wrong Number', CURRENT_DATE, $1, $1)", [me.id]);
+  await cust('mx_black', 'normal', null);
+  await db.query("UPDATE customers SET blacklisted_at = NOW() WHERE username = 'mx_black'");
   await db.query("INSERT INTO login_requests (user_id, login_id, name, role, status) SELECT id, login_id, name, role, 'pending' FROM users WHERE login_id = 'mx_trusted'")
     .catch((e) => console.log('  (no pending login fixture:', e.message, ')'));
   await db.query("INSERT INTO whatsapp_sessions (label, status) VALUES ('mx number', 'disconnected'), ('mx linked', 'connected')")
@@ -235,6 +240,7 @@ async function main() {
   console.log('--- 3. screens: no button the server would refuse');
   const pagesFor = ['/', '/customers', '/customers/mx_own', '/new-clients', '/calling', '/calling/my?all=1&full=1', '/calling/due', '/calls',
     '/vip/vip', '/vip/premium', '/vip/high-value', '/upload', '/add-data', '/reports', '/reports/level', '/reports/daily', '/hr',
+    '/blacklist', '/wrong-numbers', '/performance',
     '/whatsapp', '/whatsapp/history', '/whatsapp/numbers', '/whatsapp/templates', '/whatsapp/customer/mx_own',
     '/approvals', '/daily', '/followups', '/assign?days=365', '/cadence', '/callers'];
   const MARKERS = [

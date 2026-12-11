@@ -1,0 +1,95 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('phone', 18) %> <%= _t('Wrong Numbers') %></h1>
+    <div class="sub"><%= _t('Customers whose latest remark is Wrong Number. Correct the number with the pencil; the mark clears once it is saved.') %></div>
+  </div>
+  <div class="chips">
+    <a class="btn btn-primary btn-sm" href="/wrong-numbers/export.xlsx"><%- icon('download', 13) %> <%= _t('Download Excel') %></a>
+  </div>
+</div>
+
+<% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'danger' : 'success' %>"><%= _tm(flash.message) %></div><% } %>
+
+<div class="stat-grid">
+  <div class="stat bad"><div class="label"><%= _t('Wrong numbers to fix') %></div><div class="value"><%= data.count.toLocaleString('en-IN') %></div></div>
+</div>
+
+<div class="card">
+  <form method="get" action="/wrong-numbers" class="filter-bar">
+    <div style="flex:1 1 220px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= data.q %>" placeholder="<%= _t('username or mobile…') %>" style="width:100%"></div>
+    <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('Filter') %></button></div>
+    <div><a href="/wrong-numbers" class="btn btn-outline btn-sm"><%= _t('Clear') %></a></div>
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Customer') %></th>
+          <th><%= _t('Mobile') %></th>
+          <th><%= _t('Marked on') %></th>
+          <th><%= _t('Marked by') %></th>
+          <th><%= _t('Caller') %></th>
+          <th><%= _t('Note') %></th>
+          <th class="right"><%= _t('Deposits') %></th>
+          <% if (canEdit) { %><th class="right"></th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!data.rows.length) { %>
+          <tr><td colspan="8"><div class="empty"><span class="big">—</span><%= _t('No wrong numbers waiting.') %></div></td></tr>
+        <% } %>
+        <% data.rows.forEach(function (r) { %>
+          <tr>
+            <td class="who"><strong><%= r.username %></strong></td>
+            <td class="num nowrap"><%= r.mobile || '—' %></td>
+            <td class="muted tiny nowrap"><%= r.marked_on %></td>
+            <td class="tiny"><%= r.marked_by || '—' %></td>
+            <td class="tiny"><%= r.caller_name || '—' %></td>
+            <td class="muted tiny"><%= r.note || '—' %></td>
+            <td class="right num"><%= r.deposit_count %></td>
+            <% if (canEdit) { %>
+              <td class="right nowrap">
+                <button type="button" class="btn btn-sm btn-outline" title="<%= _t('Correct the number') %>"
+                        onclick="document.getElementById('fix<%= r.id %>').showModal()"><%- icon('edit', 13) %></button>
+              </td>
+            <% } %>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if (data.pages > 1) { %>
+    <div class="pagination">
+      <% for (let p = 1; p <= data.pages; p++) { %>
+        <a class="<%= p === data.page ? 'active' : '' %>" href="?q=<%= encodeURIComponent(data.q) %>&page=<%= p %>"><%= p %></a>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<% if (canEdit) { data.rows.forEach(function (r) { %>
+  <dialog id="fix<%= r.id %>">
+    <form method="post" action="/wrong-numbers/<%= r.id %>/mobile">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="dialog-head">
+        <h3><%= _t('Correct the number of {name}', { name: r.username }) %></h3>
+        <button type="button" class="close-x" onclick="document.getElementById('fix<%= r.id %>').close()">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <label><%= _t('Mobile number') %></label>
+        <input type="text" name="mobile" inputmode="numeric" maxlength="15" value="" placeholder="9876543210" required style="width:100%">
+        <div class="muted tiny" style="margin-top:6px"><%= _t('Now: {mobile}', { mobile: r.mobile || '—' }) %></div>
+      </div>
+      <div class="dialog-foot">
+        <button type="button" class="btn btn-ghost" onclick="document.getElementById('fix<%= r.id %>').close()"><%= _t('Cancel') %></button>
+        <button type="submit" class="btn btn-primary"><%= _t('Save') %></button>
+      </div>
+    </form>
+  </dialog>
+<% }); } %>
+
+<%- include('partials/foot') %>

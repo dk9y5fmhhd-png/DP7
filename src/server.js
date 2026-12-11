@@ -195,6 +195,8 @@ app.use('/new-clients', require('./routes/newclients'));
 app.use('/vip', require('./routes/vip'));
 app.use('/office', require('./routes/office'));
 app.use('/performance', require('./routes/performance'));
+app.use('/blacklist', require('./routes/blacklist'));
+app.use('/wrong-numbers', require('./routes/wrong-numbers'));
 app.use('/calling', require('./routes/priority'));
 app.use('/calls', require('./routes/calls'));
 app.use('/settings/calling', require('./routes/calling-settings'));

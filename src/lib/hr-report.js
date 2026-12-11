@@ -99,7 +99,7 @@ async function summary({ from, to }) {
             COUNT(*) FILTER (WHERE status = 'active')::int AS active,
             COUNT(*) FILTER (WHERE status = 'inactive')::int AS inactive,
             COUNT(*) FILTER (WHERE status = 'reactivated')::int AS reactivated
-       FROM customers WHERE vip_category = 'normal' AND status <> 'no_deposit'`
+       FROM customers WHERE vip_category = 'normal' AND status <> 'no_deposit' AND blacklisted_at IS NULL`
   );
 
   const totals = callers.reduce((a, c) => ({

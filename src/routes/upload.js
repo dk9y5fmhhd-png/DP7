@@ -198,11 +198,11 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
               // purana customer — sirf mobile/date/caller update, deposit data nahi chhedte
               const out = await db.query(
                 `UPDATE customers
-                    SET mobile = COALESCE(NULLIF($2,''), mobile),
+                    SET mobile = CASE WHEN mobile_fixed_at IS NOT NULL THEN mobile ELSE COALESCE(NULLIF($2,''), mobile) END,
                         reg_date = COALESCE($3, reg_date),
                         created_by = COALESCE($4, created_by),
                         assigned_to = CASE
-                          WHEN assigned_to IS NULL AND $4::int IS NOT NULL THEN $4
+                          WHEN assigned_to IS NULL AND blacklisted_at IS NULL AND $4::int IS NOT NULL THEN $4
                           ELSE assigned_to END
                   WHERE id = $1`,
                 [existing.id, mobile, regDate, callerUser ? callerUser.id : null]
@@ -313,7 +313,7 @@ router.post('/:kind', auth.requirePage('upload'), (req, res, next) => {
           for (const [uname, cid] of callerFor) {
             const out = await db.query(
               `UPDATE customers SET assigned_to = $1
-                WHERE LOWER(username) = $2 AND assigned_to IS NULL
+                WHERE LOWER(username) = $2 AND assigned_to IS NULL AND blacklisted_at IS NULL
                   AND ${require('../lib/vip-access').assignableSql('customers', '$1')}`,
               [cid, uname]
             );

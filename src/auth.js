@@ -20,6 +20,8 @@ const PAGES = [
   { key: 'whatsapp', label: 'WhatsApp', url: '/whatsapp', icon: 'whatsapp', group: 'main' },
   { key: 'upload', label: 'Daily Upload', url: '/upload', icon: 'upload', group: 'main' },
   { key: 'adddata', label: 'Add Data', url: '/add-data', icon: 'plus', group: 'main' },
+  { key: 'wrong_numbers', label: 'Wrong Numbers', url: '/wrong-numbers', icon: 'phone', group: 'main' },
+  { key: 'blacklist', label: 'Blacklist', url: '/blacklist', icon: 'shield', group: 'main' },
   { key: 'reports', label: 'Client Reports', url: '/reports', icon: 'list', group: 'reports' },
   { key: 'level_report', label: 'Level Report', url: '/reports/level', icon: 'award', group: 'reports' },
   { key: 'daily_report', label: 'Deposit Daily', url: '/reports/daily', icon: 'day', group: 'reports' },

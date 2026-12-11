@@ -58,6 +58,13 @@ const RULES = [
   ['POST', '/vip/premium/assign', 'premium_vip.assign'],
   ['POST', '/vip/high-value/assign', 'high_value.assign'],
 
+  ['GET', '/blacklist', 'blacklist'],
+  ['GET', '/blacklist/export.xlsx', 'blacklist'],
+  ['POST', '/blacklist/:id/restore', 'blacklist.restore'],
+  ['GET', '/wrong-numbers', 'wrong_numbers'],
+  ['GET', '/wrong-numbers/export.xlsx', 'wrong_numbers'],
+  ['POST', '/wrong-numbers/:id/mobile', 'wrong_numbers.edit'],
+
   ['GET', '/upload', 'upload'],
   ['POST', '/upload/customers', 'upload.customers'],
   ['POST', '/upload/deposits', 'upload.deposits'],

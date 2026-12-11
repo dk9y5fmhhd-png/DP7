@@ -6,7 +6,7 @@
 //   Deposited      → Deposited tab me shift (caller wahi), queue se out
 //   Interested     → 5 days
 //   Will Deposit   → 3 days
-//   Fake           → customer permanently delete
+//   Fake           → customer goes on the Blacklist (nothing is deleted)
 //   Not Interested → 15 days
 
 const REMARKS = [
@@ -16,7 +16,7 @@ const REMARKS = [
   { key: 'Not Interested',       next: 'Low priority / review',  tone: 'neutral', days: 15 },
   { key: 'No Answer',            next: 'Retry queue',            tone: 'warn',    days: 1 },
   { key: 'Number Not Reachable', next: 'Retry later',            tone: 'warn',    days: 1 },
-  { key: 'Fake',                 next: 'Delete permanently',     tone: 'danger',  days: 0 },
+  { key: 'Fake',                 next: 'Blacklist',     tone: 'danger',  days: 0 },
   { key: 'Wrong Number',         next: 'Data correction',        tone: 'danger',  days: 30 },
   { key: 'Already Active',       next: 'Activity verification',  tone: 'info',    days: 7 },
   { key: 'Do Not Contact',       next: 'Suppress future calls',  tone: 'danger',  days: 0 },
@@ -51,7 +51,7 @@ const SUPPRESS = new Set(['Do Not Contact']);
 // Deposited — customer queue se nikal kar Deposited tab me
 const MOVES_OUT = new Set(['Deposited']);
 
-// Fake — customer permanently delete
+// Fake — customer is blacklisted (kept, hidden from every list)
 const DELETES = new Set(['Fake']);
 
 // Retry queue

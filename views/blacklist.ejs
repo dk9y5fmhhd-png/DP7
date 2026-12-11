@@ -1,0 +1,129 @@
+<%- include('partials/head') %>
+<%
+  const qs = new URLSearchParams();
+  if (data.range.from) qs.set('from', data.range.from);
+  if (data.range.to) qs.set('to', data.range.to);
+  if (data.by) qs.set('by', data.by);
+  if (data.q) qs.set('q', data.q);
+  if (data.again) qs.set('again', '1');
+  const query = qs.toString();
+%>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('shield', 18) %> <%= _t('Blacklist') %></h1>
+    <div class="sub"><%= _t('Customers a caller marked Fake. Nothing is deleted: their data stays here, and they are left out of every calling list and report.') %></div>
+  </div>
+  <div class="chips">
+    <a class="btn btn-primary btn-sm" href="/blacklist/export.xlsx<%= query ? '?' + query : '' %>"><%- icon('download', 13) %> <%= _t('Download Excel') %></a>
+  </div>
+</div>
+
+<% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'danger' : 'success' %>"><%= _tm(flash.message) %></div><% } %>
+
+<div class="stat-grid">
+  <div class="stat bad"><div class="label"><%= _t('Blacklisted today') %></div><div class="value"><%= stats.today.toLocaleString('en-IN') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Last 7 days') %></div><div class="value"><%= stats.week.toLocaleString('en-IN') %></div></div>
+  <div class="stat"><div class="label"><%= _t('In total') %></div><div class="value"><%= stats.total.toLocaleString('en-IN') %></div></div>
+  <div class="stat warn"><div class="label"><%= _t('Deposited after blacklist') %></div><div class="value"><%= stats.again.toLocaleString('en-IN') %></div><div class="hint"><%= _t('check these') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Deleted earlier') %></div><div class="value"><%= stats.deleted_earlier.toLocaleString('en-IN') %></div><div class="hint"><%= _t('only the username is left') %></div></div>
+</div>
+
+<div class="card">
+  <form method="get" action="/blacklist" class="filter-bar">
+    <div><label><%= _t('From') %></label><input type="date" name="from" value="<%= data.range.from %>"></div>
+    <div><label><%= _t('To') %></label><input type="date" name="to" value="<%= data.range.to %>"></div>
+    <div>
+      <label><%= _t('Marked by') %></label>
+      <select name="by" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <% markers.forEach(function (m) { %><option value="<%= m.id %>" <%= data.by === m.id ? 'selected' : '' %>><%= m.name %></option><% }); %>
+      </select>
+    </div>
+    <div style="flex:1 1 180px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= data.q %>" placeholder="<%= _t('username or mobile…') %>" style="width:100%"></div>
+    <div><label><input type="checkbox" name="again" value="1" <%= data.again ? 'checked' : '' %>> <%= _t('Deposited after blacklist') %></label></div>
+    <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('Filter') %></button></div>
+    <div><a href="/blacklist" class="btn btn-outline btn-sm"><%= _t('Clear') %></a></div>
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Customer') %></th>
+          <th><%= _t('Mobile') %></th>
+          <th><%= _t('Blacklisted on') %></th>
+          <th><%= _t('Marked by') %></th>
+          <th><%= _t('Note') %></th>
+          <th class="right"><%= _t('Deposits') %></th>
+          <th class="right"><%= _t('Total') %></th>
+          <th><%= _t('Last deposit') %></th>
+          <% if (can('blacklist.restore')) { %><th class="right"></th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!data.rows.length) { %>
+          <tr><td colspan="9"><div class="empty"><span class="big">—</span><%= _t('Nobody is blacklisted for this filter.') %></div></td></tr>
+        <% } %>
+        <% data.rows.forEach(function (r) { %>
+          <tr>
+            <td class="who"><strong><%= r.username %></strong>
+              <% if (r.deposited_after) { %><span class="badge badge-warn"><%= _t('deposited again') %></span><% } %>
+              <% if (r.prev_caller) { %><div class="muted tiny"><%= _t('was with {name}', { name: r.prev_caller }) %></div><% } %>
+            </td>
+            <td class="num nowrap"><%= r.mobile || '—' %></td>
+            <td class="muted tiny nowrap"><%= r.blacklisted_on %></td>
+            <td class="tiny"><%= r.marked_by || '—' %></td>
+            <td class="muted tiny"><%= r.note || '—' %></td>
+            <td class="right num"><%= r.deposit_count %></td>
+            <td class="money right"><%= helpers.money(r.deposit_amount) %></td>
+            <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
+            <% if (can('blacklist.restore')) { %>
+              <td class="right nowrap">
+                <form method="post" action="/blacklist/<%= r.id %>/restore" style="display:inline"
+                      data-confirm="<%= _t('Take {name} off the Blacklist? They will be callable again.', { name: r.username }) %>">
+                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-sm btn-outline"><%= _t('Restore') %></button>
+                </form>
+              </td>
+            <% } %>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if (data.pages > 1) { %>
+    <div class="pagination">
+      <% for (let p = 1; p <= data.pages; p++) { %>
+        <a class="<%= p === data.page ? 'active' : '' %>" href="?<%= query ? query + '&' : '' %>page=<%= p %>"><%= p %></a>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<% if (earlier.length) { %>
+<div class="card">
+  <div class="card-header">
+    <h3><%- icon('list', 15) %> <%= _t('Deleted earlier') %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('marked Fake before the Blacklist existed — only the username and date are left') %></span>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th><%= _t('Username') %></th><th><%= _t('Marked Fake on') %></th><th><%= _t('Marked by') %></th><th><%= _t('Note') %></th></tr></thead>
+      <tbody>
+        <% earlier.forEach(function (r) { %>
+          <tr>
+            <td class="who"><strong><%= r.username %></strong></td>
+            <td class="muted tiny nowrap"><%= r.date %></td>
+            <td class="tiny"><%= r.marked_by || '—' %></td>
+            <td class="muted tiny"><%= r.note || '—' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<%- include('partials/foot') %>

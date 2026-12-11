@@ -41,7 +41,7 @@ async function callers({ from, to }, onlyUser = null) {
               COUNT(*) FILTER (WHERE status = 'new')::int AS new,
               COUNT(*) FILTER (WHERE status = 'no_deposit')::int AS no_deposit
          FROM customers
-        WHERE assigned_to IS NOT NULL
+        WHERE assigned_to IS NOT NULL AND blacklisted_at IS NULL
         GROUP BY assigned_to
      ),
      k AS (

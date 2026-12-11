@@ -120,7 +120,7 @@ async function syncCustomers() {
                 deposit_count = $6, deposit_amount = $7, status = $8, vip_category = $9,
                 reactivated_at = $10, last_synced_at = NOW()
           WHERE id = $1`,
-        [prev.id, r.username, r.mobile || prev.mobile || '', r.first_deposit, r.last_deposit,
+        [prev.id, r.username, prev.mobile_fixed_at ? prev.mobile : (r.mobile || prev.mobile || ''), r.first_deposit, r.last_deposit,
           r.txn_cnt, r.amt, status, vip, reactivatedAt]
       );
       updated++;

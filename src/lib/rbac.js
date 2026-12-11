@@ -59,7 +59,7 @@ const MODULES = [
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
       A('remarks.add', 'Save a remark', { col: 'add', short: 'Remark', needsAny: [...CALL_PAGES, 'followups'] }),
-      A('remarks.fake_delete', 'Use the "Fake" remark (permanently deletes the customer)', { needs: ['remarks.add'], danger: true }),
+      A('remarks.fake_delete', 'Use the "Fake" remark (puts the customer on the Blacklist)', { needs: ['remarks.add'], danger: true }),
     ] },
     { key: 'whatsapp', label: 'WhatsApp inbox', actions: [
       A('whatsapp.send', 'Send messages and reply', { needs: ['whatsapp'] }),
@@ -83,6 +83,12 @@ const MODULES = [
     ] },
   ] },
   { key: 'data', label: 'Data', pages: [
+    { key: 'wrong_numbers', label: 'Wrong Numbers (customers marked Wrong Number, Excel)', actions: [
+      A('wrong_numbers.edit', 'Correct a mobile number (pencil)', { col: 'edit', short: 'Mobile number', needs: ['wrong_numbers'] }),
+    ] },
+    { key: 'blacklist', label: 'Blacklist (customers marked Fake, full mobile, Excel)', actions: [
+      A('blacklist.restore', 'Take a customer off the Blacklist', { needs: ['blacklist'] }),
+    ] },
     { key: 'adddata', label: 'Add Data', actions: [
       A('adddata.save', 'Add deposits (file or paste)', { col: 'add', short: 'Deposits', needs: ['adddata'] }),
       A('adddata.delete_day', 'Delete a whole day', { col: 'delete', short: 'Whole day', needs: ['adddata'], danger: true }),

@@ -86,7 +86,7 @@ async function parse(rowsMatrix) {
     const slice = unique.slice(i, i + CHUNK);
     const got = await db.rows(
       `SELECT id, username, assigned_to, status, vip_category, deposit_count
-         FROM customers WHERE LOWER(username) = ANY($1::text[])`,
+         FROM customers WHERE LOWER(username) = ANY($1::text[]) AND blacklisted_at IS NULL`,
       [slice]
     );
     for (const c of got) found.set(norm(c.username), c);
