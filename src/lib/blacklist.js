@@ -188,7 +188,9 @@ async function fixMobile(id, mobile) {
 
 /* ------------------------------ Excel ------------------------------ */
 
-function sheet(wb, name, columns, rows) {
+function sheet(wb, name, columns, rows, lifetime = false) {
+  // Lifetime deposit amounts are the Super Admin's: others get the file without them.
+  columns = columns.filter((c) => !c.lifetime || lifetime);
   const ws = wb.addWorksheet(name);
   ws.columns = columns;
   const head = ws.getRow(1);
@@ -200,7 +202,7 @@ function sheet(wb, name, columns, rows) {
   return ws;
 }
 
-async function blacklistWorkbook(query) {
+async function blacklistWorkbook(query, { lifetime = false } = {}) {
   const { rows } = await list(query, { all: true });
   const old = await deletedEarlier(query, 100000);
   const wb = new ExcelJS.Workbook();
@@ -214,14 +216,14 @@ async function blacklistWorkbook(query) {
     { header: 'Note', key: 'note', width: 40 },
     { header: 'Status', key: 'status', width: 12 },
     { header: 'Deposits', key: 'dep', width: 10 },
-    { header: 'Deposit amount', key: 'amt', width: 14 },
+    { header: 'Deposit amount', key: 'amt', width: 14, lifetime: true },
     { header: 'Last deposit', key: 'last', width: 14 },
     { header: 'Deposited after blacklist', key: 'again', width: 12 },
   ], rows.map((r) => ({
     username: r.username, mobile: r.mobile, on: r.blacklisted_on, by: r.marked_by || '', prev: r.prev_caller || '',
     note: r.note, status: r.status, dep: r.deposit_count, amt: Number(r.deposit_amount || 0),
     last: r.last_deposit || '', again: r.deposited_after ? 'Yes' : '',
-  })));
+  })), lifetime);
   sheet(wb, 'Deleted earlier', [
     { header: 'Username', key: 'username', width: 24 },
     { header: 'Marked Fake on', key: 'date', width: 16 },
@@ -231,7 +233,7 @@ async function blacklistWorkbook(query) {
   return wb;
 }
 
-async function wrongNumbersWorkbook(query) {
+async function wrongNumbersWorkbook(query, { lifetime = false } = {}) {
   const { rows } = await wrongNumbers(query, { all: true });
   const wb = new ExcelJS.Workbook();
   wb.creator = 'DP7';
@@ -244,12 +246,12 @@ async function wrongNumbersWorkbook(query) {
     { header: 'Note', key: 'note', width: 40 },
     { header: 'Status', key: 'status', width: 12 },
     { header: 'Deposits', key: 'dep', width: 10 },
-    { header: 'Deposit amount', key: 'amt', width: 14 },
+    { header: 'Deposit amount', key: 'amt', width: 14, lifetime: true },
     { header: 'Last deposit', key: 'last', width: 14 },
   ], rows.map((r) => ({
     username: r.username, mobile: r.mobile, on: r.marked_on, by: r.marked_by || '', caller: r.caller_name || '',
     note: r.note || '', status: r.status, dep: r.deposit_count, amt: Number(r.deposit_amount || 0), last: r.last_deposit || '',
-  })));
+  })), lifetime);
   return wb;
 }
 

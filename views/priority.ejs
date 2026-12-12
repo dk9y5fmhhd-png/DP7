@@ -80,7 +80,7 @@
             <th>VIP</th>
             <th><%= _t('Status') %></th>
             <th class="right"><%= _t('Deposits') %></th>
-            <% if (finOn) { %><th class="right"><%= _t('Deposit') %></th><th class="right"><%= _t('Withdrawal') %></th><th class="right"><%= _t('Net') %></th><% } %>
+            <% if (finOn) { %><th class="right"><%= seesLifetime ? _t('Deposit') : _t('Deposit (this month)') %></th><th class="right"><%= seesLifetime ? _t('Withdrawal') : _t('Withdrawal (this month)') %></th><th class="right"><%= seesLifetime ? _t('Net') : _t('Net P&L (this month)') %></th><% } %>
             <th class="right"><%= _t('Inactive') %></th>
             <th><%= _t('Last remark') %></th>
             <th><%= _t('Follow-up') %></th>
@@ -109,10 +109,11 @@
               <td><span class="badge <%= r.status === 'inactive' ? 'badge-danger' : (r.status === 'new' ? 'badge-info' : 'badge-success') %>"><%= _t(r.status) %></span></td>
               <td class="right num"><strong><%= r.deposit_count %></strong></td>
               <% if (finOn) { const f = fin.get(String(r.username).toLowerCase()) || { dep: 0, wd: 0, net: 0, m_dep: 0, m_wd: 0, m_net: 0 };
-                 const tip = _t('This month') + ': ' + helpers.money(f.m_dep) + ' / ' + helpers.money(f.m_wd) + ' / ' + (f.m_net < 0 ? '−' : '') + helpers.money(Math.abs(f.m_net)); %>
-                <td class="money right" title="<%= tip %>"><%= helpers.money(f.dep) %></td>
-                <td class="money right" title="<%= tip %>"><%= helpers.money(f.wd) %></td>
-                <td class="money right" title="<%= tip %>" style="color:var(--<%= f.net < 0 ? 'danger' : 'success' %>)"><strong><%= (f.net < 0 ? '−' : '') + helpers.money(Math.abs(f.net)) %></strong></td>
+                 const tip = seesLifetime ? _t('This month') + ': ' + helpers.money(f.m_dep) + ' / ' + helpers.money(f.m_wd) + ' / ' + (f.m_net < 0 ? '−' : '') + helpers.money(Math.abs(f.m_net)) : '';
+               const show = seesLifetime ? { dep: f.dep, wd: f.wd, net: f.net } : { dep: f.m_dep, wd: f.m_wd, net: f.m_net }; %>
+                <td class="money right" title="<%= tip %>"><%= helpers.money(show.dep) %></td>
+                <td class="money right" title="<%= tip %>"><%= helpers.money(show.wd) %></td>
+                <td class="money right" title="<%= tip %>" style="color:var(--<%= show.net < 0 ? 'danger' : 'success' %>)"><strong><%= (show.net < 0 ? '−' : '') + helpers.money(Math.abs(show.net)) %></strong></td>
               <% } %>
               <td class="right num"><%= r.days_inactive < 9999 ? r.days_inactive + 'd' : '—' %></td>
               <td class="muted tiny"><%= _t(r.last_remark || '—') %></td>

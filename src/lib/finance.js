@@ -130,6 +130,7 @@ const SORTS = {
   net_desc: 'net DESC, username', net_asc: 'net ASC, username',
   dep_desc: 'dep_amt DESC, username', wd_desc: 'wd_amt DESC, username',
   m_net_desc: 'm_net DESC, username', m_net_asc: 'm_net ASC, username',
+  m_dep_desc: 'm_dep DESC, username', m_wd_desc: 'm_wd DESC, username',
   name: 'username',
 };
 const PER_PAGE = 100;
@@ -209,4 +210,7 @@ async function figuresFor(usernames, startISO, m) {
   return out;
 }
 
-module.exports = { start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, PER_PAGE };
+// Sorts that use only this month's money (the only money callers, Office staff and HR may see).
+const MONTH_SORTS = ['m_net_desc', 'm_net_asc', 'm_dep_desc', 'm_wd_desc', 'name'];
+
+module.exports = { start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, MONTH_SORTS, PER_PAGE };

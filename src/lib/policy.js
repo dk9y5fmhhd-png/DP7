@@ -196,6 +196,9 @@ const attr = (v) => String(v).replace(/&(?!amp;)/g, '&amp;').replace(/"/g, '&quo
 // the text (a customer's name) but only links it when it may be opened.
 function viewHelpers(req, res, next) {
   const user = () => req.session && req.session.user;
+  // Lifetime / all-time deposit amounts: the Super Admin only. Everyone else
+  // (callers, Office staff, HR) sees money for the current month on Finance.
+  res.locals.seesLifetime = auth.isSuper(user());
   res.locals.canOpen = (url) => allows(user(), url);
   res.locals.linkTo = (url) => (allows(user(), url) ? ` href="${attr(url)}"` : '');
   next();

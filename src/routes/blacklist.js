@@ -43,7 +43,7 @@ router.get('/', async (req, res, next) => {
 
 router.get('/export.xlsx', async (req, res, next) => {
   try {
-    const wb = await B.blacklistWorkbook(req.query);
+    const wb = await B.blacklistWorkbook(req.query, { lifetime: auth.isSuper(req.session.user) });
     await auth.audit(req, 'blacklist_export', JSON.stringify({ from: req.query.from || '', to: req.query.to || '' }));
     await B.send(res, wb, `blacklist-${D.todayISO()}.xlsx`);
   } catch (err) {

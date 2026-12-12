@@ -19,7 +19,7 @@
         <option value=""><%= _t('All levels') %></option>
         <% levels.forEach(function (l) { %>
           <option value="<%= l.id %>" <%= String(filters.level) === String(l.id) ? 'selected' : '' %>>
-            <%= l.name %> (<%= helpers.money(l.min) %><%= l.max === null ? '+' : ' – ' + helpers.money(l.max) %>)
+            <%= l.name %><% if (seesLifetime) { %> (<%= helpers.money(l.min) %><%= l.max === null ? '+' : ' – ' + helpers.money(l.max) %>)<% } %>
           </option>
         <% }); %>
       </select>
@@ -78,7 +78,7 @@
              const daysInactive = Math.max(0, Math.round((new Date(filters.date) - new Date(r.last_deposit)) / 86400000)); %>
           <tr>
             <td class="who"><strong><%= r.username %></strong>
-              <div class="muted tiny"><%= _t('{total_deposited} · {deposit_count} deposits', { total_deposited: (helpers.money(r.total_deposited)), deposit_count: (r.deposit_count) }) %></div>
+              <div class="muted tiny"><%= seesLifetime ? _t('{total_deposited} · {deposit_count} deposits', { total_deposited: (helpers.money(r.total_deposited)), deposit_count: (r.deposit_count) }) : _t('{deposit_count} deposits', { deposit_count: (r.deposit_count) }) %></div>
             </td>
             <td class="num nowrap">
               <%= mask(r.mobile) %>

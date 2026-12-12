@@ -66,7 +66,7 @@
           <th style="width:44px">#</th>
           <th><%= _t('Username') %></th>
           <th><%= _t('Mobile Number') %></th>
-          <th class="right"><%= _t('Total Deposited') %></th>
+          <% if (seesLifetime) { %><th class="right"><%= _t('Total Deposited') %></th><% } %>
           <th class="right"><%= _t('Deposits') %></th>
           <th><%= _t('Level') %></th>
           <th><%= _t('Status') %></th>
@@ -86,7 +86,7 @@
               <%= mask(r.mobile) %>
               <% if (r.dupeCount > 1) { %><span class="badge badge-warn">×<%= r.dupeCount %></span><% } %>
             </td>
-            <td class="money right"><%= helpers.money(r.total_deposited) %></td>
+            <% if (seesLifetime) { %><td class="money right"><%= helpers.money(r.total_deposited) %></td><% } %>
             <td class="num right"><%= r.deposit_count %></td>
             <td><span class="badge <%= r.levelClass %>"><%= r.levelName || _t('No level') %></span></td>
             <td>

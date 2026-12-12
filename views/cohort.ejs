@@ -89,7 +89,7 @@
           <% g.rows.forEach(function (r) { %>
             <tr>
               <td class="who"><strong><%= r.username %></strong>
-                <div class="muted tiny"><%= _t('{total_deposited} · {deposit_count} deposits', { total_deposited: (helpers.money(r.total_deposited)), deposit_count: (r.deposit_count) }) %></div>
+                <div class="muted tiny"><%= seesLifetime ? _t('{total_deposited} · {deposit_count} deposits', { total_deposited: (helpers.money(r.total_deposited)), deposit_count: (r.deposit_count) }) : _t('{deposit_count} deposits', { deposit_count: (r.deposit_count) }) %></div>
               </td>
               <td class="num nowrap">
                 <%= mask(r.mobile) %>
