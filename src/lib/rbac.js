@@ -55,11 +55,12 @@ const MODULES = [
     { key: 'mycalls', label: 'My Calls', actions: [] },
     { key: 'due', label: 'Follow-ups Due', actions: [] },
     { key: 'calls', label: 'Call Log', actions: [] },
+    { key: 'finance', label: 'Finance (deposits, withdrawals, net balance of own customers; HR: regular customers)', actions: [] },
     { key: 'caller_report', label: 'Performance Report (own customers by status, calls and remarks)', actions: [] },
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
       A('remarks.add', 'Save a remark', { col: 'add', short: 'Remark', needsAny: [...CALL_PAGES, 'followups'] }),
-      A('remarks.fake_delete', 'Use the "Fake" remark (permanently deletes the customer)', { needs: ['remarks.add'], danger: true }),
+      A('remarks.fake_delete', 'Use the "Fake" remark (puts the customer on the Blacklist)', { needs: ['remarks.add'], danger: true }),
     ] },
     { key: 'whatsapp', label: 'WhatsApp inbox', actions: [
       A('whatsapp.send', 'Send messages and reply', { needs: ['whatsapp'] }),
@@ -83,6 +84,12 @@ const MODULES = [
     ] },
   ] },
   { key: 'data', label: 'Data', pages: [
+    { key: 'wrong_numbers', label: 'Wrong Numbers (customers marked Wrong Number, Excel)', actions: [
+      A('wrong_numbers.edit', 'Correct a mobile number (pencil)', { col: 'edit', short: 'Mobile number', needs: ['wrong_numbers'] }),
+    ] },
+    { key: 'blacklist', label: 'Blacklist (customers marked Fake, full mobile, Excel)', actions: [
+      A('blacklist.restore', 'Take a customer off the Blacklist', { needs: ['blacklist'] }),
+    ] },
     { key: 'adddata', label: 'Add Data', actions: [
       A('adddata.save', 'Add deposits (file or paste)', { col: 'add', short: 'Deposits', needs: ['adddata'] }),
       A('adddata.delete_day', 'Delete a whole day', { col: 'delete', short: 'Whole day', needs: ['adddata'], danger: true }),
@@ -135,6 +142,7 @@ const MODULES = [
     { key: 'users', label: 'Users', superOnly: true, actions: [] },
     { key: 'settings', label: 'Settings, roles and permissions', superOnly: true, actions: [] },
     { key: 'backup', label: 'Backup', superOnly: true, actions: [] },
+    { key: 'withdrawals', label: 'Withdrawal Upload', superOnly: true, actions: [] },
   ] },
 ];
 
@@ -190,7 +198,7 @@ function satisfied(set) {
 }
 
 // "All pages" on the Users page has always meant the ordinary pages only.
-const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'caller_report', 'whatsapp',
+const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'caller_report', 'finance', 'whatsapp',
   'upload', 'adddata', 'reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report'];
 
 /* ------------------------------ roles (cached briefly) ------------------------------ */

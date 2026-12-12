@@ -46,7 +46,7 @@ async function dailyCounts(ym, scopeSql = '', scopeParams = []) {
     `SELECT first_deposit::text AS d, COUNT(*)::int AS c,
             COALESCE(SUM(deposit_amount), 0)::float8 AS amt
        FROM customers
-      WHERE first_deposit >= $1::date
+      WHERE blacklisted_at IS NULL AND first_deposit >= $1::date
         AND first_deposit < ($1::date + INTERVAL '1 month')
         ${scopeSql}
       GROUP BY first_deposit
@@ -99,7 +99,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
     const prevTotal = Number(
       await db.value(
         `SELECT COUNT(*)::int FROM customers
-          WHERE first_deposit >= $1::date AND first_deposit < ($1::date + INTERVAL '1 month')
+          WHERE blacklisted_at IS NULL AND first_deposit >= $1::date AND first_deposit < ($1::date + INTERVAL '1 month')
           ${scopeSql}`,
         [prevYm + '-01', ...scopeParams]
       )
@@ -118,7 +118,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
            FROM customers c
            LEFT JOIN users u ON u.id = c.assigned_to
            LEFT JOIN latest_followup lf ON lf.uname = LOWER(c.username)
-          WHERE c.first_deposit = $1::date
+          WHERE c.blacklisted_at IS NULL AND c.first_deposit = $1::date
             ${admin ? '' : ` AND c.assigned_to = $2 AND ${V.ownedVisibleSql('c', '$2')}`}
           ORDER BY c.deposit_amount DESC, c.username`,
         admin ? [dateStr] : [dateStr, me.id]

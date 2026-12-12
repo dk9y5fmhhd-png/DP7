@@ -1,0 +1,124 @@
+<%- include('partials/head') %>
+<%
+  const net = function (n) { return (n < 0 ? '−' : '') + helpers.money(Math.abs(n)); };
+  const change = function (now, before) {
+    if (!before) return now ? '—' : '0%';
+    const p = Math.round(((now - before) / Math.abs(before)) * 1000) / 10;
+    return (p > 0 ? '+' : '') + p + '%';
+  };
+  const months = series.map(function (s) { return s.ym; });
+  if (months.indexOf(m.ym) === -1) months.unshift(m.ym);
+%>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('month', 18) %> <%= _t('Monthly Report') %></h1>
+    <div class="sub">
+      <% if (scopeKind === 'own') { %><%= _t('Month by month, for your own customers.') %>
+      <% } else if (scopeKind === 'hr') { %><%= _t('Month by month, for regular customers. Office Users are never included.') %>
+      <% } else { %><%= _t('Month by month, for every customer.') %><% } %>
+    </div>
+  </div>
+  <div class="chips">
+    <a class="btn btn-outline btn-sm" href="/finance"><%- icon('money', 13) %> <%= _t('Finance') %></a>
+  </div>
+</div>
+
+<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net Deposit Balance = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
+
+<div class="card">
+  <form method="get" action="/finance/monthly" class="filter-bar">
+    <div>
+      <label><%= _t('Month') %></label>
+      <select name="month" data-autosubmit>
+        <% months.forEach(function (ym) { %><option value="<%= ym %>" <%= ym === m.ym ? 'selected' : '' %>><%= ym %></option><% }); %>
+      </select>
+    </div>
+    <% if (scopeKind === 'all') { %>
+    <div>
+      <label><%= _t('Group') %></label>
+      <select name="group" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <option value="regular" <%= group === 'regular' ? 'selected' : '' %>><%= _t('Regular customers') %></option>
+        <option value="office" <%= group === 'office' ? 'selected' : '' %>><%= _t('Office Users') %></option>
+      </select>
+    </div>
+    <% } %>
+    <div><button class="btn btn-sm" type="submit"><%= _t('View') %></button></div>
+  </form>
+</div>
+
+<div class="stat-grid">
+  <div class="stat"><div class="label"><%= _t('Monthly deposit amount') %></div><div class="value"><%= helpers.money(cur.m_dep) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_dep, before.m_dep), month: prev.ym }) %></div></div>
+  <div class="stat"><div class="label"><%= _t('Monthly withdrawal amount') %></div><div class="value"><%= helpers.money(cur.m_wd) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_wd, before.m_wd), month: prev.ym }) %></div></div>
+  <div class="stat <%= cur.m_net > 0 ? 'ok' : (cur.m_net < 0 ? 'bad' : '') %>"><div class="label"><%= _t('Monthly net deposit balance') %></div><div class="value"><%= net(cur.m_net) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_net, before.m_net), month: prev.ym }) %></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('week', 15) %> <%= _t('Month-to-month') %></h3></div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th><%= _t('Month') %></th><th class="right"><%= _t('Deposits') %></th><th class="right"><%= _t('Withdrawals') %></th><th class="right"><%= _t('Net') %></th><th class="right"><%= _t('Deposit Count') %></th><th class="right"><%= _t('Withdrawal Count') %></th></tr></thead>
+      <tbody>
+        <% if (!series.length) { %><tr><td colspan="6"><div class="empty"><span class="big">—</span><%= _t('No deposits or withdrawals yet.') %></div></td></tr><% } %>
+        <% series.forEach(function (s) { %>
+          <tr<%= s.ym === m.ym ? ' style="font-weight:600"' : '' %>>
+            <td><a href="/finance/monthly?month=<%= s.ym %><%= group ? '&group=' + group : '' %>"><%= s.ym %></a></td>
+            <td class="money right"><%= helpers.money(s.dep) %></td>
+            <td class="money right"><%= helpers.money(s.wd) %></td>
+            <td class="money right" style="color:var(--<%= s.net < 0 ? 'danger' : 'success' %>)"><%= net(s.net) %></td>
+            <td class="right num"><%= s.dep_cnt.toLocaleString('en-IN') %></td>
+            <td class="right num"><%= s.wd_cnt.toLocaleString('en-IN') %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<% if (callers.length) { %>
+<div class="card">
+  <div class="card-header"><h3><%- icon('users', 15) %> <%= _t('Caller-wise') %> — <%= m.ym %></h3></div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th><%= _t('Caller') %></th><th class="right"><%= _t('Customers') %></th><th class="right"><%= _t('Deposits') %></th><th class="right"><%= _t('Withdrawals') %></th><th class="right"><%= _t('Net') %></th></tr></thead>
+      <tbody>
+        <% callers.forEach(function (c) { %>
+          <tr>
+            <td class="who"><strong><%= c.name %></strong></td>
+            <td class="right num"><%= c.customers.toLocaleString('en-IN') %></td>
+            <td class="money right"><%= helpers.money(c.m_dep) %></td>
+            <td class="money right"><%= helpers.money(c.m_wd) %></td>
+            <td class="money right" style="color:var(--<%= c.m_net < 0 ? 'danger' : 'success' %>)"><strong><%= net(c.m_net) %></strong></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Customer-wise activity') %> — <%= m.ym %></h3>
+    <span class="muted tiny" style="margin-left:auto"><%= _t('customers who deposited or withdrew this month, {n} in all', { n: list.count }) %></span></div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th><%= _t('Username') %></th><% if (scopeKind !== 'own') { %><th><%= _t('Caller') %></th><% } %><th class="right"><%= _t('Deposit') %></th><th class="right"><%= _t('Withdrawal') %></th><th class="right"><%= _t('Net') %></th></tr></thead>
+      <tbody>
+        <% if (!list.rows.length) { %><tr><td colspan="5"><div class="empty"><span class="big">—</span><%= _t('Nothing this month.') %></div></td></tr><% } %>
+        <% list.rows.forEach(function (r) { %>
+          <tr>
+            <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
+            <% if (scopeKind !== 'own') { %><td class="tiny"><%= r.caller_name || '—' %></td><% } %>
+            <td class="money right"><%= helpers.money(r.m_dep) %></td>
+            <td class="money right"><%= helpers.money(r.m_wd) %></td>
+            <td class="money right" style="color:var(--<%= r.m_net < 0 ? 'danger' : 'success' %>)"><strong><%= net(r.m_net) %></strong></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% if (list.pages > 1) { %><div class="muted tiny" style="padding:10px"><%= _t('Showing the first {n} customers.', { n: 100 }) %></div><% } %>
+</div>
+
+<%- include('partials/foot') %>

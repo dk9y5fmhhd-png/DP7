@@ -31,7 +31,7 @@
   <div class="stat <%= totals.fake ? 'bad' : 'ok' %>">
     <div class="label"><%= _t('Marked fake') %></div>
     <div class="value"><%= totals.fake %></div>
-    <div class="hint"><%= _t('deleted permanently') %></div>
+    <div class="hint"><%= _t('put on the Blacklist') %></div>
   </div>
   <div class="stat warn">
     <div class="label"><%= _t('Coming back') %></div>
@@ -206,7 +206,7 @@
       <dt><%= _t('Not Interested') %></dt>
       <dd><%- _th('Returns after <strong>15 days</strong> — kept in the backlog, not deleted.') %></dd>
       <dt><%= _t('Fake') %></dt>
-      <dd><%- _th('Customer is <strong>deleted permanently</strong> with their remarks and calls. The count still shows here because every remark is logged separately.') %></dd>
+      <dd><%- _th('Customer goes on the <strong>Blacklist</strong> — kept with all their data, but left out of every calling list. Every remark is logged separately, so it is counted here.') %></dd>
       <dt><%= _t('No Answer / Not Reachable') %></dt>
       <dd><%- _th('Returns the <strong>next day</strong> — this is what builds the retry queue.') %></dd>
       <dt><%= _t('Tomorrow due') %></dt>

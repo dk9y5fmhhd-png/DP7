@@ -1,0 +1,98 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('upload', 18) %> <%= _t('Withdrawal Upload') %></h1>
+    <div class="sub"><%= _t('Upload the withdrawal file (UserName, Amount, DATE, UTR). You see a preview first; nothing is saved until you press Save. The UTR stops the same withdrawal from being counted twice.') %></div>
+  </div>
+</div>
+
+<% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'danger' : 'success' %>"><%= _tm(flash.message) %></div><% } %>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('day', 15) %> <%= _t('Counting from') %></h3></div>
+  <form method="post" action="/withdrawals/start" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div>
+      <label><%= _t('Go-live date') %></label>
+      <input type="date" name="start" value="<%= start || '' %>" required>
+    </div>
+    <div><button class="btn btn-sm" type="submit"><%= _t('Save') %></button></div>
+    <span class="muted tiny"><%= _t('Deposits and withdrawals are both counted from this date, so the Net Deposit Balance compares like with like.') %></span>
+  </form>
+</div>
+
+<% if (preview) { const s = preview.summary; %>
+<div class="card">
+  <div class="card-header"><h3><%- icon('list', 15) %> <%= _t('Preview') %> — <%= s.filename %></h3></div>
+  <div class="stat-grid" style="padding:14px">
+    <div class="stat"><div class="label"><%= _t('Rows in the file') %></div><div class="value"><%= s.inFile.toLocaleString('en-IN') %></div></div>
+    <div class="stat ok"><div class="label"><%= _t('New withdrawals') %></div><div class="value"><%= s.fresh.toLocaleString('en-IN') %></div><div class="hint"><%= helpers.money(s.amount) %></div></div>
+    <div class="stat <%= s.duplicates ? 'warn' : '' %>"><div class="label"><%= _t('Already saved (UTR)') %></div><div class="value"><%= s.duplicates.toLocaleString('en-IN') %></div><div class="hint"><%= _t('skipped') %></div></div>
+    <div class="stat <%= s.rejected ? 'bad' : '' %>"><div class="label"><%= _t('Rejected') %></div><div class="value"><%= s.rejected.toLocaleString('en-IN') %></div></div>
+    <div class="stat"><div class="label"><%= _t('Dates') %></div><div class="value" style="font-size:16px"><%= s.from ? s.from + ' → ' + s.to : '—' %></div></div>
+    <div class="stat"><div class="label"><%= _t('Usernames not in the CRM') %></div><div class="value"><%= s.unknown.toLocaleString('en-IN') %></div><div class="hint"><%= _t('saved, shown once they appear') %></div></div>
+  </div>
+  <% if (s.alreadyUploaded) { %><div class="alert alert-danger" style="margin:0 14px 14px"><%= _t('This exact file was uploaded before. Its withdrawals are already saved.') %></div><% } %>
+  <% if (s.notCleared) { %><div class="muted tiny" style="padding:0 14px 10px"><%= _t('{n} rows were not CLEAR and are left out.', { n: s.notCleared }) %></div><% } %>
+  <% if (s.errors.length) { %>
+    <div class="table-wrapper"><table>
+      <thead><tr><th><%= _t('Line') %></th><th><%= _t('Reason') %></th></tr></thead>
+      <tbody><% s.errors.forEach(function (e) { %><tr><td class="num"><%= e.line %></td><td><%= e.reason %></td></tr><% }); %></tbody>
+    </table></div>
+  <% } %>
+  <div style="display:flex;gap:10px;padding:14px">
+    <% if (s.fresh > 0) { %>
+    <form method="post" action="/withdrawals/confirm">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <input type="hidden" name="batch" value="<%= preview.batch %>">
+      <button class="btn btn-primary" type="submit"><%- icon('check', 14) %> <%= _t('Save {n} withdrawals', { n: s.fresh }) %></button>
+    </form>
+    <% } %>
+    <form method="post" action="/withdrawals/cancel">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <input type="hidden" name="batch" value="<%= preview.batch %>">
+      <button class="btn btn-outline" type="submit"><%= _t('Cancel') %></button>
+    </form>
+  </div>
+</div>
+<% } %>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('upload', 15) %> <%= _t('Upload a file') %></h3></div>
+  <form method="post" action="/withdrawals/preview" enctype="multipart/form-data" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+    <div style="flex:1 1 260px"><label><%= _t('File (.xlsx or .csv)') %></label><input type="file" name="file" accept=".xlsx,.xlsm,.xls,.csv" required></div>
+    <div><button class="btn btn-primary" type="submit"><%- icon('search', 14) %> <%= _t('Preview') %></button></div>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('clock', 15) %> <%= _t('Saved uploads') %></h3></div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr><th><%= _t('Saved on') %></th><th><%= _t('By') %></th><th><%= _t('Dates') %></th><th class="right"><%= _t('Withdrawals') %></th><th class="right"><%= _t('Amount') %></th><th></th></tr></thead>
+      <tbody>
+        <% if (!history.length) { %><tr><td colspan="6"><div class="empty"><span class="big">—</span><%= _t('No withdrawals uploaded yet.') %></div></td></tr><% } %>
+        <% history.forEach(function (h) { %>
+          <tr>
+            <td class="muted tiny nowrap"><%= helpers.prettyDateTime(h.at) %></td>
+            <td class="tiny"><%= h.by || '—' %></td>
+            <td class="tiny nowrap"><%= h.from_date %> → <%= h.to_date %></td>
+            <td class="right num"><%= h.rows.toLocaleString('en-IN') %></td>
+            <td class="money right"><%= helpers.money(h.amount) %></td>
+            <td class="right">
+              <form method="post" action="/withdrawals/<%= h.batch %>/remove" style="display:inline"
+                    data-confirm="<%= _t('Remove all {n} withdrawals of this upload?', { n: h.rows }) %>">
+                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-sm btn-danger"><%= _t('Remove') %></button>
+              </form>
+            </td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('partials/foot') %>

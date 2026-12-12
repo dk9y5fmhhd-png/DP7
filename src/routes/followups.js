@@ -229,7 +229,7 @@ router.post('/', auth.requireLogin, async (req, res, next) => {
     if (R.DELETES.has(actionType) && !auth.can(req.session.user, 'remarks.fake_delete')) {
       return require('../lib/respond').fail(req, res, 403, {
         title: 'Access denied', heading: 'Access denied',
-        message: 'Your role cannot use "Fake" — it deletes the customer. Ask the Super Admin.',
+        message: 'Your role cannot use "Fake" — it puts the customer on the Blacklist. Ask the Super Admin.',
       });
     }
 
@@ -240,14 +240,10 @@ router.post('/', auth.requireLogin, async (req, res, next) => {
          VALUES ($1,$2,$3,$4,$5)`,
         [req.session.user.id, username, actionType, actionDate, response]
       ).catch(() => null);
-      await db.query(
-        `DELETE FROM calls WHERE customer_id IN (SELECT id FROM customers WHERE LOWER(username) = LOWER($1))`,
-        [username]
-      ).catch(() => null);
-      await db.query('DELETE FROM followups WHERE LOWER(username) = LOWER($1)', [username]);
-      const del = await db.query('DELETE FROM customers WHERE LOWER(username) = LOWER($1)', [username]);
-      await auth.audit(req, 'remark_fake_delete', `${username} deleted rows=${del.rowCount}`);
-      req.session.flash = { type: 'success', message: `${username} marked Fake and deleted permanently.` };
+      // Nothing is deleted: the customer goes on the Blacklist, with their data.
+      const done = await require('../lib/blacklist').mark(db, { username, userId: req.session.user.id, note: response });
+      await auth.audit(req, 'remark_fake_blacklist', `${username} blacklisted rows=${done}`);
+      req.session.flash = { type: 'success', message: `${username} marked Fake and put on the Blacklist.` };
       return res.redirect(back);
     }
 

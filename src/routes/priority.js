@@ -8,6 +8,14 @@ const C = require('../lib/customers');
 const R = require('../lib/remarks');
 const D = require('../lib/dates');
 const V = require('../lib/vip-access');
+const F = require('../lib/finance');
+
+// Deposit / withdrawal / net for the customers on one page of a calling list.
+async function money(user, rows) {
+  const on = auth.can(user, 'finance');
+  if (!on) return { finOn: false, fin: new Map() };
+  return { finOn: true, fin: await F.figuresFor(rows.map((r) => r.username), await F.start(), F.month()) };
+}
 
 const router = express.Router();
 
@@ -66,7 +74,9 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       admin ? [] : [me.id]
     );
 
+    const { finOn, fin } = await money(req.session.user, rows);
     res.render('priority', {
+      finOn, fin,
       title: 'Calling List',
       page: 'priority',
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
@@ -289,7 +299,9 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
       [me, today, tab]
     );
 
+    const { finOn, fin } = await money(req.session.user, visibleRows);
     res.render('mycalls', {
+      finOn, fin,
       waWaiting,
       title: 'My Calls',
       page: 'mycalls',
@@ -418,11 +430,11 @@ router.post('/remark', auth.requireLogin, async (req, res, next) => {
       throw new Error('That customer is not assigned to you.');
     }
     if (!R.ALL_ACTIONS.includes(action)) throw new Error('Choose a remark.');
-    // "Fake" deletes the customer, so it needs its own permission.
+    // "Fake" blacklists the customer, so it needs its own permission.
     if (R.DELETES.has(action) && !auth.can(req.session.user, 'remarks.fake_delete')) {
       return require('../lib/respond').fail(req, res, 403, {
         title: 'Access denied', heading: 'Access denied',
-        message: 'Your role cannot use "Fake" — it deletes the customer. Ask the Super Admin.',
+        message: 'Your role cannot use "Fake" — it puts the customer on the Blacklist. Ask the Super Admin.',
       });
     }
 
@@ -457,16 +469,12 @@ router.post('/remark', auth.requireLogin, async (req, res, next) => {
         [req.session.user.id, username, action, date, note]
       ).catch(() => null);
 
-      if (cust) {
-        await db.query('DELETE FROM calls WHERE customer_id = $1', [cust.id]).catch(() => null);
-      }
-      await db.query('DELETE FROM followups WHERE LOWER(username) = LOWER($1)', [username]).catch(() => null);
-      const del = await db.query('DELETE FROM customers WHERE LOWER(username) = LOWER($1)', [username]);
-
-      await auth.audit(req, 'remark_fake_delete', `${username} deleted (rows=${del.rowCount})`);
+      // Nothing is deleted: the customer goes on the Blacklist, with their data.
+      const done = await require('../lib/blacklist').mark(db, { username, userId: req.session.user.id, note });
+      await auth.audit(req, 'remark_fake_blacklist', `${username} blacklisted (rows=${done})`);
       req.session.flash = {
         type: 'success',
-        message: `${username} marked Fake and deleted permanently (${del.rowCount} record).`,
+        message: `${username} marked Fake and put on the Blacklist.`,
       };
       return res.redirect(req.get('referer') || '/calling/my');
     }
