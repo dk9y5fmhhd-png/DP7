@@ -29,7 +29,7 @@ router.get('/', async (req, res, next) => {
 
 router.get('/export.xlsx', async (req, res, next) => {
   try {
-    const wb = await B.wrongNumbersWorkbook(req.query);
+    const wb = await B.wrongNumbersWorkbook(req.query, { lifetime: auth.isSuper(req.session.user) });
     await auth.audit(req, 'wrong_numbers_export', '');
     await B.send(res, wb, `wrong-numbers-${D.todayISO()}.xlsx`);
   } catch (err) {

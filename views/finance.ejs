@@ -15,57 +15,68 @@
   <div class="titles">
     <h1><%- icon('money', 18) %> <%= _t('Finance') %></h1>
     <div class="sub">
-      <% if (scopeKind === 'own') { %><%= _t('Deposits, withdrawals and the net balance of your own customers.') %>
-      <% } else if (scopeKind === 'hr') { %><%= _t('Deposits, withdrawals and the net balance of regular customers. Office Users are never included.') %>
-      <% } else { %><%= _t('Deposits, withdrawals and the net balance of every customer.') %><% } %>
+      <% if (!lifetime && scopeKind === 'own') { %><%= _t('This month: deposits, withdrawals and net P&L of your own customers.') %>
+      <% } else if (!lifetime && scopeKind === 'hr') { %><%= _t('This month: deposits, withdrawals and net P&L of regular customers. Office Users are never included.') %>
+      <% } else if (!lifetime) { %><%= _t('This month: deposits, withdrawals and net P&L.') %>
+      <% } else { %><%= _t('Deposits, withdrawals and the net P&L of every customer.') %><% } %>
     </div>
   </div>
   <div class="chips">
-    <a class="btn btn-outline btn-sm" href="/finance/monthly"><%- icon('month', 13) %> <%= _t('Monthly Report') %></a>
-    <span class="chip"><%- icon('day', 13) %> <%= start ? _t('since {date}', { date: start }) : _t('no withdrawals yet') %></span>
+    <% if (lifetime) { %><a class="btn btn-outline btn-sm" href="/finance/monthly"><%- icon('month', 13) %> <%= _t('Monthly Report') %></a><% } %>
+    <span class="chip"><%- icon('day', 13) %> <%= lifetime ? (start ? _t('since {date}', { date: start }) : _t('no withdrawals yet')) : m.ym %></span>
   </div>
 </div>
 
-<% if (!start) { %><div class="alert alert-danger"><%= _t('Withdrawals have not been uploaded yet, so the net balance is not ready.') %></div><% } %>
-<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net Deposit Balance = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
+<% if (lifetime && !start) { %><div class="alert alert-danger"><%= _t('Withdrawals have not been uploaded yet, so the net balance is not ready.') %></div><% } %>
+<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net P&L = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
 
+<% if (lifetime) { %>
 <div class="stat-grid">
   <div class="stat"><div class="label"><%= _t('Total Customers') %></div><div class="value"><%= totals.customers.toLocaleString('en-IN') %></div></div>
   <div class="stat"><div class="label"><%= _t('Total Deposits') %></div><div class="value"><%= helpers.money(totals.dep_amt) %></div></div>
   <div class="stat"><div class="label"><%= _t('Total Withdrawals') %></div><div class="value"><%= helpers.money(totals.wd_amt) %></div></div>
   <div class="stat"><div class="label"><%= _t('Deposit Count') %></div><div class="value"><%= totals.dep_cnt.toLocaleString('en-IN') %></div></div>
   <div class="stat"><div class="label"><%= _t('Withdrawal Count') %></div><div class="value"><%= totals.wd_cnt.toLocaleString('en-IN') %></div></div>
-  <div class="stat <%= tone(totals.net) %>"><div class="label"><%= _t('Net Deposit Balance') %></div><div class="value"><%= net(totals.net) %></div></div>
+  <div class="stat <%= tone(totals.net) %>"><div class="label"><%= _t('Net P&L') %></div><div class="value"><%= net(totals.net) %></div></div>
 </div>
+<% } %>
 
 <div class="stat-grid">
-  <div class="stat"><div class="label"><%= _t('This month: deposits') %></div><div class="value"><%= helpers.money(totals.m_dep) %></div><div class="hint"><%= m.ym %></div></div>
-  <div class="stat"><div class="label"><%= _t('This month: withdrawals') %></div><div class="value"><%= helpers.money(totals.m_wd) %></div></div>
-  <div class="stat <%= tone(totals.m_net) %>"><div class="label"><%= _t('This month: net') %></div><div class="value"><%= net(totals.m_net) %></div></div>
+  <div class="stat"><div class="label"><%= lifetime ? _t('This month: deposits') : _t('Total Deposit') %></div><div class="value"><%= helpers.money(totals.m_dep) %></div><div class="hint"><%= m.ym %></div></div>
+  <div class="stat"><div class="label"><%= lifetime ? _t('This month: withdrawals') : _t('Total Withdrawal') %></div><div class="value"><%= helpers.money(totals.m_wd) %></div><div class="hint"><%= m.ym %></div></div>
+  <div class="stat <%= tone(totals.m_net) %>"><div class="label"><%= lifetime ? _t('This month: net') : _t('Net P&L') %></div><div class="value"><%= net(totals.m_net) %></div><div class="hint"><%= m.ym %></div></div>
 </div>
 
 <% if (callers.length) { %>
 <div class="card">
-  <div class="card-header"><h3><%- icon('users', 15) %> <%= _t('Caller-wise portfolio') %></h3></div>
+  <div class="card-header"><h3><%- icon('users', 15) %> <%= _t('Caller-wise portfolio') %><% if (!lifetime) { %> — <%= m.ym %><% } %></h3></div>
   <div class="table-wrapper">
     <table>
       <thead><tr>
-        <th><%= _t('Caller') %></th><th class="right"><%= _t('Customers') %></th>
+        <th><%= _t('Caller') %></th>
+        <% if (lifetime) { %><th class="right"><%= _t('Customers') %></th>
         <th class="right"><%= _t('Deposits') %></th><th class="right"><%= _t('Withdrawals') %></th>
         <th class="right"><%= _t('Deposit Count') %></th><th class="right"><%= _t('Withdrawal Count') %></th>
-        <th class="right"><%= _t('Net') %></th><th class="right"><%= _t('This month: net') %></th>
+        <th class="right"><%= _t('Net') %></th><% } else { %>
+        <th class="right"><%= _t('Total Deposit') %></th><th class="right"><%= _t('Total Withdrawal') %></th><% } %>
+        <th class="right"><%= lifetime ? _t('This month: net') : _t('Net P&L') %></th>
       </tr></thead>
       <tbody>
         <% callers.forEach(function (c) { %>
           <tr>
             <td class="who"><strong><%= c.name %></strong><% if (c.login_id) { %><div class="muted tiny"><%= c.login_id %></div><% } %></td>
+            <% if (lifetime) { %>
             <td class="right num"><%= c.customers.toLocaleString('en-IN') %></td>
             <td class="money right"><%= helpers.money(c.dep_amt) %></td>
             <td class="money right"><%= helpers.money(c.wd_amt) %></td>
             <td class="right num"><%= c.dep_cnt.toLocaleString('en-IN') %></td>
             <td class="right num"><%= c.wd_cnt.toLocaleString('en-IN') %></td>
             <td class="money right" style="color:var(--<%= c.net < 0 ? 'danger' : 'success' %>)"><strong><%= net(c.net) %></strong></td>
-            <td class="money right" style="color:var(--<%= c.m_net < 0 ? 'danger' : 'success' %>)"><%= net(c.m_net) %></td>
+            <% } else { %>
+            <td class="money right"><%= helpers.money(c.m_dep) %></td>
+            <td class="money right"><%= helpers.money(c.m_wd) %></td>
+            <% } %>
+            <td class="money right" style="color:var(--<%= c.m_net < 0 ? 'danger' : 'success' %>)"><%= lifetime ? net(c.m_net) : '' %><% if (!lifetime) { %><strong><%= net(c.m_net) %></strong><% } %></td>
           </tr>
         <% }); %>
       </tbody>
@@ -75,7 +86,7 @@
 <% } %>
 
 <div class="card">
-  <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Customer-wise') %></h3></div>
+  <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Customer-wise') %><% if (!lifetime) { %> — <%= m.ym %><% } %></h3></div>
   <form method="get" action="/finance" class="filter-bar">
     <div style="flex:1 1 180px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= list.q %>" placeholder="<%= _t('username…') %>" style="width:100%"></div>
     <div>
@@ -94,7 +105,7 @@
       </select>
     </div>
     <% } %>
-    <% if (scopeKind === 'all') { %>
+    <% if (scopeKind === 'all' && lifetime) { %>
     <div>
       <label><%= _t('Group') %></label>
       <select name="group" data-autosubmit>
@@ -107,10 +118,16 @@
     <div>
       <label><%= _t('Sort') %></label>
       <select name="sort" data-autosubmit>
+        <% if (lifetime) { %>
         <option value="net_desc" <%= list.sort === 'net_desc' ? 'selected' : '' %>><%= _t('Net: highest first') %></option>
         <option value="net_asc" <%= list.sort === 'net_asc' ? 'selected' : '' %>><%= _t('Net: lowest first') %></option>
         <option value="dep_desc" <%= list.sort === 'dep_desc' ? 'selected' : '' %>><%= _t('Deposits: highest first') %></option>
         <option value="wd_desc" <%= list.sort === 'wd_desc' ? 'selected' : '' %>><%= _t('Withdrawals: highest first') %></option>
+        <% } %>
+        <option value="m_net_desc" <%= list.sort === 'm_net_desc' ? 'selected' : '' %>><%= _t('This month: net highest first') %></option>
+        <option value="m_net_asc" <%= list.sort === 'm_net_asc' ? 'selected' : '' %>><%= _t('This month: net lowest first') %></option>
+        <option value="m_dep_desc" <%= list.sort === 'm_dep_desc' ? 'selected' : '' %>><%= _t('This month: deposits highest first') %></option>
+        <option value="m_wd_desc" <%= list.sort === 'm_wd_desc' ? 'selected' : '' %>><%= _t('This month: withdrawals highest first') %></option>
         <option value="name" <%= list.sort === 'name' ? 'selected' : '' %>><%= _t('Username') %></option>
       </select>
     </div>
@@ -122,9 +139,13 @@
       <thead><tr>
         <th><%= _t('Username') %></th><th><%= _t('Status') %></th>
         <% if (scopeKind !== 'own') { %><th><%= _t('Caller') %></th><% } %>
+        <% if (lifetime) { %>
         <th class="right"><%= _t('Deposit') %></th><th class="right"><%= _t('Withdrawal') %></th><th class="right"><%= _t('Net') %></th>
         <th class="right"><%= _t('Deposits / Withdrawals (count)') %></th>
         <th class="right"><%= _t('This month: deposit') %></th><th class="right"><%= _t('This month: withdrawal') %></th><th class="right"><%= _t('This month: net') %></th>
+        <% } else { %>
+        <th class="right"><%= _t('Total Deposit') %></th><th class="right"><%= _t('Total Withdrawal') %></th><th class="right"><%= _t('Net P&L') %></th>
+        <% } %>
       </tr></thead>
       <tbody>
         <% if (!list.rows.length) { %><tr><td colspan="10"><div class="empty"><span class="big">—</span><%= _t('No customers match this filter.') %></div></td></tr><% } %>
@@ -133,13 +154,15 @@
             <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
             <td class="tiny"><%= _t(r.status.charAt(0).toUpperCase() + r.status.slice(1).replace('_', ' ')) %></td>
             <% if (scopeKind !== 'own') { %><td class="tiny"><%= r.caller_name || '—' %></td><% } %>
+            <% if (lifetime) { %>
             <td class="money right"><%= helpers.money(r.dep_amt) %></td>
             <td class="money right"><%= helpers.money(r.wd_amt) %></td>
             <td class="money right" style="color:var(--<%= r.net < 0 ? 'danger' : 'success' %>)"><strong><%= net(r.net) %></strong></td>
             <td class="right num muted"><%= r.dep_cnt %> / <%= r.wd_cnt %></td>
+            <% } %>
             <td class="money right"><%= helpers.money(r.m_dep) %></td>
             <td class="money right"><%= helpers.money(r.m_wd) %></td>
-            <td class="money right" style="color:var(--<%= r.m_net < 0 ? 'danger' : 'success' %>)"><%= net(r.m_net) %></td>
+            <td class="money right" style="color:var(--<%= r.m_net < 0 ? 'danger' : 'success' %>)"><%= lifetime ? net(r.m_net) : '' %><% if (!lifetime) { %><strong><%= net(r.m_net) %></strong><% } %></td>
           </tr>
         <% }); %>
       </tbody>

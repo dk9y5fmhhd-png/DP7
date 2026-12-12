@@ -59,7 +59,7 @@
           <th><%= _t('Mobile') %></th>
           <th><%= _t('Level') %></th>
           <th><%= _t('Deposits') %></th>
-          <th class="right"><%= _t('Total') %></th>
+          <% if (seesLifetime) { %><th class="right"><%= _t('Total') %></th><% } %>
           <th><%= _t('Status') %></th>
           <th><%= _t('Last deposit') %></th>
           <% if (seesAll) { %><th><%= _t('Caller') %></th><% } %>
@@ -81,7 +81,7 @@
             <td class="num nowrap"><%= r.mobile_shown %></td>
             <td class="tiny"><%= _t(tierLabel[r.vip_category] || r.vip_category) %></td>
             <td class="num"><strong><%= r.deposit_count %></strong></td>
-            <td class="money right"><%= helpers.money(r.deposit_amount) %></td>
+            <% if (seesLifetime) { %><td class="money right"><%= helpers.money(r.deposit_amount) %></td><% } %>
             <td>
               <span class="badge <%= r.status === 'active' ? 'badge-success' : (r.status === 'inactive' ? 'badge-danger' : (r.status === 'new' ? 'badge-info' : 'badge-warn')) %>">
                 <%= _t(labels.STATUS_LABEL[r.status] || r.status) %>

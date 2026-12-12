@@ -24,7 +24,7 @@
   </div>
 </div>
 
-<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net Deposit Balance = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
+<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net P&L = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
 
 <div class="card">
   <form method="get" action="/finance/monthly" class="filter-bar">
@@ -51,7 +51,7 @@
 <div class="stat-grid">
   <div class="stat"><div class="label"><%= _t('Monthly deposit amount') %></div><div class="value"><%= helpers.money(cur.m_dep) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_dep, before.m_dep), month: prev.ym }) %></div></div>
   <div class="stat"><div class="label"><%= _t('Monthly withdrawal amount') %></div><div class="value"><%= helpers.money(cur.m_wd) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_wd, before.m_wd), month: prev.ym }) %></div></div>
-  <div class="stat <%= cur.m_net > 0 ? 'ok' : (cur.m_net < 0 ? 'bad' : '') %>"><div class="label"><%= _t('Monthly net deposit balance') %></div><div class="value"><%= net(cur.m_net) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_net, before.m_net), month: prev.ym }) %></div></div>
+  <div class="stat <%= cur.m_net > 0 ? 'ok' : (cur.m_net < 0 ? 'bad' : '') %>"><div class="label"><%= _t('Monthly net P&L') %></div><div class="value"><%= net(cur.m_net) %></div><div class="hint"><%= _t('{pct} vs {month}', { pct: change(cur.m_net, before.m_net), month: prev.ym }) %></div></div>
 </div>
 
 <div class="card">

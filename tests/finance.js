@@ -109,12 +109,13 @@ async function main() {
   const dep = (u, daysAgo, amt, cnt = 1) => db.query(
     `INSERT INTO deposits (play_date, username, mobile, amount, status, txn_count) VALUES ($1, $2, '9876543210', $3, 'successful', $4)`,
     [day(daysAgo), u, amt, cnt]);
-  await dep('fn_a1', 2, 1000);
-  await dep('fn_a1', 1, 500);
+  await dep('fn_a1', 0, 1000);
+  await dep('fn_a1', 0, 500);
+  await dep('fn_a1', 35, 777); // an earlier month: counts since go-live, not this month
   await dep('fn_a1', 50, 9999); // before go-live: not counted
-  await dep('fn_a2', 3, 2000, 2);
-  await dep('fn_b1', 2, 800);
-  await dep('fn_v1', 2, 5000);
+  await dep('fn_a2', 0, 2000, 2);
+  await dep('fn_b1', 0, 800);
+  await dep('fn_v1', 0, 5000);
   await dep('fn_blk', 2, 7777);
   await db.query(`INSERT INTO deposits (play_date, username, mobile, amount, status, txn_count) VALUES ($1, 'fn_a1', '9876543210', 400, 'failed', 1)`, [day(2)]);
 
@@ -143,13 +144,13 @@ async function main() {
   let t = csrf(page.text);
 
   const file1 = await xlsx([
-    ['fn_a1', 300, d(1), '634500000001'],
-    ['fn_a2', 100, d(2), '634500000002'],
-    ['fn_b1', 50, d(1), '634500000003'],
-    ['fn_v1', 700, d(1), '634500000004'],
-    ['nobody_x', 60, d(1), '634500000005'], // not a customer
-    ['fn_a1', 111, d(1), '634500000001'], // same UTR twice in the file
-    ['fn_a1', 22, d(1), ''], // no UTR
+    ['fn_a1', 300, d(0), '634500000001'],
+    ['fn_a2', 100, d(0), '634500000002'],
+    ['fn_b1', 50, d(0), '634500000003'],
+    ['fn_v1', 700, d(0), '634500000004'],
+    ['nobody_x', 60, d(0), '634500000005'], // not a customer
+    ['fn_a1', 111, d(0), '634500000001'], // same UTR twice in the file
+    ['fn_a1', 22, d(0), ''], // no UTR
   ]);
   let r = await sa.upload('/withdrawals/preview', file1, 'w1.xlsx', t);
   check('preview shows, nothing saved yet', r.status === 200 && r.text.includes('Preview'), `${r.status} ${r.location || ''} ${r.text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)}`);
@@ -160,7 +161,7 @@ async function main() {
   r = await sa.post('/withdrawals/confirm', { batch }, csrf(r.text));
   check('Save stores them', r.status === 302 && Number(await db.value('SELECT COUNT(*)::int FROM withdrawals')) === 5);
   const w1 = await db.row("SELECT play_date::text AS d, amount::float8 AS a FROM withdrawals WHERE utr = '634500000001'");
-  check('  the Excel date was read as a real date', w1 && w1.d === day(1) && w1.a === 300, JSON.stringify(w1));
+  check('  the Excel date was read as a real date', w1 && w1.d === day(0) && w1.a === 300, JSON.stringify(w1));
   check('go-live date is kept as set', (await F.start()) === day(40));
 
   page = await sa.req('/withdrawals');
@@ -169,8 +170,8 @@ async function main() {
   check('the same file again: flagged, nothing new', r.text.includes('uploaded before') && !r.text.includes('Save 5 withdrawals'));
 
   const file2 = await xlsx([
-    ['fn_a1', 300, d(1), '634500000001'], // already saved
-    ['fn_a2', 40, d(1), '634500000006'], // new
+    ['fn_a1', 300, d(0), '634500000001'], // already saved
+    ['fn_a2', 40, d(0), '634500000006'], // new
   ]);
   r = await sa.upload('/withdrawals/preview', file2, 'w2.xlsx', t);
   const batch2 = (r.text.match(/name="batch" value="([a-f0-9]+)"/) || [])[1];
@@ -179,7 +180,7 @@ async function main() {
   check('  nothing is counted twice',
     Number(await db.value("SELECT SUM(amount)::float8 FROM withdrawals WHERE LOWER(username) = 'fn_a1'")) === 300);
 
-  const file3 = await xlsx([['fn_a1', 9, d(1), '634500000007', 'CLEAR'], ['fn_a1', 8, d(1), '634500000008', 'FAILED']],
+  const file3 = await xlsx([['fn_a1', 9, d(0), '634500000007', 'CLEAR'], ['fn_a1', 8, d(0), '634500000008', 'FAILED']],
     ['UserName', 'Amount', 'DATE', 'UTR', 'Status']);
   r = await sa.upload('/withdrawals/preview', file3, 'w3.xlsx', t);
   check('a row that is not CLEAR is left out', /New withdrawals<\/div><div class="value">1</.test(r.text));
@@ -194,11 +195,11 @@ async function main() {
   const sc = await F.scope({ id: a.id, perms: ['finance'], role: 'admin' });
   const tot = await F.totals(sc, day(40), m);
   check('caller A: 2 customers (the blacklisted one is left out)', tot.customers === 3 - 1, String(tot.customers));
-  check('  deposits 3500 (failed and before-go-live ones left out)', tot.dep_amt === 3500, String(tot.dep_amt));
-  check('  withdrawals 440, net 3060', tot.wd_amt === 440 && tot.net === 3060, `${tot.wd_amt}/${tot.net}`);
-  check('  deposit count 4 (2 + 2), withdrawal count 3', tot.dep_cnt === 4 && tot.wd_cnt === 3, `${tot.dep_cnt}/${tot.wd_cnt}`);
+  check('  deposits 4277 since go-live (failed and before-go-live ones left out)', tot.dep_amt === 4277, String(tot.dep_amt));
+  check('  withdrawals 440, net 3837; this month 3500 / 440 / 3060', tot.wd_amt === 440 && tot.net === 3837 && tot.m_dep === 3500 && tot.m_wd === 440 && tot.m_net === 3060, `${tot.wd_amt}/${tot.net}/${tot.m_dep}/${tot.m_wd}/${tot.m_net}`);
+  check('  deposit count 5, withdrawal count 3', tot.dep_cnt === 5 && tot.wd_cnt === 3, `${tot.dep_cnt}/${tot.wd_cnt}`);
   const none = await F.totals(sc, null, m);
-  check('without a go-live date all deposits count', none.dep_amt === 3500 + 9999, String(none.dep_amt));
+  check('without a go-live date all deposits count', none.dep_amt === 4277 + 9999, String(none.dep_amt));
 
   console.log('--- who sees what');
   r = await ca.req('/finance');
@@ -211,7 +212,7 @@ async function main() {
   r = await ca.req(`/finance?caller=${b.id}`);
   check('  asking for another caller\'s customers shows nothing', !r.text.includes('fn_b1'));
   r = await ca.req('/finance/monthly');
-  check('  Monthly Report: own customers only', r.status === 200 && r.text.includes('fn_a1') && !r.text.includes('fn_b1') && !r.text.includes('fn_v1'));
+  check('  Monthly Report (month history) is not for callers', r.status === 302 && r.location === '/finance');
   r = await cb.req('/finance');
   check('caller B sees only theirs', r.text.includes('fn_b1') && !r.text.includes('fn_a1'));
 
@@ -219,7 +220,7 @@ async function main() {
   check('Office person: their VIP customer', r.status === 200 && r.text.includes('fn_v1'));
   check('  and nobody else\'s', !r.text.includes('fn_a1') && !r.text.includes('fn_b1'));
   r = await co.req('/finance/monthly');
-  check('  Monthly Report: only their VIP customers', r.text.includes('fn_v1') && !r.text.includes('fn_a1'));
+  check('  Monthly Report is not for Office staff either', r.status === 302 && r.location === '/finance');
 
   r = await ch.req('/finance');
   check('HR opens Finance', r.status === 200);
@@ -227,11 +228,11 @@ async function main() {
   check('  never an Office customer', !r.text.includes('fn_v1'));
   check('  the caller-wise table has the callers, not the Office person', r.text.includes('T Fin Caller A') && !r.text.includes('T Fin Office'));
   const hrTot = await F.totals(await F.scope({ id: 0, perms: ['finance', 'hr_report'], role: 'hr' }), day(40), m);
-  check('  HR totals leave the Office customer out', hrTot.dep_amt === 3500 + 800 && hrTot.wd_amt === 440 + 50, `${hrTot.dep_amt}/${hrTot.wd_amt}`);
+  check('  HR totals leave the Office customer out', hrTot.dep_amt === 4277 + 800 && hrTot.wd_amt === 440 + 50, `${hrTot.dep_amt}/${hrTot.wd_amt}`);
   r = await ch.req('/finance?group=office');
   check('  HR cannot ask for the Office group', !r.text.includes('fn_v1'));
   r = await ch.req('/finance/monthly');
-  check('  Monthly Report: no Office customer, no Office figures', !r.text.includes('fn_v1') && !r.text.includes('T Fin Office'));
+  check('  Monthly Report is not for HR either', r.status === 302 && r.location === '/finance');
 
   r = await sa.req('/finance');
   check('Super Admin sees everyone', ['fn_a1', 'fn_b1', 'fn_v1'].every((n) => r.text.includes(n)));
@@ -243,10 +244,54 @@ async function main() {
   r = await sa.req('/finance/monthly');
   check('  Monthly Report opens', r.status === 200 && r.text.includes('Month-to-month'));
 
+  console.log('--- no lifetime deposit figures for callers, Office staff or HR');
+  r = await ca.req('/finance');
+  check('caller Finance: only this month\'s Total Deposit, Total Withdrawal, Net P&L',
+    r.text.includes('Total Deposit') && r.text.includes('Total Withdrawal') && r.text.includes('Net P&amp;L')
+    && !r.text.includes('Total Customers') && !r.text.includes('Deposit Count') && !r.text.includes('Withdrawal Count') && !r.text.includes('/finance/monthly'),
+    ['Total Deposit', 'Total Withdrawal', 'Net P&amp;L', 'Total Customers', 'Deposit Count', 'Withdrawal Count', '/finance/monthly'].map((k) => `${k}=${r.text.includes(k)}`).join(' '));
+  check('  this month ₹3,500 → for A: ₹1,500 + ₹2,000 deposited', r.text.includes('₹3,500') && r.text.includes('₹440'));
+  check('  the all-time ₹4,277 / ₹2,277 / ₹3,837 never appear', !/4,277|2,277|3,837/.test(r.text));
+  r = await ch.req('/finance');
+  check('HR Finance: this month only, no lifetime', r.text.includes('Total Deposit') && !r.text.includes('Total Customers') && !r.text.includes('Deposit Count') && !/4,277|5,077|2,277/.test(r.text));
+  check('  HR caller-wise table is month-only', r.text.includes('Caller-wise portfolio') && !r.text.includes('Withdrawal Count'));
+  r = await co.req('/finance');
+  check('Office Finance: this month only', r.text.includes('Total Deposit') && !r.text.includes('Deposit Count') && !r.text.includes('since '));
+  r = await sa.req('/finance');
+  check('Super Admin still sees the since-go-live figures too', r.text.includes('Deposit Count') && r.text.includes('Total Customers') && r.text.includes('/finance/monthly'));
+
+  const LIFETIME_HEADERS = /<th[^>]*>\s*(Total|Total Deposited|Lifetime total)\s*<\/th>/;
+  r = await ca.req('/customers');
+  check('Customers page: no lifetime "Total" column for a caller', r.status === 200 && !LIFETIME_HEADERS.test(r.text));
+  r = await sa.req('/customers');
+  check('  Super Admin still has it', LIFETIME_HEADERS.test(r.text));
+  r = await ca.req('/customers/fn_a1');
+  check('Customer page: no lifetime total, no deposit amounts for a caller', r.status === 200 && !r.text.includes('Lifetime total') && !r.text.includes('₹3,000'));
+  r = await sa.req('/customers/fn_a1');
+  check('  Super Admin still sees the lifetime total', r.text.includes('Lifetime total'));
+  r = await co.req('/vip/vip');
+  check('VIP page: no lifetime "Total" column for Office staff', r.status === 200 && !LIFETIME_HEADERS.test(r.text) && r.text.includes('fn_v1'));
+  r = await co.req('/office');
+  check('Office Users page: no lifetime "Total" column', r.status === 200 && !LIFETIME_HEADERS.test(r.text) && r.text.includes('fn_v1'));
+  r = await ca.req('/reports/level');
+  check('Level Report: no "Total Deposited" for a caller', r.status === 200 && !r.text.includes('Total Deposited'));
+  r = await sa.req('/reports/level');
+  check('  Super Admin still has it', r.text.includes('Total Deposited'));
+  r = await ca.req('/');
+  check('Dashboard: no all-time deposit amounts for a caller', r.status === 200 && !/hover a bar to see the amount/.test(r.text));
+
+  const B = require('../src/lib/blacklist');
+  const headersOf = async (wb) => { const out = []; wb.worksheets[0].getRow(1).eachCell((c) => out.push(String(c.value))); return out; };
+  check('Blacklist Excel for a non-Super Admin has no Deposit amount column', !(await headersOf(await B.blacklistWorkbook({}, { lifetime: false }))).includes('Deposit amount'));
+  check('  Super Admin\'s has it', (await headersOf(await B.blacklistWorkbook({}, { lifetime: true }))).includes('Deposit amount'));
+  check('Wrong Numbers Excel: same', !(await headersOf(await B.wrongNumbersWorkbook({}, { lifetime: false }))).includes('Deposit amount')
+    && (await headersOf(await B.wrongNumbersWorkbook({}, { lifetime: true }))).includes('Deposit amount'));
+
   console.log('--- calling list shows the figures');
   r = await ca.req('/calling/my?tab=dep&all=1');
-  check('My Calls has Deposit, Withdrawal and Net columns', r.status === 200 && r.text.includes('>Withdrawal<') && r.text.includes('>Net<'));
-  check('  fn_a1: ₹1,500 deposited, ₹300 withdrawn, net ₹1,200', r.text.includes('₹1,500') && r.text.includes('₹300') && r.text.includes('₹1,200'));
+  check('My Calls has this month\'s Deposit, Withdrawal and Net columns', r.status === 200 && r.text.includes('Withdrawal (this month)') && r.text.includes('Net P&amp;L (this month)'));
+  check('  fn_a1: this month ₹1,500 deposited, ₹300 withdrawn, net ₹1,200', r.text.includes('₹1,500') && r.text.includes('₹300') && r.text.includes('₹1,200'));
+  check('  no lifetime figure (₹2,277 since go-live)', !r.text.includes('₹2,277'));
   check('  no one else\'s figures', !r.text.includes('fn_b1'));
 
   console.log('--- menu');

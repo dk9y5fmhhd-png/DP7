@@ -166,7 +166,7 @@
         <div class="trend">
           <% data.trend.forEach(function (t) {
                const h = maxClients ? Math.max(3, Math.round((t.clients / maxClients) * 100)) : 3; %>
-            <div class="bar-wrap" title="<%= _t('{d} · {clients} clients · {amount}', { d: (t.d), clients: (t.clients), amount: (helpers.moneyExact(t.amount)) }) %>">
+            <div class="bar-wrap" title="<%= seesLifetime ? _t('{d} · {clients} clients · {amount}', { d: (t.d), clients: (t.clients), amount: (helpers.moneyExact(t.amount)) }) : _t('{d} · {clients} clients', { d: (t.d), clients: (t.clients) }) %>">
               <div class="bar" style="height:<%= h %>%"></div>
             </div>
           <% }); %>
@@ -176,7 +176,7 @@
             <span title="<%= t.d %>"><%= t.d.slice(8) %></span>
           <% }); %>
         </div>
-        <div class="muted tiny" style="margin-top:10px"> <%= _t('Peak: {maxClients} clients/day · hover a bar to see the amount', { maxClients: (maxClients) }) %> </div>
+        <div class="muted tiny" style="margin-top:10px"> <%= seesLifetime ? _t('Peak: {maxClients} clients/day · hover a bar to see the amount', { maxClients: (maxClients) }) : _t('Peak: {maxClients} clients/day', { maxClients: (maxClients) }) %> </div>
       <% } %>
     </div>
   </div>
@@ -218,13 +218,13 @@
     </div>
     <div class="table-wrapper">
       <table>
-        <thead><tr><th><%= _t('Username') %></th><th><%= _t('Level') %></th><th class="right"><%= _t('Deposited') %></th><th class="right"><%= _t('Last') %></th></tr></thead>
+        <thead><tr><th><%= _t('Username') %></th><th><%= _t('Level') %></th><% if (seesLifetime) { %><th class="right"><%= _t('Deposited') %></th><% } %><th class="right"><%= _t('Last') %></th></tr></thead>
         <tbody>
           <% data.topClients.forEach(function (c) { %>
             <tr>
               <td class="who"><strong><%= c.username %></strong><div class="muted tiny"><%= mask(c.mobile) %></div></td>
               <td><span class="badge <%= c.levelClass %>"><%= c.levelName || _t('No level') %></span></td>
-              <td class="money right"><%= helpers.money(c.total_deposited) %></td>
+              <% if (seesLifetime) { %><td class="money right"><%= helpers.money(c.total_deposited) %></td><% } %>
               <td class="right muted tiny"><%= helpers.relativeDays(c.last_deposit, data.today) %></td>
             </tr>
           <% }); %>

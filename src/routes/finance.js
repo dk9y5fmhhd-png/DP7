@@ -26,11 +26,16 @@ async function common(req) {
 router.get('/', async (req, res, next) => {
   try {
     const { sc, start, group } = await common(req);
-    const m = F.month(req.query.month);
-    const list = await F.customers(sc, start, m, req.query);
+    const lifetime = auth.isSuper(req.session.user);
+    // Everyone but the Super Admin sees the current month only.
+    const m = lifetime ? F.month(req.query.month) : F.month();
+    const query = lifetime ? req.query
+      : { ...req.query, sort: F.MONTH_SORTS.includes(req.query.sort) ? req.query.sort : 'm_net_desc' };
+    const list = await F.customers(sc, start, m, query);
     res.render('finance', {
       title: 'Finance',
       page: 'finance',
+      lifetime,
       scopeKind: sc.kind, group, start, m,
       totals: await F.totals(sc, start, m),
       callers: sc.kind === 'own' ? [] : await F.byCaller(sc, start, m),
@@ -46,6 +51,8 @@ router.get('/', async (req, res, next) => {
 
 router.get('/monthly', async (req, res, next) => {
   try {
+    // Month-by-month history is the Super Admin's; everyone else has the current month on Finance.
+    if (!auth.isSuper(req.session.user)) return res.redirect('/finance');
     const { sc, start, group } = await common(req);
     const m = F.month(req.query.month);
     const prev = F.month(m.prev);

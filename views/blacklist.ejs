@@ -56,7 +56,7 @@
           <th><%= _t('Marked by') %></th>
           <th><%= _t('Note') %></th>
           <th class="right"><%= _t('Deposits') %></th>
-          <th class="right"><%= _t('Total') %></th>
+          <% if (seesLifetime) { %><th class="right"><%= _t('Total') %></th><% } %>
           <th><%= _t('Last deposit') %></th>
           <% if (can('blacklist.restore')) { %><th class="right"></th><% } %>
         </tr>
@@ -76,7 +76,7 @@
             <td class="tiny"><%= r.marked_by || '—' %></td>
             <td class="muted tiny"><%= r.note || '—' %></td>
             <td class="right num"><%= r.deposit_count %></td>
-            <td class="money right"><%= helpers.money(r.deposit_amount) %></td>
+            <% if (seesLifetime) { %><td class="money right"><%= helpers.money(r.deposit_amount) %></td><% } %>
             <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
             <% if (can('blacklist.restore')) { %>
               <td class="right nowrap">

@@ -27,7 +27,7 @@
 
 <div class="stat-grid">
   <div class="stat"><div class="label"><%= _t('Deposits') %></div><div class="value"><%= c.deposit_count %></div><div class="hint"><%= _t('successful only') %></div></div>
-  <div class="stat ok"><div class="label"><%= _t('Lifetime total') %></div><div class="value"><%= helpers.money(c.deposit_amount) %></div><div class="hint"><%= _t('deposited') %></div></div>
+  <% if (seesLifetime) { %><div class="stat ok"><div class="label"><%= _t('Lifetime total') %></div><div class="value"><%= helpers.money(c.deposit_amount) %></div><div class="hint"><%= _t('deposited') %></div></div><% } %>
   <div class="stat"><div class="label"><%= _t('First deposit') %></div><div class="value" style="font-size:17px"><%= c.first_deposit || '—' %></div><div class="hint"><%= _t('first time') %></div></div>
   <div class="stat <%= c.status === 'inactive' ? 'bad' : '' %>">
     <div class="label"><%= _t('Last deposit') %></div>
@@ -44,13 +44,13 @@
     </div>
     <div class="table-wrapper">
       <table>
-        <thead><tr><th><%= _t('Date') %></th><th class="right"><%= _t('Amount') %></th><th><%= _t('Status') %></th><th><%= _t('Txn') %></th></tr></thead>
+        <thead><tr><th><%= _t('Date') %></th><% if (seesLifetime) { %><th class="right"><%= _t('Amount') %></th><% } %><th><%= _t('Status') %></th><th><%= _t('Txn') %></th></tr></thead>
         <tbody>
           <% if (!deposits.length) { %><tr><td colspan="4"><div class="empty"><%= _t('No deposits.') %></div></td></tr><% } %>
           <% deposits.forEach(function (d) { %>
             <tr>
               <td class="nowrap"><strong><%= d.d %></strong></td>
-              <td class="money right"><%= helpers.money(d.amount) %></td>
+              <% if (seesLifetime) { %><td class="money right"><%= helpers.money(d.amount) %></td><% } %>
               <td>
                 <span class="badge <%= d.status === 'successful' ? 'badge-success' : (d.status === 'failed' ? 'badge-danger' : 'badge-warn') %>"><%= _t(d.status) %></span>
               </td>
