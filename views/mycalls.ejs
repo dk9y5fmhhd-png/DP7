@@ -132,13 +132,14 @@
           <th><%= _t('Tier') %></th>
           <th><%= _t('Cadence') %></th>
           <th class="right"><%= _t('Deposits') %></th>
+          <% if (finOn) { %><th class="right"><%= _t('Deposit') %></th><th class="right"><%= _t('Withdrawal') %></th><th class="right"><%= _t('Net') %></th><% } %>
           <th><%= _t('Last remark') %></th>
           <th class="right"><%= _t('Action') %></th>
         </tr>
       </thead>
       <tbody>
         <% if (!rows.length) { %>
-          <tr><td colspan="8"><div class="empty">
+          <tr><td colspan="<%= finOn ? 11 : 8 %>"><div class="empty">
             <span class="big"><%- icon('check', 26) %></span>
             <% if (showAll) { %>
               <%= tab === 'nodep' ? _t('No no-deposit customers right now.') : _t('No deposited customers assigned yet.') %>
@@ -148,7 +149,7 @@
           </div></td></tr>
         <% } %>
         <% if (hiddenCount > 0) { %>
-          <tr><td colspan="8" style="text-align:center;background:rgba(245,197,66,0.05)">
+          <tr><td colspan="<%= finOn ? 11 : 8 %>" style="text-align:center;background:rgba(245,197,66,0.05)">
             <span class="muted tiny">
               <%- _th('<strong>{hiddenCount}</strong> more customers are due, but they fall outside today\'s target — they sit at the top of tomorrow\'s list.', { hiddenCount: (hiddenCount) }) %> </span>
           </td></tr>
@@ -190,6 +191,12 @@
               <% } %>
             </td>
             <td class="right num"><strong><%= r.deposit_count %></strong></td>
+            <% if (finOn) { const f = fin.get(String(r.username).toLowerCase()) || { dep: 0, wd: 0, net: 0, m_dep: 0, m_wd: 0, m_net: 0 };
+               const tip = _t('This month') + ': ' + helpers.money(f.m_dep) + ' / ' + helpers.money(f.m_wd) + ' / ' + (f.m_net < 0 ? '−' : '') + helpers.money(Math.abs(f.m_net)); %>
+              <td class="money right" title="<%= tip %>"><%= helpers.money(f.dep) %></td>
+              <td class="money right" title="<%= tip %>"><%= helpers.money(f.wd) %></td>
+              <td class="money right" title="<%= tip %>" style="color:var(--<%= f.net < 0 ? 'danger' : 'success' %>)"><strong><%= (f.net < 0 ? '−' : '') + helpers.money(Math.abs(f.net)) %></strong></td>
+            <% } %>
             <td class="muted tiny">
               <%= _t(r.last_remark || '—') %>
               <% if (r.last_outcome) { %><div class="muted tiny"><%= r.last_outcome %></div><% } %>

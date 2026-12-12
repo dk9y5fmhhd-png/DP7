@@ -55,6 +55,7 @@ const MODULES = [
     { key: 'mycalls', label: 'My Calls', actions: [] },
     { key: 'due', label: 'Follow-ups Due', actions: [] },
     { key: 'calls', label: 'Call Log', actions: [] },
+    { key: 'finance', label: 'Finance (deposits, withdrawals, net balance of own customers; HR: regular customers)', actions: [] },
     { key: 'caller_report', label: 'Performance Report (own customers by status, calls and remarks)', actions: [] },
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
@@ -141,6 +142,7 @@ const MODULES = [
     { key: 'users', label: 'Users', superOnly: true, actions: [] },
     { key: 'settings', label: 'Settings, roles and permissions', superOnly: true, actions: [] },
     { key: 'backup', label: 'Backup', superOnly: true, actions: [] },
+    { key: 'withdrawals', label: 'Withdrawal Upload', superOnly: true, actions: [] },
   ] },
 ];
 
@@ -196,7 +198,7 @@ function satisfied(set) {
 }
 
 // "All pages" on the Users page has always meant the ordinary pages only.
-const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'caller_report', 'whatsapp',
+const ALL_PAGES = ['dashboard', 'customers', 'newclients', 'priority', 'mycalls', 'due', 'calls', 'caller_report', 'finance', 'whatsapp',
   'upload', 'adddata', 'reports', 'level_report', 'daily_report', 'weekly_report', 'biweekly_report', 'monthly_report'];
 
 /* ------------------------------ roles (cached briefly) ------------------------------ */

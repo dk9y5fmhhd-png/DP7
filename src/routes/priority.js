@@ -8,6 +8,14 @@ const C = require('../lib/customers');
 const R = require('../lib/remarks');
 const D = require('../lib/dates');
 const V = require('../lib/vip-access');
+const F = require('../lib/finance');
+
+// Deposit / withdrawal / net for the customers on one page of a calling list.
+async function money(user, rows) {
+  const on = auth.can(user, 'finance');
+  if (!on) return { finOn: false, fin: new Map() };
+  return { finOn: true, fin: await F.figuresFor(rows.map((r) => r.username), await F.start(), F.month()) };
+}
 
 const router = express.Router();
 
@@ -66,7 +74,9 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       admin ? [] : [me.id]
     );
 
+    const { finOn, fin } = await money(req.session.user, rows);
     res.render('priority', {
+      finOn, fin,
       title: 'Calling List',
       page: 'priority',
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
@@ -289,7 +299,9 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
       [me, today, tab]
     );
 
+    const { finOn, fin } = await money(req.session.user, visibleRows);
     res.render('mycalls', {
+      finOn, fin,
       waWaiting,
       title: 'My Calls',
       page: 'mycalls',

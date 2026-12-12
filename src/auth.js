@@ -15,6 +15,7 @@ const PAGES = [
   { key: 'priority', label: 'Calling List', url: '/calling', icon: 'alert', group: 'main' },
   { key: 'mycalls', label: 'My Calls', url: '/calling/my', icon: 'phone', group: 'main' },
   { key: 'calls', label: 'Call Log', url: '/calls', icon: 'clock', group: 'main' },
+  { key: 'finance', label: 'Finance', url: '/finance', icon: 'money', group: 'main' },
   { key: 'caller_report', label: 'Performance Report', url: '/performance', icon: 'list', group: 'main' },
   { key: 'due', label: 'Follow-ups Due', url: '/calling/due', icon: 'alert', group: 'main' },
   { key: 'whatsapp', label: 'WhatsApp', url: '/whatsapp', icon: 'whatsapp', group: 'main' },
@@ -35,6 +36,7 @@ const PAGES = [
   { key: 'callers', label: 'Caller Load', url: '/callers', icon: 'layers', group: 'admin', superOnly: true },
   { key: 'approvals', label: 'Login Approvals', url: '/approvals', icon: 'shield', group: 'admin', superOnly: true },
   { key: 'backup', label: 'Backup', url: '/backup', icon: 'download', group: 'admin', superOnly: true },
+  { key: 'withdrawals', label: 'Withdrawal Upload', url: '/withdrawals', icon: 'upload', group: 'admin', superOnly: true },
   { key: 'users', label: 'Users', url: '/users', icon: 'team', group: 'admin', superOnly: true },
   { key: 'settings', label: 'Settings', url: '/settings', icon: 'settings', group: 'admin', superOnly: true },
   { key: 'hr_report', label: 'Calling Report', url: '/hr', icon: 'users', group: 'hr', hrOnly: true },
@@ -259,7 +261,7 @@ function csrfToken(req) {
 // Only these routes take file uploads; each verifies the token itself after
 // multer has parsed the body. Any other multipart POST is checked like a form
 // (and fails, since no body is parsed), so it cannot be used to skip CSRF.
-const UPLOAD_PATHS = /^\/(upload\/(customers|deposits)|add-data|assign\/import)\/?$/i;
+const UPLOAD_PATHS = /^\/(upload\/(customers|deposits)|add-data|assign\/import|withdrawals\/preview)\/?$/i;
 
 function isMultipart(req) {
   return String(req.get('content-type') || '').toLowerCase().startsWith('multipart/form-data');

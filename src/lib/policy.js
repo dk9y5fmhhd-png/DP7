@@ -48,6 +48,8 @@ const RULES = [
   ['POST', '/calling/remark', 'remarks.add'],
   ['GET', '/calls', 'calls'],
   ['GET', '/performance', 'caller_report'],
+  ['GET', '/finance', 'finance'],
+  ['GET', '/finance/monthly', 'finance'],
   ['POST', '/calls/call', 'calls.dial'],
 
   ['GET', '/office', [...VIP, 'vip.all']],
@@ -142,6 +144,7 @@ const SECTIONS = [
   [/^\/users(\/|$)/i, 'users'],
   [/^\/settings(\/|$)/i, 'settings'],
   [/^\/backup(\/|$)/i, 'backup'],
+  [/^\/withdrawals(\/|$)/i, 'withdrawals'],
 ];
 
 // Express ignores case and a trailing slash, so the rules must too.
