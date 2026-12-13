@@ -97,7 +97,7 @@ async function main() {
   const rows2 = await db.value("SELECT COUNT(*)::int FROM deposits WHERE username='CntTest01'");
   check('count 3 hi raha', rows2 === 3, String(rows2));
 
-  /* ---- 3. 25 deposits se VIP ---- */
+  /* ---- 3. 100 deposits se VIP (Office Users) ---- */
   const many = [];
   for (let i = 0; i < 22; i++) {
     many.push(['CntTest02', 'VIP' + String(i).padStart(3, '0'), i % 2 ? D : D2, 100, 'successful']);
@@ -107,17 +107,17 @@ async function main() {
   check('22 rows se count 22', vipCust && vipCust.deposit_count === 22, vipCust ? String(vipCust.deposit_count) : 'none');
   check('22 par VIP nahi', vipCust && vipCust.vip_category === 'normal', vipCust ? vipCust.vip_category : 'none');
 
-  // 3 aur add → 25 → VIP
-  await uploadDeposits(token, [
-    ['CntTest02', 'VIP100', D, 100, 'successful'],
-    ['CntTest02', 'VIP101', D2, 100, 'successful'],
-    ['CntTest02', 'VIP102', D, 100, 'successful'],
-  ], false);
-  const vip25 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
-  check('25 deposits → still normal (Office Users need MORE than 25)', vip25 && vip25.deposit_count === 25 && vip25.vip_category === 'normal', vip25 ? `${vip25.deposit_count} / ${vip25.vip_category}` : 'none');
-  await uploadDeposits(token, [['CntTest02', 'VIP103', D2, 100, 'successful']], false);
-  const vip26 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
-  check('26 deposits → VIP (Office User)', vip26 && vip26.deposit_count === 26 && vip26.vip_category === 'vip', vip26 ? `${vip26.deposit_count} / ${vip26.vip_category}` : 'none');
+  // 77 aur add → 99 → abhi bhi normal (caller ke paas)
+  const more = [];
+  for (let i = 22; i < 99; i++) {
+    more.push(['CntTest02', 'VIP' + String(i).padStart(3, '0'), i % 2 ? D : D2, 100, 'successful']);
+  }
+  await uploadDeposits(token, more, false);
+  const vip99 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
+  check('99 deposits → still normal (Office Users need 100)', vip99 && vip99.deposit_count === 99 && vip99.vip_category === 'normal', vip99 ? `${vip99.deposit_count} / ${vip99.vip_category}` : 'none');
+  await uploadDeposits(token, [['CntTest02', 'VIP999', D2, 100, 'successful']], false);
+  const vip100 = await db.row("SELECT * FROM customers WHERE username='CntTest02'");
+  check('100 deposits → VIP (Office User)', vip100 && vip100.deposit_count === 100 && vip100.vip_category === 'vip', vip100 ? `${vip100.deposit_count} / ${vip100.vip_category}` : 'none');
 
   /* ---- 4. failed deposit count me nahi ---- */
   await uploadDeposits(token, [

@@ -10,7 +10,7 @@
 //    Har naye deposit par 7 din ka countdown phir se shuru.
 //
 // 2. VIP — sirf successful deposit ke COUNT se (amount se nahi), aur permanent
-//    1-25 normal · 26+ VIP · 51+ Premium VIP · 101+ High Value VIP
+//    1-99 normal · 100+ VIP · 150+ Premium VIP · 200+ High Value VIP (Settings)
 //
 // 3. Priority
 //    P1 = VIP inactive, ya recently inactive (<=14 din)
@@ -202,9 +202,9 @@ async function thresholds() {
   return {
     inactive_days: await get('inactive_days', 7),
     recent_inactive_days: await get('recent_inactive_days', 14),
-    vip_min: await get('vip_min_count', 26),
-    vip_premium_min: await get('vip_premium_count', 51),
-    vip_high_min: await get('vip_high_count', 101),
+    vip_min: await get('vip_min_count', 100),
+    vip_premium_min: await get('vip_premium_count', 150),
+    vip_high_min: await get('vip_high_count', 200),
   };
 }
 

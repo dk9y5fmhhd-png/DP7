@@ -22,9 +22,9 @@ const DEFAULT_SETTINGS = {
   // ---- retention CRM (spec) ----
   inactive_days: 7,
   recent_inactive_days: 14,
-  vip_min_count: 26, // Office Users: MORE than 25 successful deposits
-  vip_premium_count: 51,
-  vip_high_count: 101,
+  vip_min_count: 100, // Office Users: 100 successful deposits (customers already there stay)
+  vip_premium_count: 150,
+  vip_high_count: 200,
   // ---- login approval (Settings → Security) ----
   require_login_approval: true,
   login_approvers: 'both', // 'super_admin' or 'both' (HR and Super Admin)
@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
 
 async function run() {
   const root = path.join(__dirname, '..', '..', 'db');
-  for (const f of ['schema.sql', 'schema-v3.sql', 'schema-v3.2.sql', 'schema-v3.4.sql', 'schema-v3.5.sql', 'schema-v3.8.sql', 'schema-v3.8.1.sql', 'schema-v3.9.sql', 'schema-v4.1.sql', 'schema-v4.2.sql', 'schema-v4.3.sql', 'schema-v4.4.sql', 'schema-v4.5.sql', 'schema-v4.8.sql', 'schema-v4.9.sql', 'schema-v5.0.sql', 'schema-v5.1.sql', 'schema-v5.2.sql', 'schema-v5.3.sql', 'schema-v5.4.sql', 'schema-v5.5.sql', 'schema-v5.6.sql', 'schema-v5.7.sql', 'schema-v5.8.sql', 'schema-v5.9.sql', 'schema-v6.0.sql', 'schema-v6.1.sql', 'schema-v6.2.sql', 'schema-v6.3.sql', 'schema-v6.4.sql']) {
+  for (const f of ['schema.sql', 'schema-v3.sql', 'schema-v3.2.sql', 'schema-v3.4.sql', 'schema-v3.5.sql', 'schema-v3.8.sql', 'schema-v3.8.1.sql', 'schema-v3.9.sql', 'schema-v4.1.sql', 'schema-v4.2.sql', 'schema-v4.3.sql', 'schema-v4.4.sql', 'schema-v4.5.sql', 'schema-v4.8.sql', 'schema-v4.9.sql', 'schema-v5.0.sql', 'schema-v5.1.sql', 'schema-v5.2.sql', 'schema-v5.3.sql', 'schema-v5.4.sql', 'schema-v5.5.sql', 'schema-v5.6.sql', 'schema-v5.7.sql', 'schema-v5.8.sql', 'schema-v5.9.sql', 'schema-v6.0.sql', 'schema-v6.1.sql', 'schema-v6.2.sql', 'schema-v6.3.sql', 'schema-v6.4.sql', 'schema-v6.5.sql']) {
     const file = path.join(root, f);
     if (!fs.existsSync(file)) continue;
     await db.query(fs.readFileSync(file, 'utf8'));
