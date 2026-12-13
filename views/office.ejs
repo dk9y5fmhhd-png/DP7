@@ -5,9 +5,9 @@
     <h1><%- icon('award', 18) %> <%= _t('Office Users') %></h1>
     <div class="sub">
       <% if (seesAll) { %>
-        <%= _t('Every customer with more than 25 deposits, in one place.') %>
+        <%= _t('Every customer with 100 or more deposits, in one place.') %>
       <% } else { %>
-        <%= _t('Your customers with more than 25 deposits — only the ones assigned to you.') %>
+        <%= _t('Your customers with 100 or more deposits — only the ones assigned to you.') %>
       <% } %>
     </div>
   </div>
@@ -17,7 +17,7 @@
 </div>
 
 <div class="stat-grid">
-  <div class="stat"><div class="label"><%= _t('Total customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= _t('more than 25 deposits') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Total customers') %></div><div class="value"><%= totals.total.toLocaleString('en-IN') %></div><div class="hint"><%= _t('100+ deposits') %></div></div>
   <div class="stat ok"><div class="label"><%= _t('Active') %></div><div class="value"><%= totals.active_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('deposit within 7 days') %></div></div>
   <div class="stat bad"><div class="label"><%= _t('Inactive') %></div><div class="value"><%= totals.inactive_c.toLocaleString('en-IN') %></div><div class="hint"><%= _t('call these first') %></div></div>
 </div>

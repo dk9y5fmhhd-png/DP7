@@ -2038,5 +2038,12 @@
   "Net P&L (this month)": "नेट P&L (इस महीने)",
   "{d} · {clients} clients": "{d} · {clients} ग्राहक",
   "Peak: {maxClients} clients/day": "चरम: {maxClients} ग्राहक/दिन",
-  "{deposit_count} deposits": "{deposit_count} डिपॉज़िट"
+  "{deposit_count} deposits": "{deposit_count} डिपॉज़िट",
+  "100+ deposits": "100+ डिपॉज़िट",
+  "150+ deposits": "150+ डिपॉज़िट",
+  "200+ deposits": "200+ डिपॉज़िट",
+  "A separate row per deposit (₹500, ₹700, ₹900…) → <strong>count 3</strong>, and VIP from 100+": "हर डिपॉज़िट की अलग पंक्ति (₹500, ₹700, ₹900…) → <strong>गिनती 3</strong>, और 100+ पर VIP",
+  "Only from the <strong>count of successful deposits</strong>: 100+ VIP · 150+ Premium VIP · 200+ High Value VIP. Not by amount. Once VIP, always VIP.": "केवल <strong>सफल डिपॉज़िट की गिनती</strong> से: 100+ VIP · 150+ Premium VIP · 200+ High Value VIP। राशि से नहीं। एक बार VIP, हमेशा VIP।",
+  "Every customer with 100 or more deposits, in one place.": "100 या उससे ज़्यादा डिपॉज़िट वाले सभी ग्राहक, एक जगह।",
+  "Your customers with 100 or more deposits — only the ones assigned to you.": "100 या उससे ज़्यादा डिपॉज़िट वाले आपके ग्राहक — सिर्फ़ वही जो आपको सौंपे गए हैं।"
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-/* Office Users — one page for every customer with more than 25 deposits.
+/* Office Users — one page for every Office customer (100 or more deposits).
 
    Super Admin sees them all; staff see only their own, only of the tiers they
    hold; everyone else is refused. Mobile numbers are masked everywhere.

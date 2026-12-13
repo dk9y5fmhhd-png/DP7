@@ -69,27 +69,27 @@ async function main() {
   await db.query("DELETE FROM deposits WHERE username LIKE 'SumTest%'");
   await db.query("DELETE FROM customers WHERE username LIKE 'SumTest%'");
 
-  /* ---- 1. summary row with count = 25 → VIP ---- */
+  /* ---- 1. summary row with count = 99 → still normal ---- */
   const r1 = await uploadRows(token, [
     ['username', 'transaction id', 'deposit date', 'amount', 'status', 'deposit count'],
-    ['SumTest01', '', '2026-04-30', 30000, 'successful', 25],
+    ['SumTest01', '', '2026-04-30', 30000, 'successful', 99],
   ], false);
   check('summary upload', r1.status === 200 && /rows save/.test(r1.text));
 
   const c1 = await db.row("SELECT * FROM customers WHERE username='SumTest01'");
-  check('summary row se count 25', c1 && c1.deposit_count === 25, c1 ? String(c1.deposit_count) : 'none');
+  check('summary row se count 99', c1 && c1.deposit_count === 99, c1 ? String(c1.deposit_count) : 'none');
   check('total amount 30000', c1 && Number(c1.deposit_amount) === 30000, c1 ? String(c1.deposit_amount) : 'none');
-  check('25 → still normal (VIP needs more than 25)', c1 && c1.vip_category === 'normal', c1 ? c1.vip_category : 'none');
+  check('99 → still normal (Office Users need 100)', c1 && c1.vip_category === 'normal', c1 ? c1.vip_category : 'none');
 
   const raw = await db.row("SELECT txn_count FROM deposits WHERE username='SumTest01'");
-  check('txn_count DB me 25', raw && raw.txn_count === 25, raw ? String(raw.txn_count) : 'none');
+  check('txn_count DB me 99', raw && raw.txn_count === 99, raw ? String(raw.txn_count) : 'none');
 
   await uploadRows(token, [
     ['username', 'transaction id', 'deposit date', 'amount', 'status', 'deposit count'],
-    ['SumTest26', '', '2026-04-30', 30000, 'successful', 26],
+    ['SumTest26', '', '2026-04-30', 30000, 'successful', 100],
   ], false);
   const cSix = await db.row("SELECT * FROM customers WHERE username='SumTest26'");
-  check('26 → VIP (Office User)', cSix && cSix.deposit_count === 26 && cSix.vip_category === 'vip', cSix ? cSix.vip_category : 'none');
+  check('100 → VIP (Office User)', cSix && cSix.deposit_count === 100 && cSix.vip_category === 'vip', cSix ? cSix.vip_category : 'none');
 
   /* ---- 2. count 1 hi ho to normal (amount bada hone se VIP nahi) ---- */
   await uploadRows(token, [
@@ -100,13 +100,19 @@ async function main() {
   check('count khaali = 1', c2 && c2.deposit_count === 1, c2 ? String(c2.deposit_count) : 'none');
   check('₹50,000 par bhi normal (amount se VIP nahi)', c2 && c2.vip_category === 'normal', c2 ? c2.vip_category : 'none');
 
-  /* ---- 3. 101 → high value vip ---- */
+  /* ---- 3. 150 → premium, 200 → high value ---- */
   await uploadRows(token, [
     ['username', 'transaction id', 'deposit date', 'amount', 'status', 'count'],
-    ['SumTest03', '', '2026-04-30', 12000, 'successful', 101],
+    ['SumTest03', '', '2026-04-30', 12000, 'successful', 150],
+    ['SumTest07', '', '2026-04-30', 12000, 'successful', 200],
+    ['SumTest08', '', '2026-04-30', 12000, 'successful', 149],
   ], false);
   const c3 = await db.row("SELECT * FROM customers WHERE username='SumTest03'");
-  check('101 → high_value_vip', c3 && c3.vip_category === 'high_value_vip', c3 ? c3.vip_category : 'none');
+  check('150 → premium_vip', c3 && c3.vip_category === 'premium_vip', c3 ? c3.vip_category : 'none');
+  const c7 = await db.row("SELECT * FROM customers WHERE username='SumTest07'");
+  check('200 → high_value_vip', c7 && c7.vip_category === 'high_value_vip', c7 ? c7.vip_category : 'none');
+  const c8 = await db.row("SELECT * FROM customers WHERE username='SumTest08'");
+  check('149 → VIP, not yet Premium', c8 && c8.vip_category === 'vip', c8 ? c8.vip_category : 'none');
 
   /* ---- 4. transaction-wise + summary mix ---- */
   await uploadRows(token, [
@@ -124,7 +130,7 @@ async function main() {
   const lvl = await req('/reports/level');
   check('level report me SumTest01', /SumTest01/.test(lvl.text));
   const stats = await db.value("SELECT deposit_count FROM client_stats WHERE username='SumTest01'");
-  check('client_stats view count 25', Number(stats) === 25, String(stats));
+  check('client_stats view count 99', Number(stats) === 99, String(stats));
 
   /* ---- 6. failed row count me nahi ---- */
   await uploadRows(token, [

@@ -214,12 +214,12 @@ async function main() {
   check('Removing VIP access closes the page without re-login', (await vs.req('/vip/vip')).status === 403);
   check('  and hides the customers', !(await vs.req('/customers')).text.includes('viptest_own'));
 
-  console.log('--- Office Users: remarks and cadence pages, and the 26-deposit line');
+  console.log('--- Office Users: remarks and cadence pages, and the 100-deposit line');
   const CU = require('../src/lib/customers');
   const cfg = await CU.thresholds();
-  check('Office Users start above 25 deposits', CU.vipForCount(25, cfg) === 'normal' && CU.vipForCount(26, cfg) === 'vip',
-    `25→${CU.vipForCount(25, cfg)} 26→${CU.vipForCount(26, cfg)}`);
-  check('Premium and High Value lines are unchanged', CU.vipForCount(51, cfg) === 'premium_vip' && CU.vipForCount(101, cfg) === 'high_value_vip');
+  check('Office Users start at 100 deposits', CU.vipForCount(99, cfg) === 'normal' && CU.vipForCount(100, cfg) === 'vip',
+    `99→${CU.vipForCount(99, cfg)} 100→${CU.vipForCount(100, cfg)}`);
+  check('Premium starts at 150 and High Value at 200', CU.vipForCount(150, cfg) === 'premium_vip' && CU.vipForCount(200, cfg) === 'high_value_vip');
   await db.query("UPDATE users SET page_access = '{all,followups,cadence}' WHERE id = $1", [plain.id]);
   for (const u of ['viptest_own', 'viptest_norm']) {
     await db.query(

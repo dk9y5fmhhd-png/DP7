@@ -1,6 +1,7 @@
 'use strict';
 
-// Office Users — every VIP-tier customer (more than 25 successful deposits)
+// Office Users — every VIP-tier customer (100 or more successful deposits, plus
+// the customers who were already there before the limit moved)
 // on one page, with the total, Active and Inactive counts, a filter and the
 // list. Read-only: customers are still assigned from the VIP, Premium VIP and
 // High Value pages.
