@@ -9,6 +9,9 @@ const R = require('../lib/remarks');
 const D = require('../lib/dates');
 const V = require('../lib/vip-access');
 const F = require('../lib/finance');
+const { paginate } = require('../lib/paging');
+
+const MY_CALLS_PER_PAGE = 50;
 
 // Deposit / withdrawal / net for the customers on one page of a calling list.
 async function money(user, rows) {
@@ -234,6 +237,17 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
     // List sirf baaki target jitni — target poora ho to koi row nahi
     const limit = showAll || forceAll || tgt.unlimited ? null : tgt.remaining;
 
+    // The database cuts the list: first to today's target, then one page.
+    const queueCount = Number(await db.value(
+      `${base}
+       SELECT COUNT(*)::int FROM mine
+        WHERE ($3::boolean OR next_touch_on IS NULL OR next_touch_on <= $2::date)
+          AND CASE WHEN $4::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END`,
+      [me, today, showAll, tab]
+    ));
+    const shown = limit === null ? queueCount : Math.min(limit, queueCount);
+    const pg = paginate(req, shown, MY_CALLS_PER_PAGE);
+
     const rows = await db.rows(
       `${base}
        SELECT *,
@@ -253,13 +267,13 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
           -- 3. phir VIP (tier A), normal, dormant — target kam pade to VIP squeeze na ho
           CASE cadence_tier WHEN 'N' THEN 0 WHEN 'A' THEN 1 WHEN 'B' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,
           next_touch_on ASC NULLS FIRST,
-          deposit_count DESC, days_inactive ASC`,
-      [me, today, showAll, tab]
+          deposit_count DESC, days_inactive ASC
+        LIMIT $5 OFFSET $6`,
+      [me, today, showAll, tab, Math.max(0, Math.min(pg.per, shown - pg.offset)), pg.offset]
     );
 
     // Target ke hisaab se kaat do (baaki queue ka number batao)
-    const queueCount = rows.length;
-    const visibleRows = limit === null ? rows : rows.slice(0, limit);
+    const visibleRows = rows;
 
     // Stats bhi sirf current tab ke — warna "Due today 10" dikhta tha jabki
     // list me 5 rows hoti thin. Ab counter aur list hamesha match karte hain.
@@ -314,8 +328,8 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
       targets, doneFor,
       queueCount,
       stats, doneToday, upcoming,
-      hiddenCount: queueCount - visibleRows.length,
-      showAll, forceAll, today,
+      hiddenCount: queueCount - shown,
+      showAll, forceAll, today, pg,
       remarks: R.REMARKS,
       quickDates: R.QUICK_DATES,
       tiers: CAD.TIERS,
@@ -383,6 +397,13 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
         GROUP BY u.name ORDER BY remarks DESC`
     );
 
+    const overdueTotal = Number(await db.value(
+      `SELECT COUNT(*)::int
+         FROM customer_board b
+         JOIN users u ON u.id = b.assigned_to
+         JOIN latest_followup lf ON lf.uname = LOWER(b.username)
+        WHERE b.do_not_contact = FALSE AND ${C.callableSql('b')} AND lf.follow_up_on < CURRENT_DATE`));
+    const pg = paginate(req, overdueTotal, 100);
     const overdueRows = await db.rows(
       `SELECT b.username, b.mobile, b.priority, b.deposit_count, b.vip_category,
               u.name AS caller_name, lf.action_type, lf.follow_up_on,
@@ -391,8 +412,8 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
          JOIN users u ON u.id = b.assigned_to
          JOIN latest_followup lf ON lf.uname = LOWER(b.username)
         WHERE b.do_not_contact = FALSE AND ${C.callableSql('b')} AND lf.follow_up_on < CURRENT_DATE
-        ORDER BY days_late DESC, b.deposit_count DESC
-        LIMIT 100`
+        ORDER BY days_late DESC, b.deposit_count DESC, b.username
+        LIMIT ${pg.per} OFFSET ${pg.offset}`
     );
 
     const totals = {
@@ -410,7 +431,7 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
     res.render('followups_due', {
       title: 'Follow-ups Due',
       page: 'due',
-      perCaller, doneToday, overdueRows, totals, today,
+      perCaller, doneToday, overdueRows, pg, totals, today,
       labels: { VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
     });
   } catch (err) {

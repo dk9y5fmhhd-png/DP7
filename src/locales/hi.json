@@ -2069,5 +2069,6 @@
   "{a} has no access to this VIP tier, so the customer was not moved.": "{a} को इस VIP स्तर की अनुमति नहीं है, इसलिए ग्राहक नहीं भेजा गया।",
   "Choose a caller.": "कॉलर चुनें।",
   "Language caller saved.": "भाषा वाला कॉलर सेव हुआ।",
-  "{a} sent to {b}. They will see this customer in their list from {c}.": "{a} को {b} के पास भेजा गया। वे इस ग्राहक को {c} से अपनी सूची में देखेंगे।"
+  "{a} sent to {b}. They will see this customer in their list from {c}.": "{a} को {b} के पास भेजा गया। वे इस ग्राहक को {c} से अपनी सूची में देखेंगे।",
+ "Showing {from}–{to} of {total} · page {page} of {pages}": "{total} में से {from}–{to} दिखाए गए · पेज {page} / {pages}"
 }

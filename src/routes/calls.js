@@ -8,6 +8,7 @@ const telecmi = require('../lib/telecmi');
 const access = require('../lib/access');
 const D = require('../lib/dates');
 const V = require('../lib/vip-access');
+const { paginate } = require('../lib/paging');
 
 const router = express.Router();
 
@@ -59,11 +60,14 @@ router.get('/', auth.requirePage('calls'), async (req, res, next) => {
       extra += ` AND ${V.visibleSql(await V.viewer(me), 'k.username', params)}`;
     }
 
+    const total = Number(await db.value(
+      `SELECT COUNT(*)::int FROM calls k WHERE k.called_at::date BETWEEN $1 AND $2 ${extra}`, params));
+    const pg = paginate(req, total, 100);
     const rows = await db.rows(
       `SELECT k.*, k.called_at::text AS called, u.name AS caller_name
          FROM calls k LEFT JOIN users u ON u.id = k.caller_id
         WHERE k.called_at::date BETWEEN $1 AND $2 ${extra}
-        ORDER BY k.called_at DESC LIMIT 500`,
+        ORDER BY k.called_at DESC, k.id DESC LIMIT ${pg.per} OFFSET ${pg.offset}`,
       params
     );
 
@@ -84,7 +88,7 @@ router.get('/', auth.requirePage('calls'), async (req, res, next) => {
     res.render('calls', {
       title: 'Call Log',
       page: 'calls',
-      rows, byCaller, cfg, isAdmin: admin,
+      rows, pg, byCaller, cfg, isAdmin: admin,
       filters: { from, to, caller: caller || '' },
       callers: admin ? await db.rows("SELECT id, name FROM users ORDER BY name") : [],
     });

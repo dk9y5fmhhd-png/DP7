@@ -24,7 +24,7 @@
 <% } %>
 
 <div class="stat-grid">
-  <div class="stat"><div class="label"><%= _t('Calls') %></div><div class="value"><%= rows.length %></div><div class="hint"><%= _t('in this range') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Calls') %></div><div class="value"><%= pg.total %></div><div class="hint"><%= _t('in this range') %></div></div>
   <% byCaller.slice(0, 3).forEach(function (c) { %>
     <div class="stat">
       <div class="label"><%= c.caller_name || '—' %></div>
@@ -53,7 +53,7 @@
   </form>
 
   <div class="table-wrapper">
-    <table>
+    <table class="fit">
       <thead><tr><th><%= _t('When') %></th><th><%= _t('Customer') %></th><th><%= _t('Caller') %></th><th><%= _t('Provider') %></th><th><%= _t('Status') %></th><th class="right"><%= _t('Duration') %></th><th><%= _t('Note') %></th></tr></thead>
       <tbody>
         <% if (!rows.length) { %>
@@ -73,6 +73,7 @@
       </tbody>
     </table>
   </div>
+  <%- include('partials/pager') %>
 </div>
 
 <%- include('partials/foot') %>

@@ -302,6 +302,13 @@ h3 { font-size: 15px; }
 
 .table-wrapper { overflow-x: auto; }
 table { width: 100%; min-width: max-content; border-collapse: collapse; font-size: 13px; }
+/* table.fit: columns share the screen width instead of forcing a sideways scroll */
+table.fit { min-width: 0; }
+table.fit tbody td, table.fit thead th { padding-left: 10px; padding-right: 10px; }
+table.fit td { overflow-wrap: anywhere; }
+table.fit td.nowrap, table.fit td.num { overflow-wrap: normal; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.row-actions form { display: inline-flex; gap: 6px; align-items: center; }
 .note {
   max-width: 260px;
   display: -webkit-box;

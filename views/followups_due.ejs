@@ -29,7 +29,7 @@
 <div class="card">
   <div class="card-header"><h3><%- icon('users', 15) %> <%= _t('Caller-wise') %></h3></div>
   <div class="table-wrapper">
-    <table>
+    <table class="fit">
       <thead>
         <tr><th><%= _t('Caller') %></th><th><%= _t('Target') %></th><th class="right"><%= _t('Overdue') %></th><th class="right"><%= _t('Due today') %></th><th class="right"><%= _t('Total pending') %></th><th class="right"><%= _t('Scheduled ahead') %></th><th class="right"><%= _t('Assigned') %></th></tr>
       </thead>
@@ -121,9 +121,7 @@
       </tbody>
     </table>
   </div>
-  <% if (overdueRows.length >= 100) { %>
-    <div class="card-footer muted tiny"><%= _t('Showing the first 100 only.') %></div>
-  <% } %>
+  <%- include('partials/pager') %>
 </div>
 
 <div class="card">
