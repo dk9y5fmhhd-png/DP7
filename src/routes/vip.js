@@ -16,7 +16,7 @@ const V = require('../lib/vip-access');
 
 const router = express.Router();
 
-const PER_PAGE = 100;
+const { perOf } = require('../lib/paging');
 
 function tierGuard(req, res, next) {
   const tier = V.bySlug(req.params.slug);
@@ -88,7 +88,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
     );
 
     const count = Number(await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${where}`, params));
-    const pages = Math.max(1, Math.ceil(count / PER_PAGE));
+    const pages = Math.max(1, Math.ceil(count / perOf(req)));
     const safe = Math.min(page, pages);
 
     const rows = await db.rows(
@@ -100,7 +100,7 @@ router.get('/:slug', tierGuard, async (req, res, next) => {
         WHERE ${where}
         ORDER BY CASE WHEN b.status = 'inactive' THEN 0 ELSE 1 END,
                  b.deposit_count DESC, b.username
-        LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`,
+        LIMIT ${perOf(req)} OFFSET ${(safe - 1) * perOf(req)}`,
       [...params, tier.key]
     );
 

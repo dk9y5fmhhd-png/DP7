@@ -82,6 +82,15 @@ app.use((req, res, next) => {
     q.set('page', p);
     return req.baseUrl + req.path + '?' + q.toString();
   };
+  // Same list with another page size (back to page 1).
+  res.locals.perHref = (n) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(req.query)) if (k !== 'page' && k !== 'per' && typeof v === 'string') q.set(k, v);
+    q.set('per', n);
+    return req.baseUrl + req.path + '?' + q.toString();
+  };
+  res.locals.perNow = require('./lib/paging').perOf(req);
+  res.locals.perChoices = require('./lib/paging').PER_CHOICES;
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   res.locals.helpers = {

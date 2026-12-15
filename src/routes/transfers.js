@@ -10,7 +10,7 @@ const D = require('../lib/dates');
 const T = require('../lib/transfer');
 
 const router = express.Router();
-const PER_PAGE = 100;
+const { perOf } = require('../lib/paging');
 
 router.get('/', async (req, res, next) => {
   try {
@@ -32,7 +32,7 @@ router.get('/', async (req, res, next) => {
       `SELECT t.id, t.username, t.from_name, t.to_name, t.language, t.note,
               t.transferred_on::text AS transferred_on, t.effective_on::text AS effective_on, t.created_at
          FROM customer_transfers t WHERE ${where}
-        ORDER BY t.id DESC LIMIT ${PER_PAGE} OFFSET ${(page - 1) * PER_PAGE}`,
+        ORDER BY t.id DESC LIMIT ${perOf(req)} OFFSET ${(page - 1) * perOf(req)}`,
       params
     );
     const senders = await db.rows(
@@ -47,7 +47,7 @@ router.get('/', async (req, res, next) => {
     res.render('transfers', {
       title: 'Transfers',
       page: 'transfers',
-      rows, total, pages: Math.max(1, Math.ceil(total / PER_PAGE)), pageNo: page,
+      rows, total, pages: Math.max(1, Math.ceil(total / perOf(req))), pageNo: page,
       from, to, by, q, senders, byCaller, staff,
       target: await T.target(),
       canSetTarget: auth.can(req.session.user, 'transfers.target'),

@@ -133,7 +133,7 @@ const SORTS = {
   m_dep_desc: 'm_dep DESC, username', m_wd_desc: 'm_wd DESC, username',
   name: 'username',
 };
-const PER_PAGE = 100;
+const { perOf } = require('./paging');
 
 async function customers(sc, startISO, m, query) {
   const p = args(startISO, m);
@@ -152,12 +152,12 @@ async function customers(sc, startISO, m, query) {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
 
   const count = Number(await db.value(`${figuresCte(sc.cond)} SELECT COUNT(*)::int FROM f WHERE ${where}`, p));
-  const pages = Math.max(1, Math.ceil(count / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(count / perOf({ query })));
   const safe = Math.min(page, pages);
   const rows = await db.rows(
     `${figuresCte(sc.cond)}
      SELECT f.*, u.name AS caller_name FROM f LEFT JOIN users u ON u.id = f.assigned_to
-      WHERE ${where} ORDER BY ${order} LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`,
+      WHERE ${where} ORDER BY ${order} LIMIT ${perOf({ query })} OFFSET ${(safe - 1) * perOf({ query })}`,
     p
   );
   return { rows, count, page: safe, pages, q, sort: SORTS[query.sort] ? query.sort : 'net_desc', caller, status: query.status || '' };
@@ -213,4 +213,4 @@ async function figuresFor(usernames, startISO, m) {
 // Sorts that use only this month's money (the only money callers, Office staff and HR may see).
 const MONTH_SORTS = ['m_net_desc', 'm_net_asc', 'm_dep_desc', 'm_wd_desc', 'name'];
 
-module.exports = { start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, MONTH_SORTS, PER_PAGE };
+module.exports = { start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, MONTH_SORTS };

@@ -109,7 +109,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
 
     // Selected days clients
     let list = [];
-    let pg = paginate(req, 0, 100);
+    let pg = paginate(req, 0);
     let dayAmount = 0;
     if (day) {
       const dateStr = `${ym}-${String(day).padStart(2, '0')}`;
@@ -119,7 +119,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
         `SELECT COUNT(*)::int AS n, COALESCE(SUM(c.deposit_amount), 0)::float8 AS amt
            FROM customers c WHERE c.blacklisted_at IS NULL AND c.first_deposit = $1::date ${scopeDay}`, dayArgs);
       dayAmount = Number(sum.amt);
-      pg = paginate(req, Number(sum.n), 100);
+      pg = paginate(req, Number(sum.n));
       list = await db.rows(
         `SELECT c.username, c.mobile, c.deposit_count, c.deposit_amount, c.status,
                 c.vip_category, c.assigned_to, u.name AS caller_name,

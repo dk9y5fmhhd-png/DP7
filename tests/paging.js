@@ -85,51 +85,69 @@ async function main() {
   const rowsIn = (html, re) => (html.match(re) || []).length;
   const who = /<td class="who">/g;
 
-  // My Calls: full list, 50 per page
+  const nums = (h) => [...h.matchAll(/<td class="who">\s*<a[^>]*><strong>([^<]+)/g)].map((m) => m[1]);
+
+  // My Calls: 20 per page by default, 50 / 100 on request, nothing else
   const p1 = await sc.req('/calling/my?tab=dep&all=1');
-  const p2 = await sc.req('/calling/my?tab=dep&all=1&page=2');
-  const p3 = await sc.req('/calling/my?tab=dep&all=1&page=3');
+  const p6 = await sc.req('/calling/my?tab=dep&all=1&page=6');
   const p9 = await sc.req('/calling/my?tab=dep&all=1&page=9');
-  check('My Calls page 1 has 50 rows', rowsIn(p1.text, who) === 50, rowsIn(p1.text, who));
-  check('My Calls page 2 has 50 rows', rowsIn(p2.text, who) === 50, rowsIn(p2.text, who));
-  check('My Calls page 3 has the last 20', rowsIn(p3.text, who) === 20, rowsIn(p3.text, who));
+  const q50 = await sc.req('/calling/my?tab=dep&all=1&per=50&page=3');
+  const q100 = await sc.req('/calling/my?tab=dep&all=1&per=100');
+  const q7 = await sc.req('/calling/my?tab=dep&all=1&per=7');
+  check('My Calls default is 20 rows', rowsIn(p1.text, who) === 20, rowsIn(p1.text, who));
+  check('My Calls page 6 has the last 20', rowsIn(p6.text, who) === 20);
   check('My Calls page past the end shows the last page', rowsIn(p9.text, who) === 20);
-  check('My Calls pages do not repeat customers', (() => {
-    const names = (h) => [...h.matchAll(/<td class="who">\s*<a[^>]*><strong>([^<]+)/g)].map((m) => m[1]);
-    const all = [...names(p1.text), ...names(p2.text), ...names(p3.text)];
-    return all.length === 120 && new Set(all).size === 120;
-  })());
-  check('My Calls pager keeps tab and all', /href="\/calling\/my\?[^"]*tab=dep[^"]*page=2/.test(p1.text) && /all=1/.test(p1.text.match(/href="[^"]*page=2"/)[0]));
-  check('My Calls pager text', /Showing 1–50 of 120/.test(p1.text));
+  check('My Calls per=50: page 3 has 20 (120 rows)', rowsIn(q50.text, who) === 20, rowsIn(q50.text, who));
+  check('My Calls per=100: 100 rows', rowsIn(q100.text, who) === 100, rowsIn(q100.text, who));
+  check('My Calls per=7 falls back to 20', rowsIn(q7.text, who) === 20);
+  const seen = [];
+  for (let p = 1; p <= 6; p++) seen.push(...nums((await sc.req('/calling/my?tab=dep&all=1&page=' + p)).text));
+  check('My Calls pages do not repeat or miss customers', seen.length === 120 && new Set(seen).size === 120, seen.length);
+  check('Pager shows 20 / 50 / 100 and keeps tab+all', /Rows per page/.test(p1.text) && /href="\/calling\/my\?[^"]*per=50/.test(p1.text) && /href="[^"]*all=1[^"]*per=100|href="[^"]*per=100[^"]*all=1/.test(p1.text));
+  check('Pager text', /Showing 1–20 of 120/.test(p1.text));
+  check('Page-size links go back to page 1', !/per=50[^"]*page=|page=[^"]*per=50/.test(p1.text.match(/href="[^"]*per=50[^"]*"/)[0]));
+  check('Pager does not print every page number', (p1.text.match(/class="btn btn-sm[^"]*" href="[^"]*page=\d+/g) || []).length <= 8);
 
   // Today's target still cuts the list (no ?all)
   await db.query("UPDATE users SET dep_target = 30, nodep_target = 30, daily_target = 30 WHERE id = $1", [u.id]);
   await db.query("UPDATE customers SET next_touch_on = CURRENT_DATE - 1 WHERE username LIKE 'pg\\_%'");
-  const t1 = await sc.req('/calling/my?tab=dep');
-  check('Target of 30 shows 30 rows and no pager', rowsIn(t1.text, who) === 30 && !/class="card-footer pagination"/.test(t1.text), rowsIn(t1.text, who));
+  const t1 = await sc.req('/calling/my?tab=dep&per=100');
+  const t2 = await sc.req('/calling/my?tab=dep');
+  check('Target of 30 shows 30 rows at per=100', rowsIn(t1.text, who) === 30, rowsIn(t1.text, who));
+  check('Target of 30 at 20/page: 20 then 10', rowsIn(t2.text, who) === 20 && rowsIn((await sc.req('/calling/my?tab=dep&page=2')).text, who) === 10);
 
   // Call log
-  const c1 = await sa.req('/calls?from=2000-01-01&to=2100-01-01&page=1');
-  const cn = await db.value('SELECT COUNT(*)::int FROM calls');
-  check('Call Log: 100 rows and a pager', rowsIn(c1.text, /<td class="nowrap muted tiny">/g) === 100 && /class="card-footer pagination"/.test(c1.text), cn);
+  const c1 = await sa.req('/calls?from=2000-01-01&to=2100-01-01');
+  const c2 = await sa.req('/calls?from=2000-01-01&to=2100-01-01&per=100');
+  check('Call Log: 20 rows by default', rowsIn(c1.text, /<td class="nowrap muted tiny">/g) === 20, rowsIn(c1.text, /<td class="nowrap muted tiny">/g));
+  check('Call Log: 100 rows on request', rowsIn(c2.text, /<td class="nowrap muted tiny">/g) === 100);
 
   // Notifications
-  const n1 = await sc.req('/notifications');
-  const n3 = await sc.req('/notifications?page=3');
-  check('Notifications: 50 on page 1', rowsIn(n1.text, /class="notif-item/g) === 50, rowsIn(n1.text, /class="notif-item/g));
-  check('Notifications: 20 on page 3', rowsIn(n3.text, /class="notif-item/g) === 20, rowsIn(n3.text, /class="notif-item/g));
+  check('Notifications: 20 on page 1', rowsIn((await sc.req('/notifications')).text, /class="notif-item/g) === 20);
+  check('Notifications: per=50, page 3 has 20', rowsIn((await sc.req('/notifications?per=50&page=3')).text, /class="notif-item/g) === 20);
 
   // New clients (admin sees all 240 today)
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-  const nc = await sa.req(`/new-clients?m=${today.slice(0, 7)}&d=${Number(today.slice(8, 10))}`);
-  const nc3 = await sa.req(`/new-clients?m=${today.slice(0, 7)}&d=${Number(today.slice(8, 10))}&page=3`);
-  check('New Clients day list: 100 rows on page 1', rowsIn(nc.text, /<td class="who">/g) === 100, rowsIn(nc.text, /<td class="who">/g) + ' ' + nc.status);
-  check('New Clients page 3 continues numbering', /<td class="num muted">201<\/td>/.test(nc3.text));
+  const nu = `/new-clients?m=${today.slice(0, 7)}&d=${Number(today.slice(8, 10))}`;
+  const nc = await sa.req(nu);
+  const nc3 = await sa.req(nu + '&per=50&page=3');
+  check('New Clients: 20 rows by default', rowsIn(nc.text, /<td class="who">/g) === 20, rowsIn(nc.text, /<td class="who">/g) + ' ' + nc.status);
+  check('New Clients per=50 page 3 numbers from 101', /<td class="num muted">101<\/td>/.test(nc3.text));
 
   // Assign queue
   const as = await sa.req('/assign?days=365');
-  check('Assign queue: 100 rows on page 1', rowsIn(as.text, /name="username" value=/g) === 100, rowsIn(as.text, /name="username" value=/g) + ' ' + as.status);
-  check('Assign pager present', /class="card-footer pagination"/.test(as.text));
+  check('Assign queue: 20 rows by default + pager', rowsIn(as.text, /name="username" value=/g) === 20 && /Rows per page/.test(as.text), rowsIn(as.text, /name="username" value=/g));
+
+  // Customers, VIP-free list and the other older pages share the same choice
+  const cu = await sa.req('/customers?q=pg_');
+  const cu50 = await sa.req('/customers?q=pg_&per=50');
+  check('Customers: 20 by default', rowsIn(cu.text, /<td class="who">/g) === 20, rowsIn(cu.text, /<td class="who">/g) + ' ' + cu.status);
+  check('Customers: per=50 gives 50', rowsIn(cu50.text, /<td class="who">/g) === 50);
+  check('Customers pager keeps the search', /href="[^"]*q=pg_[^"]*page=2/.test(cu.text));
+  for (const path of ['/transfers', '/followups', '/wrong-numbers', '/blacklist', '/finance', '/vip', '/office', '/reports', '/reports/level', '/hr']) {
+    const r = await sa.req(path);
+    check('Opens fine: ' + path, r.status === 200 || r.status === 302 || r.status === 404, r.status);
+  }
 
   await cleanup();
   const failed = results.filter((x) => !x).length;

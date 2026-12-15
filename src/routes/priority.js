@@ -11,7 +11,6 @@ const V = require('../lib/vip-access');
 const F = require('../lib/finance');
 const { paginate } = require('../lib/paging');
 
-const MY_CALLS_PER_PAGE = 50;
 
 // Deposit / withdrawal / net for the customers on one page of a calling list.
 async function money(user, rows) {
@@ -246,7 +245,7 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
       [me, today, showAll, tab]
     ));
     const shown = limit === null ? queueCount : Math.min(limit, queueCount);
-    const pg = paginate(req, shown, MY_CALLS_PER_PAGE);
+    const pg = paginate(req, shown);
 
     const rows = await db.rows(
       `${base}
@@ -267,7 +266,7 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
           -- 3. phir VIP (tier A), normal, dormant — target kam pade to VIP squeeze na ho
           CASE cadence_tier WHEN 'N' THEN 0 WHEN 'A' THEN 1 WHEN 'B' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,
           next_touch_on ASC NULLS FIRST,
-          deposit_count DESC, days_inactive ASC
+          deposit_count DESC, days_inactive ASC, username ASC
         LIMIT $5 OFFSET $6`,
       [me, today, showAll, tab, Math.max(0, Math.min(pg.per, shown - pg.offset)), pg.offset]
     );
@@ -403,7 +402,7 @@ router.get('/due', auth.requirePage('due'), async (req, res, next) => {
          JOIN users u ON u.id = b.assigned_to
          JOIN latest_followup lf ON lf.uname = LOWER(b.username)
         WHERE b.do_not_contact = FALSE AND ${C.callableSql('b')} AND lf.follow_up_on < CURRENT_DATE`));
-    const pg = paginate(req, overdueTotal, 100);
+    const pg = paginate(req, overdueTotal);
     const overdueRows = await db.rows(
       `SELECT b.username, b.mobile, b.priority, b.deposit_count, b.vip_category,
               u.name AS caller_name, lf.action_type, lf.follow_up_on,

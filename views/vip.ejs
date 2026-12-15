@@ -133,13 +133,7 @@
     </table>
   </div>
 
-  <% if (pages > 1) { %>
-    <div class="pagination">
-      <% for (let p = 1; p <= pages; p++) { %>
-        <a class="<%= p === page ? 'active' : '' %>" href="?q=<%= encodeURIComponent(filters.q) %>&status=<%= filters.status %>&caller=<%= filters.caller %>&page=<%= p %>"><%= p %></a>
-      <% } %>
-    </div>
-  <% } %>
+  <%- include('partials/pager', { pg: { page: page, pages: pages, total: count } }) %>
 </div>
 
 <%- include('partials/foot') %>

@@ -10,7 +10,7 @@ const RF = require('../lib/remark-filter');
 
 const router = express.Router();
 
-const PER_PAGE = 100;
+const { perOf } = require('../lib/paging');
 
 // Super Admin sab dekhta hai (assign/DNC/delete bhi usi ke haath me).
 // Baaki har user (caller) sirf apne assigned customers dekhta hai.
@@ -87,7 +87,7 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
     );
 
     const count = Number(await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${where}`, params));
-    const pages = Math.max(1, Math.ceil(count / PER_PAGE));
+    const pages = Math.max(1, Math.ceil(count / perOf(req)));
     const safe = Math.min(page, pages);
 
     const rows = await db.rows(
@@ -100,7 +100,7 @@ router.get('/', auth.requirePage('customers'), async (req, res, next) => {
         ORDER BY
           CASE b.priority WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 WHEN 'P3' THEN 3 WHEN 'P0' THEN 5 ELSE 4 END,
           b.deposit_count DESC, b.username
-        LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`,
+        LIMIT ${perOf(req)} OFFSET ${(safe - 1) * perOf(req)}`,
       params
     );
 
