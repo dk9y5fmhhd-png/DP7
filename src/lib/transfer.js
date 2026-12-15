@@ -16,7 +16,7 @@ const db = require('../db');
 const D = require('./dates');
 const V = require('./vip-access');
 
-const LANGUAGES = ['Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Other'];
+const LANGUAGES = ['Tamil', 'Telugu', 'Kannada'];
 
 /** The language caller: { id, name } or null when none is set. */
 async function target() {
