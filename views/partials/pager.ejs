@@ -1,4 +1,4 @@
-<%# expects: pg = { page, pages, total } (+ optional hash). Rows-per-page: 20 / 50 / 100. %>
+<%# expects: pg = { page, pages, total } (+ optional hash). Rows per page: 20 / 50 / 100. %>
 <%
   var _per = perNow;
   var _from = pg.total ? (pg.page - 1) * _per + 1 : 0;
@@ -11,21 +11,40 @@
   }
 %>
 <% if (pg && pg.total > perChoices[0]) { %>
-  <div class="card-footer pagination">
-    <span class="page-info"><%= _t('Showing {from}–{to} of {total}', { from: _from, to: _to, total: pg.total.toLocaleString('en-IN') }) %></span>
-    <span class="per-page">
-      <span class="muted tiny"><%= _t('Rows per page') %></span>
-      <% perChoices.forEach(function (n) { %><a class="btn btn-sm <%= n === _per ? 'btn-primary' : '' %>" href="<%= perHref(n) %><%= _h %>"><%= n %></a><% }); %>
-    </span>
+  <div class="card-footer pager">
+    <span class="pager-info"><%- _th('Showing <b>{from}–{to}</b> of <b>{total}</b>', { from: _from, to: _to, total: pg.total.toLocaleString('en-IN') }) %></span>
     <% if (pg.pages > 1) { %>
-    <span class="page-nums">
-      <% if (pg.page > 1) { %><a class="btn btn-sm" href="<%= pageHref(pg.page - 1) %><%= _h %>"><%- icon('left', 14) %> <%= _t('Prev') %></a><% } %>
+    <nav class="pager-nav" aria-label="<%= _t('Pages') %>">
+      <% if (pg.page > 1) { %>
+        <a href="<%= pageHref(1) %><%= _h %>" title="<%= _t('First') %>">«</a>
+        <a href="<%= pageHref(pg.page - 1) %><%= _h %>"><%- icon('left', 13) %> <%= _t('Prev') %></a>
+      <% } else { %>
+        <span class="dis">«</span><span class="dis"><%- icon('left', 13) %> <%= _t('Prev') %></span>
+      <% } %>
       <% _nums.forEach(function (n) { %>
-        <% if (n === 0) { %><span class="muted">…</span>
-        <% } else { %><a class="btn btn-sm <%= n === pg.page ? 'btn-primary' : '' %>" href="<%= pageHref(n) %><%= _h %>"><%= n %></a><% } %>
+        <% if (n === 0) { %><span class="dots">…</span>
+        <% } else if (n === pg.page) { %><span class="cur" aria-current="page"><%= n %></span>
+        <% } else { %><a href="<%= pageHref(n) %><%= _h %>"><%= n %></a><% } %>
       <% }); %>
-      <% if (pg.page < pg.pages) { %><a class="btn btn-sm" href="<%= pageHref(pg.page + 1) %><%= _h %>"><%= _t('Next') %> <%- icon('right', 14) %></a><% } %>
-    </span>
+      <% if (pg.page < pg.pages) { %>
+        <a href="<%= pageHref(pg.page + 1) %><%= _h %>"><%= _t('Next') %> <%- icon('right', 13) %></a>
+        <a href="<%= pageHref(pg.pages) %><%= _h %>" title="<%= _t('Last') %>">»</a>
+      <% } else { %>
+        <span class="dis"><%= _t('Next') %> <%- icon('right', 13) %></span><span class="dis">»</span>
+      <% } %>
+    </nav>
+    <form class="pager-go" method="get" action="<%= pagePath() %><%= _h %>">
+      <% pageFields().forEach(function (f) { %><input type="hidden" name="<%= f[0] %>" value="<%= f[1] %>"><% }); %>
+      <label for="pgGo"><%= _t('Go to page') %></label>
+      <input id="pgGo" type="number" name="page" min="1" max="<%= pg.pages %>" placeholder="<%= pg.page %>" required>
+      <button type="submit"><%= _t('Go') %></button>
+    </form>
     <% } %>
+    <span class="pager-per">
+      <label for="pgPer"><%= _t('Rows per page') %></label>
+      <select id="pgPer" onchange="location.href=this.value + <%- JSON.stringify(_h) %>">
+        <% perChoices.forEach(function (n) { %><option value="<%= perHref(n) %>" <%= n === _per ? 'selected' : '' %>><%= n %></option><% }); %>
+      </select>
+    </span>
   </div>
 <% } %>

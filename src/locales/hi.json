@@ -2072,5 +2072,10 @@
   "{a} sent to {b}. They will see this customer in their list from {c}.": "{a} को {b} के पास भेजा गया। वे इस ग्राहक को {c} से अपनी सूची में देखेंगे।",
  "Showing {from}–{to} of {total} · page {page} of {pages}": "{total} में से {from}–{to} दिखाए गए · पेज {page} / {pages}",
  "Showing {from}–{to} of {total}": "{total} में से {from}–{to} दिखाए गए",
- "Rows per page": "प्रति पेज पंक्तियाँ"
+ "Rows per page": "प्रति पेज पंक्तियाँ",
+ "Showing <b>{from}–{to}</b> of <b>{total}</b>": "<b>{from}–{to}</b> दिखाए गए, कुल <b>{total}</b>",
+ "Go to page": "पेज पर जाएँ",
+ "Go": "जाएँ",
+ "First": "पहला",
+ "Pages": "पेज"
 }
