@@ -152,7 +152,7 @@ router.post('/create', async (req, res, next) => {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [name, loginId, hash, role, access,
         targetOf(req.body.nodep_target, 40), targetOf(req.body.dep_target, 35),
-        targetOf(req.body.nodep_target, 40) + targetOf(req.body.dep_target, 35),
+        Math.min(500, targetOf(req.body.nodep_target, 40) + targetOf(req.body.dep_target, 35)),
         teamOf(req.body.team)]
     );
     if (agent?.agentId) await telecmi.saveAgent(created.id, agent.agentId, agent.password);
@@ -203,8 +203,9 @@ router.post('/:id/update', async (req, res, next) => {
       [id, name, role, access,
         targetOf(req.body.nodep_target, target.nodep_target ?? 40),
         targetOf(req.body.dep_target, target.dep_target ?? 35),
-        targetOf(req.body.nodep_target, target.nodep_target ?? 40)
-          + targetOf(req.body.dep_target, target.dep_target ?? 35),
+        // daily_target is the old combined column (DB limit 500)
+        Math.min(500, targetOf(req.body.nodep_target, target.nodep_target ?? 40)
+          + targetOf(req.body.dep_target, target.dep_target ?? 35)),
         teamOf(req.body.team, target.team)]
     );
 

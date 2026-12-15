@@ -118,6 +118,21 @@ async function main() {
   check('Target of 30 shows 30 rows at per=100', rowsIn(t1.text, who) === 30, rowsIn(t1.text, who));
   check('Target of 30 at 20/page: 20 then 10', rowsIn(t2.text, who) === 20 && rowsIn((await sc.req('/calling/my?tab=dep&page=2')).text, who) === 10);
 
+  // Daily target set through the real Users form
+  const setTarget = async (nd, d) => {
+    const pg = await sa.req('/users');
+    const out = await sa.post(`/users/${u.id}/update`, { name: 'T Pg', role: 'admin', nodep_target: nd, dep_target: d, team: 'retention' }, csrf(pg.text));
+    await db.query("UPDATE users SET role = 'admin', page_access = $2 WHERE id = $1", [u.id, ['mycalls', 'remarks.add']]);
+    return out.status;
+  };
+  const shownFor = async (extra = '') => { const r = await sc.req('/calling/my?tab=dep' + extra); return { rows: rowsIn(r.text, who), head: (r.text.match(/(\d+) shown \(by today/) || [])[1] }; };
+  check('Form saves target 20 and My Calls shows 20', (await setTarget(20, 20)) === 302 && (await db.value('SELECT dep_target FROM users WHERE id = $1', [u.id])) === 20 && (await shownFor('&per=100')).rows === 20);
+  check('Target 20 with 50 per page still shows 20', (await shownFor('&per=50')).rows === 20);
+  check('Target 500 + 500 saves (used to crash) and shows all', (await setTarget(500, 500)) === 302 && (await db.value('SELECT dep_target FROM users WHERE id = $1', [u.id])) === 500 && (await shownFor('&per=100')).rows === 100);
+  check('Target 1000 is cut to 500, not an error', (await setTarget(1000, 1000)) === 302 && (await db.value('SELECT dep_target FROM users WHERE id = $1', [u.id])) === 500);
+  check('Target 0 means no limit', (await setTarget(0, 0)) === 302 && (await shownFor('&per=100')).rows === 100);
+  await setTarget(30, 30);
+
   // Call log
   const c1 = await sa.req('/calls?from=2000-01-01&to=2100-01-01');
   const c2 = await sa.req('/calls?from=2000-01-01&to=2100-01-01&per=100');
