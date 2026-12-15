@@ -200,6 +200,9 @@ async function main() {
   await cust('mx_fresh', 'normal', null);
   await db.query("UPDATE customers SET first_deposit = CURRENT_DATE, created_at = NOW() WHERE username = 'mx_fresh'").catch(() => null);
   await db.query("INSERT INTO followups (username, action_type, action_date, follow_up_on, caller_id, created_by) VALUES ('mx_own', 'Interested', CURRENT_DATE, CURRENT_DATE, $1, $1)", [me.id]);
+  // The Transfer button needs a language caller who is not the test user.
+  await db.query(`INSERT INTO settings (key, value) VALUES ('transfer_target_id', to_jsonb((SELECT id FROM users WHERE login_id = 'admin')))
+                  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   // A wrong number to correct and a blacklisted customer, so those pages have rows (and buttons).
   await cust('mx_wrongnum', 'normal', me.id);
   await db.query("INSERT INTO followups (username, action_type, action_date, caller_id, created_by) VALUES ('mx_wrongnum', 'Wrong Number', CURRENT_DATE, $1, $1)", [me.id]);
@@ -242,7 +245,7 @@ async function main() {
     '/vip/vip', '/vip/premium', '/vip/high-value', '/upload', '/add-data', '/reports', '/reports/level', '/reports/daily', '/hr',
     '/blacklist', '/wrong-numbers', '/performance', '/finance', '/finance/monthly', '/withdrawals',
     '/whatsapp', '/whatsapp/history', '/whatsapp/numbers', '/whatsapp/templates', '/whatsapp/customer/mx_own',
-    '/approvals', '/daily', '/followups', '/assign?days=365', '/cadence', '/callers'];
+    '/approvals', '/daily', '/transfers', '/followups', '/assign?days=365', '/cadence', '/callers'];
   const MARKERS = [
     [/data-dial="/, 'calls.dial'],
     [/data-wa[ >]/, 'whatsapp.send'],

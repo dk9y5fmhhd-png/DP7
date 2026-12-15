@@ -59,6 +59,7 @@ const MODULES = [
     { key: 'caller_report', label: 'Performance Report (own customers by status, calls and remarks)', actions: [] },
     { key: 'calling', label: 'Calling buttons (My Calls, Calling List, customer page)', virtual: true, actions: [
       A('calls.dial', 'Call a customer', { needsAny: CALL_PAGES }),
+      A('customers.transfer', 'Transfer a customer to the language caller', { needsAny: CALL_PAGES }),
       A('remarks.add', 'Save a remark', { col: 'add', short: 'Remark', needsAny: [...CALL_PAGES, 'followups'] }),
       A('remarks.fake_delete', 'Use the "Fake" remark (puts the customer on the Blacklist)', { needs: ['remarks.add'], danger: true }),
     ] },
@@ -124,6 +125,9 @@ const MODULES = [
   ] },
   { key: 'admin', label: 'Admin', pages: [
     { key: 'daily', label: 'Caller Daily', actions: [] },
+    { key: 'transfers', label: 'Transfers (who sent which customer to the language caller)', actions: [
+      A('transfers.target', 'Choose the language caller', { needs: ['transfers'] }),
+    ] },
     { key: 'followups', label: 'Remarks Report', actions: [
       A('followups.delete', 'Delete remarks', { col: 'delete', short: 'Remark', needs: ['followups'], danger: true }),
     ] },

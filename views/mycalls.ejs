@@ -211,6 +211,16 @@
               </form>
 <% } %>
               <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
+<% if (can('customers.transfer') && transferTarget && transferTarget.id !== r.assigned_to) { %>
+              <form method="post" action="/transfers/customer/<%= r.id %>" style="display:inline;margin:0"
+                    data-confirm="<%= _t('Send {name} to {caller}? The customer leaves your data now and shows in their list from tomorrow.', { name: r.username, caller: transferTarget.name }) %>">
+                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+                <select name="language" class="btn-sm" title="<%= _t('Language') %>" style="width:auto">
+                  <% transferLanguages.forEach(function (l) { %><option value="<%= l %>"><%= _t(l) %></option><% }); %>
+                </select>
+                <button class="btn btn-sm" type="submit"><%= _t('Send to {caller}', { caller: transferTarget.name }) %></button>
+              </form>
+<% } %>
 <% if (can('remarks.add')) { %>
               <button class="btn btn-sm" type="button"
                       data-username="<%= r.username %>"

@@ -31,6 +31,7 @@ const PAGES = [
   { key: 'monthly_report', label: 'Monthly Report', url: '/reports/monthly', icon: 'month', group: 'reports' },
   { key: 'followups', label: 'Remarks Report', url: '/followups', icon: 'list', group: 'admin', superOnly: true },
   { key: 'cadence', label: 'Cadence', url: '/cadence', icon: 'refresh', group: 'admin', superOnly: true },
+  { key: 'transfers', label: 'Transfers', url: '/transfers', icon: 'team', group: 'admin', superOnly: true },
   { key: 'daily', label: 'Caller Daily', url: '/daily', icon: 'day', group: 'admin', superOnly: true },
   { key: 'assign', label: 'Assignment', url: '/assign', icon: 'check', group: 'admin', superOnly: true },
   { key: 'callers', label: 'Caller Load', url: '/callers', icon: 'layers', group: 'admin', superOnly: true },

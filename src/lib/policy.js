@@ -60,6 +60,10 @@ const RULES = [
   ['POST', '/vip/premium/assign', 'premium_vip.assign'],
   ['POST', '/vip/high-value/assign', 'high_value.assign'],
 
+  ['GET', '/transfers', 'transfers'],
+  ['POST', '/transfers/target', 'transfers.target'],
+  ['POST', '/transfers/customer/:id', 'customers.transfer'],
+
   ['GET', '/blacklist', 'blacklist'],
   ['GET', '/blacklist/export.xlsx', 'blacklist'],
   ['POST', '/blacklist/:id/restore', 'blacklist.restore'],

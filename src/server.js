@@ -196,6 +196,7 @@ app.use('/vip', require('./routes/vip'));
 app.use('/office', require('./routes/office'));
 app.use('/performance', require('./routes/performance'));
 app.use('/blacklist', require('./routes/blacklist'));
+app.use('/transfers', require('./routes/transfers'));
 app.use('/finance', require('./routes/finance'));
 app.use('/withdrawals', require('./routes/withdrawals'));
 app.use('/wrong-numbers', require('./routes/wrong-numbers'));

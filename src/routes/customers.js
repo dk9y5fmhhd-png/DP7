@@ -182,6 +182,8 @@ router.get('/:username', customerPageAccess, async (req, res, next) => {
       [c.username]
     );
 
+    res.locals.transferTarget = auth.can(me, 'customers.transfer') ? await require('../lib/transfer').target() : null;
+    res.locals.transferLanguages = require('../lib/transfer').LANGUAGES;
     res.render('customer_detail', {
       title: c.username,
       page: 'customers',

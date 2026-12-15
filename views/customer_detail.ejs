@@ -137,6 +137,22 @@
 
   <% } %>
 
+  <% if (can('customers.transfer') && transferTarget && transferTarget.id !== c.assigned_to && (isAdmin || c.assigned_to === user.id)) { %>
+  <div class="card">
+    <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Send to {caller}', { caller: transferTarget.name }) %></h3></div>
+    <form method="post" action="/transfers/customer/<%= c.id %>"
+          data-confirm="<%= _t('Send {name} to {caller}? The customer leaves your data now and shows in their list from tomorrow.', { name: c.username, caller: transferTarget.name }) %>">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <div class="card-body">
+        <div class="form-group"><label><%= _t('Language') %></label>
+          <select name="language"><% transferLanguages.forEach(function (l) { %><option value="<%= l %>"><%= _t(l) %></option><% }); %></select></div>
+        <div class="form-group"><label><%= _t('Note') %></label><input type="text" name="note" maxlength="300"></div>
+      </div>
+      <div class="card-footer" style="text-align:right"><button class="btn btn-primary" type="submit"><%- icon('check', 15) %> <%= _t('Transfer') %></button></div>
+    </form>
+  </div>
+  <% } %>
+
   <% if (can('customers.assign') || can('customers.flag')) { %>
   <div class="card">
     <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Assign caller') %></h3></div>

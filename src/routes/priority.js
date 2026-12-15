@@ -300,6 +300,8 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
     );
 
     const { finOn, fin } = await money(req.session.user, visibleRows);
+    res.locals.transferTarget = auth.can(req.session.user, 'customers.transfer') ? await require('../lib/transfer').target() : null;
+    res.locals.transferLanguages = require('../lib/transfer').LANGUAGES;
     res.render('mycalls', {
       finOn, fin,
       waWaiting,

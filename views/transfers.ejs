@@ -1,0 +1,104 @@
+<%- include('partials/head') %>
+<%
+  const qs = new URLSearchParams({ from: from, to: to });
+  if (by) qs.set('by', by);
+  if (q) qs.set('q', q);
+  const query = qs.toString();
+%>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('team', 18) %> <%= _t('Transfers') %></h1>
+    <div class="sub"><%= _t('Customers a caller sent to the language caller. The customer moves at once and shows in the new caller\'s list from the next day.') %></div>
+  </div>
+</div>
+
+<% if (flash) { %><div class="alert alert-<%= flash.type === 'error' ? 'danger' : 'success' %>"><%= _tm(flash.message) %></div><% } %>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('settings', 15) %> <%= _t('Language caller') %></h3></div>
+  <div class="card-body">
+    <% if (canSetTarget) { %>
+      <form method="post" action="/transfers/target" class="filter-bar">
+        <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+        <div>
+          <label><%= _t('Callers send customers to') %></label>
+          <select name="user_id" required>
+            <option value=""><%= _t('— choose —') %></option>
+            <% staff.forEach(function (u) { %><option value="<%= u.id %>" <%= target && target.id === u.id ? 'selected' : '' %>><%= u.name %></option><% }); %>
+          </select>
+        </div>
+        <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('check', 13) %> <%= _t('Save') %></button></div>
+      </form>
+    <% } else { %>
+      <strong><%= target ? target.name : '—' %></strong>
+    <% } %>
+    <% if (!target) { %><div class="muted tiny"><%= _t('Nobody is chosen yet, so callers cannot transfer.') %></div><% } %>
+  </div>
+</div>
+
+<div class="stat-grid">
+  <div class="stat"><div class="label"><%= _t('Transfers in this period') %></div><div class="value"><%= total.toLocaleString('en-IN') %></div></div>
+  <% byCaller.slice(0, 5).forEach(function (b) { %>
+    <div class="stat"><div class="label"><%= b.name %></div><div class="value"><%= b.n %></div></div>
+  <% }); %>
+</div>
+
+<div class="card">
+  <form method="get" action="/transfers" class="filter-bar">
+    <div><label><%= _t('From') %></label><input type="date" name="from" value="<%= from %>"></div>
+    <div><label><%= _t('To') %></label><input type="date" name="to" value="<%= to %>"></div>
+    <div>
+      <label><%= _t('Sent by') %></label>
+      <select name="by" data-autosubmit>
+        <option value=""><%= _t('All') %></option>
+        <% senders.forEach(function (m) { %><option value="<%= m.id %>" <%= by === m.id ? 'selected' : '' %>><%= m.name %></option><% }); %>
+      </select>
+    </div>
+    <div style="flex:1 1 180px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= q %>" placeholder="<%= _t('username…') %>" style="width:100%"></div>
+    <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('Filter') %></button></div>
+    <div><a href="/transfers" class="btn btn-outline btn-sm"><%= _t('Clear') %></a></div>
+  </form>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th><%= _t('Date') %></th>
+          <th><%= _t('Customer') %></th>
+          <th><%= _t('Sent by') %></th>
+          <th><%= _t('Sent to') %></th>
+          <th><%= _t('Language') %></th>
+          <th><%= _t('In the list from') %></th>
+          <th><%= _t('Note') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!rows.length) { %>
+          <tr><td colspan="7"><div class="empty"><span class="big">—</span><%= _t('No transfers for this filter.') %></div></td></tr>
+        <% } %>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td class="muted tiny nowrap"><%= r.transferred_on %></td>
+            <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
+            <td><%= r.from_name || '—' %></td>
+            <td><%= r.to_name || '—' %></td>
+            <td class="tiny"><%= r.language ? _t(r.language) : '—' %></td>
+            <td class="muted tiny nowrap"><%= r.effective_on %></td>
+            <td class="muted tiny"><%= r.note || '—' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+
+  <% if (pages > 1) { %>
+    <div class="pagination">
+      <% for (let p = 1; p <= pages; p++) { %>
+        <a class="<%= p === pageNo ? 'active' : '' %>" href="?<%= query %>&page=<%= p %>"><%= p %></a>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/foot') %>
