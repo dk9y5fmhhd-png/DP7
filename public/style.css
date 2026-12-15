@@ -462,6 +462,26 @@ select { cursor: pointer; }
 
 .pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pagination .page-info { font-size: 12.5px; color: var(--fg-muted); margin-right: auto; }
+/* Pager footer (views/partials/pager.ejs) */
+.pager { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; }
+.pager-info { font-size: 12.5px; color: var(--fg-muted); margin-right: auto; }
+.pager-info b { color: var(--fg); font-weight: 600; }
+.pager-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pager-nav a, .pager-nav .cur, .pager-nav .dis {
+  min-width: 32px; height: 32px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+  color: var(--fg-soft); font-size: 12.5px; font-weight: 600; text-decoration: none;
+}
+.pager-nav a:hover { border-color: var(--border-strong); color: var(--fg); }
+.pager-nav .cur { background: var(--accent); border-color: var(--accent); color: #1a1405; }
+.pager-nav .dis { opacity: 0.35; }
+.pager-nav .dots { color: var(--fg-muted); padding: 0 4px; }
+.pager-go, .pager-per { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+.pager-go label, .pager-per label { font-size: 12px; color: var(--fg-muted); }
+.pager-go input { width: 62px; height: 32px; min-height: 0; padding: 0 8px; text-align: center; font-size: 12.5px; }
+.pager-go button { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: transparent; color: var(--fg-soft); cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.pager-go button:hover { color: var(--fg); background: var(--accent-soft); }
+.pager-per select { width: auto; min-width: 0; height: 32px; min-height: 0; padding: 0 28px 0 10px; font-size: 12.5px; }
 .pagination .per-page, .pagination .page-nums { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .pagination .per-page { margin-right: 10px; }
 

@@ -89,6 +89,9 @@ app.use((req, res, next) => {
     q.set('per', n);
     return req.baseUrl + req.path + '?' + q.toString();
   };
+  // Filters to carry in the "Go to page" form (everything except page).
+  res.locals.pageFields = () => Object.entries(req.query).filter(([k, v]) => k !== 'page' && typeof v === 'string');
+  res.locals.pagePath = () => req.baseUrl + req.path;
   res.locals.perNow = require('./lib/paging').perOf(req);
   res.locals.perChoices = require('./lib/paging').PER_CHOICES;
   res.locals.flash = req.session.flash || null;

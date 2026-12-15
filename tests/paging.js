@@ -103,10 +103,12 @@ async function main() {
   const seen = [];
   for (let p = 1; p <= 6; p++) seen.push(...nums((await sc.req('/calling/my?tab=dep&all=1&page=' + p)).text));
   check('My Calls pages do not repeat or miss customers', seen.length === 120 && new Set(seen).size === 120, seen.length);
-  check('Pager shows 20 / 50 / 100 and keeps tab+all', /Rows per page/.test(p1.text) && /href="\/calling\/my\?[^"]*per=50/.test(p1.text) && /href="[^"]*all=1[^"]*per=100|href="[^"]*per=100[^"]*all=1/.test(p1.text));
-  check('Pager text', /Showing 1–20 of 120/.test(p1.text));
-  check('Page-size links go back to page 1', !/per=50[^"]*page=|page=[^"]*per=50/.test(p1.text.match(/href="[^"]*per=50[^"]*"/)[0]));
-  check('Pager does not print every page number', (p1.text.match(/class="btn btn-sm[^"]*" href="[^"]*page=\d+/g) || []).length <= 8);
+  check('Pager shows 20 / 50 / 100 and keeps tab+all', /Rows per page/.test(p1.text) && /value="\/calling\/my\?[^"]*per=50/.test(p1.text) && /value="[^"]*all=1[^"]*per=100|value="[^"]*per=100[^"]*all=1/.test(p1.text));
+  check('Pager text', /Showing <b>1–20<\/b> of <b>120<\/b>/.test(p1.text));
+  check('Page-size links go back to page 1', !/per=50[^"]*page=|page=[^"]*per=50/.test(p1.text.match(/value="[^"]*per=50[^"]*"/)[0]));
+  check('Pager does not print every page number', (p1.text.match(/<nav class="pager-nav"[\s\S]*?<\/nav>/)[0].match(/page=\d+/g) || []).length <= 9);
+  check('Go-to-page box keeps tab, all and per', /<form class="pager-go"[^>]*>[\s\S]*name="tab" value="dep"[\s\S]*name="all" value="1"[\s\S]*name="page" min="1" max="6"/.test(p1.text));
+  check('Go-to-page lands on that page', nums((await sc.req('/calling/my?tab=dep&all=1&page=4')).text)[0] === seen[60]);
 
   // Today's target still cuts the list (no ?all)
   await db.query("UPDATE users SET dep_target = 30, nodep_target = 30, daily_target = 30 WHERE id = $1", [u.id]);
