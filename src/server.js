@@ -75,6 +75,13 @@ const bootAssetVersion = assetVersion();
 app.use((req, res, next) => {
   res.locals.assetVersion = process.env.NODE_ENV === 'production' ? bootAssetVersion : assetVersion();
   res.locals.csrfToken = auth.csrfToken(req);
+  // Link to another page of the same list, keeping every filter in the URL.
+  res.locals.pageHref = (p) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(req.query)) if (k !== 'page' && typeof v === 'string') q.set(k, v);
+    q.set('page', p);
+    return req.baseUrl + req.path + '?' + q.toString();
+  };
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   res.locals.helpers = {

@@ -110,21 +110,21 @@
   <div class="card">
     <div class="card-header">
       <h3><%- icon('team', 15) %> <%= _t('{selLabel} new clients for', { selLabel: (helpers.prettyDateLong(selLabel)) }) %></h3>
-      <span class="badge badge-accent" style="margin-left:auto"><%= _t('{n} clients', { n: (list.length) }) %></span>
+      <span class="badge badge-accent" style="margin-left:auto"><%= _t('{n} clients', { n: (pg.total) }) %></span>
     </div>
     <% if (!list.length) { %>
       <div class="card-body"><div class="empty">
         <span class="big">—</span> <%= _t('No new client on this day.') %> </div></div>
     <% } else { %>
     <div class="table-wrapper">
-      <table>
+      <table class="fit">
         <thead>
           <tr><th>#</th><th><%= _t('Username') %></th><th><%= _t('Mobile') %></th><th class="right"><%= _t('Deposits') %></th><% if (seesLifetime) { %><th class="right"><%= _t('Total') %></th><% } %><th><%= _t('Level') %></th><th><%= _t('Status') %></th><th><%= _t('Caller') %></th><th><%= _t('Last remark') %></th></tr>
         </thead>
         <tbody>
           <% list.forEach(function (r, i) { %>
             <tr>
-              <td class="num muted"><%= i + 1 %></td>
+              <td class="num muted"><%= pg.offset + i + 1 %></td>
               <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
               <td class="num nowrap"><%= mask(r.mobile) %></td>
               <td class="right num"><%= r.deposit_count %></td>
@@ -140,7 +140,8 @@
         </tbody>
       </table>
     </div>
-    <% if (seesLifetime) { %><div class="card-footer muted tiny"> <%- _th('Total deposits from this day\'s clients: <strong>{n}</strong>', { n: (helpers.money(list.reduce(function (a, r) { return a + Number(r.deposit_amount); }, 0))) }) %>
+    <%- include('partials/pager') %>
+    <% if (seesLifetime) { %><div class="card-footer muted tiny"> <%- _th('Total deposits from this day\'s clients: <strong>{n}</strong>', { n: (helpers.money(dayAmount)) }) %>
     </div><% } %>
     <% } %>
   </div>

@@ -109,8 +109,8 @@
     <h3><%- icon('phone', 15) %> <%= tab === 'nodep' ? _t('No deposit — new IDs') : _t('Deposited customers') %> · <%= showAll ? _t('full list') : _t('today\'s list') %></h3>
     <span class="muted tiny" style="margin-left:auto">
       <% if (showAll || forceAll) { %>
-        <%= _t('{n} customers · overdue → VIP → normal → dormant', { n: (rows.length) }) %><% } else { %>
-        <%= _t('{n} shown (by today\'s target)', { n: (rows.length) }) %><% } %>
+        <%= _t('{n} customers · overdue → VIP → normal → dormant', { n: (pg.total) }) %><% } else { %>
+        <%= _t('{n} shown (by today\'s target)', { n: (pg.total) }) %><% } %>
     </span>
   </div>
 
@@ -123,7 +123,7 @@
     </div>
   <% } %>
   <div class="table-wrapper">
-    <table>
+    <table class="fit">
       <thead>
         <tr>
           <th><%= _t('Customer') %></th>
@@ -202,7 +202,7 @@
               <%= _t(r.last_remark || '—') %>
               <% if (r.last_outcome) { %><div class="muted tiny"><%= r.last_outcome %></div><% } %>
             </td>
-            <td class="right nowrap">
+            <td class="right"><div class="row-actions">
 <% if (can('calls.dial')) { %>
               <form method="post" action="/calls/call" style="display:inline;margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
@@ -226,12 +226,13 @@
                       data-remark="<%= r.last_remark || '' %>"
                       onclick="openRemark(this)"><%= _t('Remark') %></button>
 <% } %>
-            </td>
+            </div></td>
           </tr>
         <% }); %>
       </tbody>
     </table>
   </div>
+  <%- include('partials/pager') %>
 </div>
 
 <% if (upcoming.length) { %>

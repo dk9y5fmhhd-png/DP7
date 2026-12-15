@@ -117,7 +117,7 @@
   <form method="<%= can('assign.manual') ? 'post' : 'get' %>" action="<%= can('assign.manual') ? '/assign/manual' : '/assign' %>">
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
     <div class="card-body" style="padding:12px 18px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <span class="muted tiny"><%- _th('<strong>{n}</strong> customers · {days}-day window', { n: (fresh.length), days: (days) }) %></span>
+      <span class="muted tiny"><%- _th('<strong>{n}</strong> customers · {days}-day window', { n: (pg.total), days: (days) }) %></span>
       <% if (can('assign.manual')) { %>
       <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select name="caller_id" style="min-width:170px">
@@ -134,7 +134,7 @@
     </div>
 
     <div class="table-wrapper">
-      <table>
+      <table class="fit">
         <thead>
           <tr>
             <% if (can('assign.manual')) { %><th style="width:36px"><input type="checkbox" data-check-all></th><% } %>
@@ -180,6 +180,7 @@
       </table>
     </div>
   </form>
+  <%- include('partials/pager') %>
 
   <% if (fresh.length && can('assign.manual')) { %>
     <div class="card-footer" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -194,7 +195,7 @@
           <% }); %>
         </select>
         <button class="btn btn-sm" type="submit"
-                data-confirm="<%= _t('Give all {n} new clients to this caller?', { n: (fresh.length) }) %>"><%= _t('All {n} to this caller', { n: (fresh.length) }) %></button>
+                data-confirm="<%= _t('Give all {n} new clients to this caller?', { n: (pg.total) }) %>"><%= _t('All {n} to this caller', { n: (pg.total) }) %></button>
       </form>
     </div>
   <% } %>

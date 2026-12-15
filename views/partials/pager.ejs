@@ -1,0 +1,14 @@
+<%# expects: pg = { page, pages, total, per, from, to } %>
+<% if (pg && pg.pages > 1) { %>
+  <div class="card-footer pagination">
+    <span class="page-info"><%= _t('Showing {from}–{to} of {total} · page {page} of {pages}', { from: pg.from, to: pg.to, total: pg.total.toLocaleString('en-IN'), page: pg.page, pages: pg.pages }) %></span>
+    <% if (pg.page > 1) { %>
+      <a class="btn btn-sm" href="<%= pageHref(1) %>">«</a>
+      <a class="btn btn-sm" href="<%= pageHref(pg.page - 1) %>"><%- icon('left', 14) %> <%= _t('Prev') %></a>
+    <% } %>
+    <% if (pg.page < pg.pages) { %>
+      <a class="btn btn-sm" href="<%= pageHref(pg.page + 1) %>"><%= _t('Next') %> <%- icon('right', 14) %></a>
+      <a class="btn btn-sm" href="<%= pageHref(pg.pages) %>">»</a>
+    <% } %>
+  </div>
+<% } %>

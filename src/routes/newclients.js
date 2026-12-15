@@ -15,6 +15,7 @@ const db = require('../db');
 const auth = require('../auth');
 const D = require('../lib/dates');
 
+const { paginate } = require('../lib/paging');
 const router = express.Router();
 
 const MONTHS_HI = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -108,8 +109,17 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
 
     // Selected days clients
     let list = [];
+    let pg = paginate(req, 0, 100);
+    let dayAmount = 0;
     if (day) {
       const dateStr = `${ym}-${String(day).padStart(2, '0')}`;
+      const scopeDay = admin ? '' : ` AND c.assigned_to = $2 AND ${V.ownedVisibleSql('c', '$2')}`;
+      const dayArgs = admin ? [dateStr] : [dateStr, me.id];
+      const sum = await db.row(
+        `SELECT COUNT(*)::int AS n, COALESCE(SUM(c.deposit_amount), 0)::float8 AS amt
+           FROM customers c WHERE c.blacklisted_at IS NULL AND c.first_deposit = $1::date ${scopeDay}`, dayArgs);
+      dayAmount = Number(sum.amt);
+      pg = paginate(req, Number(sum.n), 100);
       list = await db.rows(
         `SELECT c.username, c.mobile, c.deposit_count, c.deposit_amount, c.status,
                 c.vip_category, c.assigned_to, u.name AS caller_name,
@@ -120,7 +130,8 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
            LEFT JOIN latest_followup lf ON lf.uname = LOWER(c.username)
           WHERE c.blacklisted_at IS NULL AND c.first_deposit = $1::date
             ${admin ? '' : ` AND c.assigned_to = $2 AND ${V.ownedVisibleSql('c', '$2')}`}
-          ORDER BY c.deposit_amount DESC, c.username`,
+          ORDER BY c.deposit_amount DESC, c.username
+          LIMIT ${pg.per} OFFSET ${pg.offset}`,
         admin ? [dateStr] : [dateStr, me.id]
       );
     }
@@ -139,7 +150,7 @@ router.get('/', auth.requirePage('newclients'), async (req, res, next) => {
       canGoNext: shiftMonth(ym, 1) <= currentYm,
       days,
       day,
-      list,
+      list, pg, dayAmount,
       totals: {
         month: monthTotal,
         today: (counts.get(Number(today.slice(8, 10))) || { count: 0 }).count,

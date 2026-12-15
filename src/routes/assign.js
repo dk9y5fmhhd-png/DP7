@@ -5,6 +5,7 @@
 //   2. Excel: username + caller ki file upload
 
 const express = require('express');
+const { paginate } = require('../lib/paging');
 const multer = require('multer');
 const db = require('../db');
 const auth = require('../auth');
@@ -50,6 +51,11 @@ router.get('/', async (req, res, next) => {
 
     // Naye client — pehla deposit `days` days andar, aur unassigned
     const from = D.addDays(today, -(days - 1));
+    const freshTotal = Number(await db.value(
+      `SELECT COUNT(*)::int FROM customer_board b
+        WHERE b.assigned_to IS NULL AND b.do_not_contact = FALSE
+          AND COALESCE(b.first_deposit, b.reg_date, b.created_at::date) >= $1::date`, [from]));
+    const pg = paginate(req, freshTotal, 100);
     const fresh = await db.rows(
       `SELECT b.id, b.username, b.mobile, b.first_deposit::text AS first_deposit,
               COALESCE(b.first_deposit, b.reg_date, b.created_at::date)::text AS joined_on,
@@ -63,7 +69,7 @@ router.get('/', async (req, res, next) => {
           AND COALESCE(b.first_deposit, b.reg_date, b.created_at::date) >= $1::date
         ORDER BY COALESCE(b.first_deposit, b.reg_date, b.created_at::date) DESC,
                  b.priority, b.deposit_amount DESC, b.username
-        LIMIT 500`,
+        LIMIT ${pg.per} OFFSET ${pg.offset}`,
       [from]
     );
 
@@ -102,7 +108,7 @@ router.get('/', async (req, res, next) => {
     res.render('assign', {
       title: 'Assignment',
       page: 'assign',
-      callers, fresh, byDay, totals, history, days, today,
+      callers, fresh, pg, byDay, totals, history, days, today,
       from,
       preview: req.session.assignPreview || null,
     });
