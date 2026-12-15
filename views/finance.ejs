@@ -169,13 +169,7 @@
     </table>
   </div>
 
-  <% if (list.pages > 1) { %>
-    <div class="pagination">
-      <% for (let p = 1; p <= list.pages; p++) { %>
-        <a class="<%= p === list.page ? 'active' : '' %>" href="?<%= query %>&page=<%= p %>"><%= p %></a>
-      <% } %>
-    </div>
-  <% } %>
+  <%- include('partials/pager', { pg: { page: list.page, pages: list.pages, total: list.count } }) %>
 </div>
 
 <%- include('partials/foot') %>

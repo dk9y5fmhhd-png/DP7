@@ -18,7 +18,7 @@ const db = require('../db');
 const D = require('./dates');
 
 const MAX_DAYS = 366;
-const PER_PAGE = 50;
+const { perOf } = require('./paging');
 
 // The calendar day (office time) a blacklisting happened.
 const DAY = `(c.blacklisted_at AT TIME ZONE '${D.APP_TZ}')::date`;
@@ -105,12 +105,12 @@ async function list(query, { all = false } = {}) {
   const w = where(r, query);
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const count = Number(await db.value(`SELECT COUNT(*)::int FROM customers c WHERE ${w.sql}`, w.params));
-  const pages = all ? 1 : Math.max(1, Math.ceil(count / PER_PAGE));
+  const pages = all ? 1 : Math.max(1, Math.ceil(count / perOf({ query })));
   const safe = Math.min(page, pages);
   const rows = await db.rows(
     `SELECT ${COLS} ${FROM} WHERE ${w.sql}
       ORDER BY c.blacklisted_at DESC, c.username
-      ${all ? '' : `LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`}`,
+      ${all ? '' : `LIMIT ${perOf({ query })} OFFSET ${(safe - 1) * perOf({ query })}`}`,
     w.params
   );
   return { rows, count, page: safe, pages, range: r, by: w.by, q: w.q, again: query.again === '1' };
@@ -152,7 +152,7 @@ async function wrongNumbers(query, { all = false } = {}) {
   if (q) { params.push(`%${q}%`); conds.push(`(LOWER(c.username) LIKE $${params.length} OR c.mobile LIKE $${params.length})`); }
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const count = Number(await db.value(`SELECT COUNT(*)::int FROM customers c WHERE ${conds.join(' AND ')}`, params));
-  const pages = all ? 1 : Math.max(1, Math.ceil(count / PER_PAGE));
+  const pages = all ? 1 : Math.max(1, Math.ceil(count / perOf({ query })));
   const safe = Math.min(page, pages);
   const rows = await db.rows(
     `SELECT c.id, c.username, c.mobile, c.status, c.vip_category, c.deposit_count, c.deposit_amount,
@@ -165,7 +165,7 @@ async function wrongNumbers(query, { all = false } = {}) {
        LEFT JOIN users mu ON mu.id = COALESCE(f.caller_id, f.created_by)
       WHERE ${conds.join(' AND ')}
       ORDER BY lf.action_date DESC, c.username
-      ${all ? '' : `LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`}`,
+      ${all ? '' : `LIMIT ${perOf({ query })} OFFSET ${(safe - 1) * perOf({ query })}`}`,
     params
   );
   return { rows, count, page: safe, pages, q };
@@ -264,5 +264,5 @@ async function send(res, wb, filename) {
 
 module.exports = {
   mark, restore, stats, list, deletedEarlier, range, wrongNumbers, cleanMobile, fixMobile,
-  blacklistWorkbook, wrongNumbersWorkbook, send, PER_PAGE,
+  blacklistWorkbook, wrongNumbersWorkbook, send ,
 };

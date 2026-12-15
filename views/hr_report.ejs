@@ -226,12 +226,7 @@
       </tbody>
     </table>
   </div>
-  <div class="card-footer pagination">
-    <span class="page-info"><%= _t('Page {page} of {pages}', { page: list.page, pages: list.pages }) %></span>
-    <% const qs = 'from=' + range.from + '&to=' + range.to + '&q=' + encodeURIComponent(list.q) + '&status=' + list.status + '&caller=' + (list.caller || '') + remarkQs; %>
-    <% if (list.page > 1) { %><a class="btn btn-sm" href="/hr?<%= qs %>&page=<%= list.page - 1 %>#customers"><%- icon('left', 14) %> <%= _t('Prev') %></a><% } %>
-    <% if (list.page < list.pages) { %><a class="btn btn-sm" href="/hr?<%= qs %>&page=<%= list.page + 1 %>#customers"><%= _t('Next') %> <%- icon('right', 14) %></a><% } %>
-  </div>
+  <%- include('partials/pager', { pg: { page: list.page, pages: list.pages, total: list.count, hash: '#customers' } }) %>
 </div>
 
 <%- include('partials/foot') %>

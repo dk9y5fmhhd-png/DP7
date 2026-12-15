@@ -55,7 +55,7 @@ router.get('/', async (req, res, next) => {
       `SELECT COUNT(*)::int FROM customer_board b
         WHERE b.assigned_to IS NULL AND b.do_not_contact = FALSE
           AND COALESCE(b.first_deposit, b.reg_date, b.created_at::date) >= $1::date`, [from]));
-    const pg = paginate(req, freshTotal, 100);
+    const pg = paginate(req, freshTotal);
     const fresh = await db.rows(
       `SELECT b.id, b.username, b.mobile, b.first_deposit::text AS first_deposit,
               COALESCE(b.first_deposit, b.reg_date, b.created_at::date)::text AS joined_on,

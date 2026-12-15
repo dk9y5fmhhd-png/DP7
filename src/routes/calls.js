@@ -62,7 +62,7 @@ router.get('/', auth.requirePage('calls'), async (req, res, next) => {
 
     const total = Number(await db.value(
       `SELECT COUNT(*)::int FROM calls k WHERE k.called_at::date BETWEEN $1 AND $2 ${extra}`, params));
-    const pg = paginate(req, total, 100);
+    const pg = paginate(req, total);
     const rows = await db.rows(
       `SELECT k.*, k.called_at::text AS called, u.name AS caller_name
          FROM calls k LEFT JOIN users u ON u.id = k.caller_id

@@ -1,14 +1,31 @@
-<%# expects: pg = { page, pages, total, per, from, to } %>
-<% if (pg && pg.pages > 1) { %>
+<%# expects: pg = { page, pages, total } (+ optional hash). Rows-per-page: 20 / 50 / 100. %>
+<%
+  var _per = perNow;
+  var _from = pg.total ? (pg.page - 1) * _per + 1 : 0;
+  var _to = Math.min(pg.total, pg.page * _per);
+  var _h = pg.hash || '';
+  var _nums = [];
+  for (var _p = 1; _p <= pg.pages; _p++) {
+    if (_p === 1 || _p === pg.pages || Math.abs(_p - pg.page) <= 2) _nums.push(_p);
+    else if (_nums[_nums.length - 1] !== 0) _nums.push(0);
+  }
+%>
+<% if (pg && pg.total > perChoices[0]) { %>
   <div class="card-footer pagination">
-    <span class="page-info"><%= _t('Showing {from}–{to} of {total} · page {page} of {pages}', { from: pg.from, to: pg.to, total: pg.total.toLocaleString('en-IN'), page: pg.page, pages: pg.pages }) %></span>
-    <% if (pg.page > 1) { %>
-      <a class="btn btn-sm" href="<%= pageHref(1) %>">«</a>
-      <a class="btn btn-sm" href="<%= pageHref(pg.page - 1) %>"><%- icon('left', 14) %> <%= _t('Prev') %></a>
-    <% } %>
-    <% if (pg.page < pg.pages) { %>
-      <a class="btn btn-sm" href="<%= pageHref(pg.page + 1) %>"><%= _t('Next') %> <%- icon('right', 14) %></a>
-      <a class="btn btn-sm" href="<%= pageHref(pg.pages) %>">»</a>
+    <span class="page-info"><%= _t('Showing {from}–{to} of {total}', { from: _from, to: _to, total: pg.total.toLocaleString('en-IN') }) %></span>
+    <span class="per-page">
+      <span class="muted tiny"><%= _t('Rows per page') %></span>
+      <% perChoices.forEach(function (n) { %><a class="btn btn-sm <%= n === _per ? 'btn-primary' : '' %>" href="<%= perHref(n) %><%= _h %>"><%= n %></a><% }); %>
+    </span>
+    <% if (pg.pages > 1) { %>
+    <span class="page-nums">
+      <% if (pg.page > 1) { %><a class="btn btn-sm" href="<%= pageHref(pg.page - 1) %><%= _h %>"><%- icon('left', 14) %> <%= _t('Prev') %></a><% } %>
+      <% _nums.forEach(function (n) { %>
+        <% if (n === 0) { %><span class="muted">…</span>
+        <% } else { %><a class="btn btn-sm <%= n === pg.page ? 'btn-primary' : '' %>" href="<%= pageHref(n) %><%= _h %>"><%= n %></a><% } %>
+      <% }); %>
+      <% if (pg.page < pg.pages) { %><a class="btn btn-sm" href="<%= pageHref(pg.page + 1) %><%= _h %>"><%= _t('Next') %> <%- icon('right', 14) %></a><% } %>
+    </span>
     <% } %>
   </div>
 <% } %>

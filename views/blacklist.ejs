@@ -93,13 +93,7 @@
     </table>
   </div>
 
-  <% if (data.pages > 1) { %>
-    <div class="pagination">
-      <% for (let p = 1; p <= data.pages; p++) { %>
-        <a class="<%= p === data.page ? 'active' : '' %>" href="?<%= query ? query + '&' : '' %>page=<%= p %>"><%= p %></a>
-      <% } %>
-    </div>
-  <% } %>
+  <%- include('partials/pager', { pg: { page: data.page, pages: data.pages, total: data.count } }) %>
 </div>
 
 <% if (earlier.length) { %>

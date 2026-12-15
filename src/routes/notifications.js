@@ -27,7 +27,7 @@ async function pushConfig() {
 router.get('/', async (req, res, next) => {
   try {
     const total = Number(await db.value('SELECT COUNT(*)::int FROM notifications WHERE user_id = $1', [me(req)]));
-    const pg = require('../lib/paging').paginate(req, total, 50);
+    const pg = require('../lib/paging').paginate(req, total);
     const rows = await db.rows(
       `SELECT id, kind, title, body, link, created_at, read_at FROM notifications
         WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT ${pg.per} OFFSET ${pg.offset}`, [me(req)]);

@@ -62,13 +62,7 @@
     </table>
   </div>
 
-  <% if (data.pages > 1) { %>
-    <div class="pagination">
-      <% for (let p = 1; p <= data.pages; p++) { %>
-        <a class="<%= p === data.page ? 'active' : '' %>" href="?q=<%= encodeURIComponent(data.q) %>&page=<%= p %>"><%= p %></a>
-      <% } %>
-    </div>
-  <% } %>
+  <%- include('partials/pager', { pg: { page: data.page, pages: data.pages, total: data.count } }) %>
 </div>
 
 <% if (canEdit) { data.rows.forEach(function (r) { %>

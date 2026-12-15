@@ -20,7 +20,7 @@ const C = require('./customers');
 const RF = require('./remark-filter');
 
 const MAX_DAYS = 366;
-const PER_PAGE = 50;
+const { perOf } = require('./paging');
 
 // A call or remark belongs to a regular customer: not one of the Office Users.
 // (A customer that no longer exists is not an Office User either.)
@@ -128,7 +128,7 @@ async function customerList({ from, to }, filter, query) {
   const where = conds.join(' AND ');
 
   const count = Number(await db.value(`SELECT COUNT(*)::int FROM customer_board b WHERE ${where}`, params));
-  const pages = Math.max(1, Math.ceil(count / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(count / perOf({ query })));
   const safe = Math.min(page, pages);
 
   params.push(from, to);
@@ -147,7 +147,7 @@ async function customerList({ from, to }, filter, query) {
        LEFT JOIN users u ON u.id = b.assigned_to
       WHERE ${where}
       ORDER BY b.username
-      LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`,
+      LIMIT ${perOf({ query })} OFFSET ${(safe - 1) * perOf({ query })}`,
     params
   );
   return {
@@ -156,4 +156,4 @@ async function customerList({ from, to }, filter, query) {
   };
 }
 
-module.exports = { range, summary, customerList, regular, CALLERS, STATUSES, PER_PAGE };
+module.exports = { range, summary, customerList, regular, CALLERS, STATUSES };

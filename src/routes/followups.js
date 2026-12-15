@@ -18,7 +18,7 @@ const V = require('../lib/vip-access');
 
 const router = express.Router();
 
-const PER_PAGE = 100;
+const { perOf } = require('../lib/paging');
 
 // Report me dikhne wale remark columns — order yahi rahega
 const COLS = [
@@ -152,7 +152,7 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
     const total = Number(await db.value(
       `${combined} SELECT COUNT(*)::int FROM combined x WHERE ${where}`, params
     ));
-    const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+    const pages = Math.max(1, Math.ceil(total / perOf(req)));
     const safe = Math.min(page, pages);
 
     const rows = await db.rows(
@@ -166,8 +166,8 @@ router.get('/', auth.requirePage('followups'), async (req, res, next) => {
          LEFT JOIN users u ON u.id = x.created_by
          LEFT JOIN customers c ON LOWER(c.username) = LOWER(x.username)
         WHERE ${where}
-        ORDER BY x.action_date DESC, x.created_at DESC
-        LIMIT ${PER_PAGE} OFFSET ${(safe - 1) * PER_PAGE}`,
+        ORDER BY x.action_date DESC, x.created_at DESC, x.id DESC NULLS LAST, x.event_id DESC NULLS LAST
+        LIMIT ${perOf(req)} OFFSET ${(safe - 1) * perOf(req)}`,
       params
     );
 

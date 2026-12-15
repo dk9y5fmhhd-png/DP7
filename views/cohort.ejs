@@ -119,15 +119,7 @@
     </table>
   </div>
 
-  <div class="card-footer pagination">
-    <span class="page-info"><%= _t('Page {page} of {pages}', { page: (data.page), pages: (data.pages) }) %></span>
-    <% if (data.page > 1) { %>
-      <a class="btn btn-sm" href="/reports/<%= data.meta.key %>?d=<%= filters.d %><%= filters.dups ? '&dups=1' : '' %>&page=<%= data.page - 1 %>"><%- icon('left', 14) %> <%= _t('Prev') %></a>
-    <% } %>
-    <% if (data.page < data.pages) { %>
-      <a class="btn btn-sm" href="/reports/<%= data.meta.key %>?d=<%= filters.d %><%= filters.dups ? '&dups=1' : '' %>&page=<%= data.page + 1 %>"><%= _t('Next') %> <%- icon('right', 14) %></a>
-    <% } %>
-  </div>
+  <%- include('partials/pager', { pg: { page: data.page, pages: data.pages, total: data.total } }) %>
 </div>
 
 <%- include('partials/foot') %>

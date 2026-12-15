@@ -8,7 +8,7 @@ const V = require('../lib/vip-access');
 
 const router = express.Router();
 
-const PER_PAGE = 100;
+const { perOf } = require('../lib/paging');
 
 function intOr(value, fallback = 1) {
   const n = parseInt(value, 10);
@@ -25,7 +25,7 @@ async function buildClientReport(req) {
     quiet: req.query.quiet || 'today',
     dupsOnly: req.query.dups === '1',
     page: intOr(req.query.page, 1),
-    perPage: PER_PAGE,
+    perPage: perOf(req),
     viewer: await V.viewer(req.session.user),
   }).then((data) => ({ ...data, date }));
 }
@@ -59,7 +59,7 @@ async function buildLevelReport(req) {
     dupsOnly: req.query.dups === '1',
     sort: req.query.sort || 'total_desc',
     page: intOr(req.query.page, 1),
-    perPage: PER_PAGE,
+    perPage: perOf(req),
     viewer: await V.viewer(req.session.user),
   });
 }
@@ -98,7 +98,7 @@ for (const [path, cfg] of Object.entries(COHORT_ROUTES)) {
         anchor,
         dupsOnly: req.query.dups === '1',
         page: intOr(req.query.page, 1),
-        perPage: PER_PAGE,
+        perPage: perOf(req),
         viewer: await V.viewer(req.session.user),
       });
       res.render('cohort', {

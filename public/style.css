@@ -462,6 +462,8 @@ select { cursor: pointer; }
 
 .pagination { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pagination .page-info { font-size: 12.5px; color: var(--fg-muted); margin-right: auto; }
+.pagination .per-page, .pagination .page-nums { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.pagination .per-page { margin-right: 10px; }
 
 .chips { display: flex; gap: 7px; flex-wrap: wrap; }
 .chip {

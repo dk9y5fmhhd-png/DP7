@@ -179,14 +179,7 @@
       </tbody>
     </table>
   </div>
-  <% if (pages > 1) { %>
-    <div class="card-footer" style="display:flex;gap:8px;justify-content:center">
-      <% const qs = (p) => `/followups?from=${from}&to=${to}&caller=${caller}&action=${encodeURIComponent(action)}&q=${encodeURIComponent(q)}&page=${p}`; %>
-      <% if (page > 1) { %><a class="btn btn-sm" href="<%= qs(page - 1) %>">‹ <%= _t('Prev') %></a><% } %>
-      <span class="muted tiny align-self-center"><%= page %> / <%= pages %></span>
-      <% if (page < pages) { %><a class="btn btn-sm" href="<%= qs(page + 1) %>"><%= _t('Next') %> ›</a><% } %>
-    </div>
-  <% } %>
+  <%- include('partials/pager', { pg: { page: page, pages: pages, total: total } }) %>
 </div>
 
 <div class="card">
