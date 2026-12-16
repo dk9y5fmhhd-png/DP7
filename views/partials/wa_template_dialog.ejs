@@ -30,6 +30,17 @@
         <textarea class="prose" name="body" maxlength="1000" required><%= t ? t.body : '' %></textarea>
         <div class="field-meta field-help"><span><%= _t('A value such as {1} is filled in by the caller before sending.') %></span><span class="tpl-count"></span></div>
       </div>
+      <div class="field-row">
+        <div class="form-group">
+          <label><%= _t('Official name (approved by Meta)') %></label>
+          <input type="text" name="cloud_name" value="<%= t && t.cloud_name ? t.cloud_name : '' %>" maxlength="80" placeholder="order_update" pattern="[a-z0-9_]+">
+        </div>
+        <div class="form-group">
+          <label><%= _t('Official language code') %></label>
+          <input type="text" name="cloud_language" value="<%= t && t.cloud_language ? t.cloud_language : '' %>" maxlength="10" placeholder="en">
+        </div>
+      </div>
+      <div class="field-meta field-help"><span><%= _t('Fill these only for the official number. Leave empty for QR numbers. The values {1}, {2} must match the approved template.') %></span></div>
       <div class="form-group" style="margin-bottom:0">
         <label><%= _t('Preview') %></label>
         <div class="preview tpl-preview"></div>

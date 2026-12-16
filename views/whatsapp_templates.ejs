@@ -26,7 +26,7 @@
             <tr>
               <td class="cell-main"><%= t.name %></td>
               <td><div class="cell-text preview-text" data-template-preview><%= t.body %></div></td>
-              <td><span class="badge badge-neutral"><%= t.language === 'hi' ? _t('Hindi') : _t('English') %></span></td>
+              <td><span class="badge badge-neutral"><%= t.language === 'hi' ? _t('Hindi') : _t('English') %></span><% if (t.cloud_name) { %> <span class="badge badge-accent" title="<%= t.cloud_name %>"><%= _t('Official') %></span><% } %></td>
               <td><span class="badge <%= t.is_active ? 'badge-success' : 'badge-neutral' %>"><%= t.is_active ? _t('Active') : _t('Hidden from callers') %></span></td>
               <td>
                 <div class="row-actions">

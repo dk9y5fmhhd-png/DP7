@@ -34,6 +34,8 @@ app.set('views', path.join(__dirname, '..', 'views'));
 // TeleCMI call records. Mounted before sessions and CSRF: the caller is
 // TeleCMI's server, authenticated by the secret token in the address.
 app.use('/telecmi', require('./routes/telecmi-webhook'));
+// Official WhatsApp: the vendor posts customer messages and delivery ticks here.
+app.use('/wa-cloud', require('./routes/wa-cloud-webhook'));
 
 // parameterLimit: bulk assign me 2,000+ checkbox ek saath aate hain — default
 // 1,000 par "too many parameters" error deta tha.

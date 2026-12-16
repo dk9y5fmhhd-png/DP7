@@ -76,7 +76,7 @@ class WhatsappService {
     this.sweepTimer = setInterval(() => this.sweepStale(), 60_000);
     this.sweepTimer.unref();
     const rows = await db.rows(
-      'SELECT id FROM whatsapp_sessions WHERE deleted_at IS NULL AND status = ANY($1::text[])', [RESUME]
+      "SELECT id FROM whatsapp_sessions WHERE deleted_at IS NULL AND provider = 'qr' AND status = ANY($1::text[])", [RESUME]
     );
     console.log(`[wa] resuming ${rows.length} session(s)`);
     for (const { id } of rows) {
@@ -356,7 +356,8 @@ class WhatsappService {
     try {
       await db.query(
         `UPDATE whatsapp_messages SET delivery_status = 0, delivery_error = $1, updated_at = NOW()
-          WHERE direction = 'out' AND delivery_status = 1 AND message_at < NOW() - make_interval(mins => $2)`,
+          WHERE direction = 'out' AND delivery_status = 1 AND message_at < NOW() - make_interval(mins => $2)
+            AND session_id IN (SELECT id FROM whatsapp_sessions WHERE provider = 'qr')`,
         [NO_CONFIRMATION, STALE_PENDING_MINUTES]
       );
     } catch (err) { console.error(`[wa] stale sweep failed: ${err.message}`); }
@@ -442,4 +443,4 @@ class WhatsappService {
   }
 }
 
-module.exports = { WhatsappService, WaError };
+module.exports = { WhatsappService, WaError, blockedReason };

@@ -67,7 +67,7 @@ function appRoutes() {
   const out = [];
   for (const m of server.matchAll(/app\.use\('([^']+)',\s*require\('\.\/routes\/([^']+)'\)(\.[a-z]+)?\)/g)) {
     const [, mount, file, member] = m;
-    if (file === 'telecmi-webhook') continue; // its own secret address, no session
+    if (file === 'telecmi-webhook' || file === 'wa-cloud-webhook') continue; // their own secret address, no session
     let router = require(`../src/routes/${file}`);
     if (member) router = router[member.slice(1)];
     for (const layer of router.stack) {

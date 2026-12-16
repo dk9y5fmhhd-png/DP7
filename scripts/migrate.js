@@ -70,6 +70,7 @@ async function main() {
     ['schema-v6.4.sql', 'schema v6.4 (withdrawals and finance)'],
     ['schema-v6.5.sql', 'schema v6.5 (Office Users start at 100 deposits)'],
     ['schema-v6.6.sql', 'schema v6.6 (transfer to the language caller)'],
+    ['schema-v6.7.sql', 'schema v6.7 (official WhatsApp numbers)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;
