@@ -2104,5 +2104,15 @@
  "WhatsApp took too long. Check the chat before sending again.": "WhatsApp ने बहुत देर लगाई। दोबारा भेजने से पहले चैट देख लें।",
  "Could not reach the WhatsApp provider.": "WhatsApp प्रदाता तक नहीं पहुँच सके।",
  "WA_CLOUD_WABA_ID is not set.": "WA_CLOUD_WABA_ID सेट नहीं है।",
- "The WhatsApp provider answered {a}.": "WhatsApp प्रदाता का जवाब: {a}।"
+ "The WhatsApp provider answered {a}.": "WhatsApp प्रदाता का जवाब: {a}।",
+ "Move ticked customers to": "चुने हुए ग्राहकों को इस यूज़र को सौंपें",
+ "Choose a user…": "यूज़र चुनें…",
+ "Move the ticked customers to this user?": "चुने हुए ग्राहक इस यूज़र को सौंप दें?",
+ "Move": "सौंपें",
+ "The new user must hold the customer's level (VIP, Premium VIP or High Value). Others stay where they are.": "नए यूज़र के पास ग्राहक के लेवल (VIP, Premium VIP या High Value) का एक्सेस होना चाहिए। बाकी वहीं रहेंगे जहाँ हैं।",
+ "Choose a user who holds Office Users customers.": "ऐसा यूज़र चुनें जिसके पास Office Users ग्राहक रखने का एक्सेस हो।",
+ "Nothing to move: they already belong to that user.": "सौंपने को कुछ नहीं: वे पहले से इसी यूज़र के हैं।",
+ "{a} customers moved to {b}.": "{a} ग्राहक {b} को सौंपे गए।",
+ "{a} customers unassigned.": "{a} ग्राहक अनअसाइन किए गए।",
+ "{a} customers moved to {b}; {c} not moved (this user does not have access to their level).": "{a} ग्राहक {b} को सौंपे गए; {c} नहीं सौंपे गए (इस यूज़र के पास उनके लेवल का एक्सेस नहीं है)।"
 }

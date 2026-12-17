@@ -82,6 +82,7 @@ const MODULES = [
     vipPage('high_value', 'High Value'),
     { key: 'vip_all', label: 'All VIP tiers', virtual: true, actions: [
       A('vip.all', 'See ALL VIP, Premium and High Value customers (not only their own)', { scope: true }),
+      A('office.assign', 'Office Users: move customers to another user', { needs: ['vip.all'] }),
     ] },
   ] },
   { key: 'data', label: 'Data', pages: [
