@@ -159,6 +159,11 @@ async function main() {
   try { await send.send(session.id, { to: NUMS.b, text: 'Good morning', isReply: true }); } catch (e) { err = e; }
   check('Free text before the customer writes is refused (24-hour rule)', err && err.code === 131047 && /24-hour/.test(err.message), err && err.message);
 
+  // --- what the agent sees on the chat page
+  const pb = await sc.req('/whatsapp/customer/wc_b');
+  check('Picker marks the official number', /T wc Official[^<]*· Official</.test(pb.text), '');
+  check('No reply yet: page says only a template can start the chat', /only an approved template can start this chat/.test(pb.text) && !/class="wa-reply"/.test(pb.text));
+
   // --- webhook
   const url = (t = SECRET) => `/wa-cloud/webhook/${t}`;
   const hook = (payload, t) => fetch(`http://127.0.0.1:${process.env.PORT}${url(t)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -188,6 +193,14 @@ async function main() {
   check('Inside 24 hours a normal text goes out', tcall && tcall.body.type === 'text' && tcall.body.text.body === 'Great, good morning!' && tcall.body.to === '91' + NUMS.a, JSON.stringify(tcall && tcall.body));
   const outText = await db.row("SELECT * FROM whatsapp_messages WHERE body = 'Great, good morning!'");
   check('That reply is saved with the agent and no template', outText && outText.template_name === null && outText.sent_by === caller.id);
+
+  // --- window status on the page
+  const open1 = await sc.req('/whatsapp/customer/wc_a');
+  check('Open window: shows the time left and the reply box', /Free text is open for 23h \d+m more/.test(open1.text) && /class="wa-reply"/.test(open1.text), (open1.text.match(/Free text is open[^<]*/) || [''])[0]);
+  await db.query("UPDATE whatsapp_messages SET message_at = NOW() - INTERVAL '25 hours' WHERE id = $1", [inA.id]);
+  const closed1 = await sc.req('/whatsapp/customer/wc_a');
+  check('Closed window: says so, no reply box, template form still there', /Window closed/.test(closed1.text) && !/class="wa-reply"/.test(closed1.text) && /name="template_id"/.test(closed1.text));
+  await db.query("UPDATE whatsapp_messages SET message_at = NOW() WHERE id = $1", [inA.id]);
 
   // --- ticks
   const status = (id, st, errors) => ({ entry: [{ changes: [{ value: { statuses: [{ id, status: st, recipient_id: '91' + NUMS.a, ...(errors ? { errors } : {}) }] } }] }] });

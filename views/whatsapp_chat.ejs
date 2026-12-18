@@ -29,11 +29,13 @@
       <%- include('partials/wa_composer') %>
     <% } else { %>
       <% if (optedOut) { %><div class="notice"><%= _t('This contact is on the WhatsApp do-not-contact list.') %></div>
+      <% } else if (reply && reply.provider === 'cloud' && !((locals.windows || {})[reply.session_id] > 0)) { %><div class="notice"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Window closed: the customer has not written in the last 24 hours. Send an approved template.') %></div>
       <% } else if (!reply || reply.status !== 'connected') { %><div class="notice"><%= _t('This chat cannot be answered from here.') %></div>
       <% } else { %>
         <form method="post" action="/whatsapp/chat/<%= reply.id %>">
           <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
           <div class="form-group"><label><%= _t('Reply') %></label><textarea class="prose reply" name="text" rows="3" maxlength="1000" required></textarea></div>
+          <% if (reply.provider === 'cloud') { %><p class="field-help"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Free text is open for {time} more.', { time: (function (m) { return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; })(locals.windows[reply.session_id]) }) %></p><% } %>
           <button class="btn btn-primary" type="submit"><%= _t('Send reply') %></button>
         </form>
       <% } %>

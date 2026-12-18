@@ -143,11 +143,23 @@ router.get('/history', handle(async (req, res) => {
 
 // Where a free-text reply to this customer would go: the number they last wrote to.
 const replyTarget = (customerId) => db.row(
-  `SELECT m.id, s.label, s.status FROM whatsapp_messages m
+  `SELECT m.id, s.id AS session_id, s.provider, s.label, s.status FROM whatsapp_messages m
      JOIN whatsapp_sessions s ON s.id = m.session_id AND s.deleted_at IS NULL
     WHERE m.customer_id = $1 AND m.direction = 'in' AND m.number IS NOT NULL
     ORDER BY m.message_at DESC, m.id DESC LIMIT 1`, [customerId]
 );
+
+// Official numbers: how long free text stays open for this customer, per number (minutes, 0 = closed).
+async function windowsFor(mobile) {
+  const to = normalizeNumber(mobile);
+  if (!to) return {};
+  const rows = await db.rows(
+    `SELECT m.session_id,
+            GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (MAX(m.message_at) + make_interval(hours => $2) - NOW())) / 60))::int AS mins
+       FROM whatsapp_messages m JOIN whatsapp_sessions s ON s.id = m.session_id AND s.provider = 'cloud'
+      WHERE m.direction = 'in' AND m.number = $1 GROUP BY m.session_id`, [to, require('../lib/wa-cloud-send').WINDOW_HOURS]);
+  return Object.fromEntries(rows.map((r) => [r.session_id, r.mins]));
+}
 
 // The conversation and everything needed to write in it, for the page and the pop-up.
 async function sendContext(req, customer) {
@@ -158,7 +170,7 @@ async function sendContext(req, customer) {
     messages: messages.reverse().map(present), reply: await replyTarget(customer.id),
     me: req.session.user.id, isAdmin: isAdmin(req),
     customer, mobileShown: C.maskMobile(customer.mobile),
-    numbers: await usableNumbers(req.session.user),
+    numbers: await usableNumbers(req.session.user), windows: await windowsFor(customer.mobile),
     templates: await db.rows('SELECT id, name, language, body FROM whatsapp_templates WHERE is_active ORDER BY name, language'),
     optedOut: Boolean(await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [normalizeNumber(customer.mobile)])),
   };
@@ -282,7 +294,8 @@ router.get('/chat/:id', handle(async (req, res) => {
     title: 'WhatsApp chat', page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: chat.readOnly || !can(req, 'whatsapp.send'), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
-    reply: incoming ? { id: incoming.id, ...(await db.row('SELECT label, status FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
+    reply: incoming ? { id: incoming.id, session_id: chat.sessionId, ...(await db.row('SELECT label, status, provider FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
+    windows: chat.number ? await windowsFor(chat.number) : {},
     optedOut: Boolean(chat.number && await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [chat.number])),
   });
 }));
