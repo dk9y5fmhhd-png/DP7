@@ -105,6 +105,7 @@ const RULES = [
   ['POST', '/whatsapp/numbers/:id', 'wa_numbers.edit'],
   ['GET', '/whatsapp/templates', 'whatsapp.templates'],
   ['POST', '/whatsapp/templates', 'whatsapp.templates.save'],
+  ['POST', '/whatsapp/templates/import', 'whatsapp.templates.save'],
   ['POST', '/whatsapp/templates/:id/delete', 'whatsapp.templates.delete'],
   ['POST', '/whatsapp/templates/:id', 'whatsapp.templates.save'],
   ['POST', '/whatsapp/opt-outs', 'whatsapp.optouts.add'],

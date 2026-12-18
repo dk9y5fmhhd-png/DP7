@@ -21,7 +21,13 @@ const fake = http.createServer((req, res) => {
     const body = raw ? JSON.parse(raw) : null;
     vendor.calls.push({ method: req.method, url: req.url, headers: req.headers, body });
     res.setHeader('content-type', 'application/json');
-    if (req.method === 'GET' && /message_templates/.test(req.url)) return res.end(JSON.stringify({ data: [{ name: 'hello_welcome', language: 'en', status: 'APPROVED' }] }));
+    if (req.method === 'GET' && /message_templates/.test(req.url)) return res.end(JSON.stringify({ data: [
+      { name: 'hello_welcome', language: 'en', status: 'APPROVED', components: [{ type: 'BODY', text: 'Hi {{1}}, welcome' }] },
+      { name: 'wcimp_hindi', language: 'hi', status: 'APPROVED', components: [{ type: 'BODY', text: 'नमस्ते {{1}}' }, { type: 'FOOTER', text: 'DP7' }] },
+      { name: 'wcimp_pending', language: 'en', status: 'PENDING', components: [{ type: 'BODY', text: 'Not yet' }] },
+      { name: 'wcimp_image', language: 'en', status: 'APPROVED', components: [{ type: 'HEADER', format: 'IMAGE' }, { type: 'BODY', text: 'Look' }] },
+      { name: 'wcimp_named', language: 'en', status: 'APPROVED', components: [{ type: 'BODY', text: 'Hi {{name}}' }] },
+    ] }));
     if (body && body.template && body.template.name === 'bad_tpl') {
       res.statusCode = 400;
       return res.end(JSON.stringify({ error: { message: 'Template does not exist', code: 132001 } }));
@@ -86,7 +92,7 @@ async function main() {
     await db.query("DELETE FROM whatsapp_messages WHERE number LIKE '9198765000%'");
     await db.query("DELETE FROM whatsapp_opt_outs WHERE number LIKE '9198765000%'");
     await db.query("DELETE FROM whatsapp_webhook_events");
-    await db.query("DELETE FROM whatsapp_templates WHERE name LIKE 'T wc%'");
+    await db.query("DELETE FROM whatsapp_templates WHERE name LIKE 'T wc%' OR name LIKE 'wcimp%' OR name = 'hello_welcome'");
     await db.query("DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE login_id = 't_wc_caller')");
     await db.query('DELETE FROM customers WHERE username = ANY($1)', [NAMES]);
     await db.query("DELETE FROM whatsapp_session_users WHERE session_id IN (SELECT id FROM whatsapp_sessions WHERE label LIKE 'T wc%')");
@@ -130,6 +136,20 @@ async function main() {
   check('Official template saved with its name and language', (await db.row("SELECT cloud_name, cloud_language FROM whatsapp_templates WHERE name = 'T wc Hello'"))?.cloud_name === 'hello_welcome');
   check('A bad official name is refused', !(await db.value("SELECT 1 FROM whatsapp_templates WHERE name = 'T wc Weird'")));
   const tplId = (n) => db.value('SELECT id FROM whatsapp_templates WHERE name = $1', [n]);
+
+  // --- import the vendor's approved templates
+  tp = await sa.req('/whatsapp/templates');
+  check('Templates page offers the import button', /Get templates from vendor/.test(tp.text));
+  await sa.post('/whatsapp/templates/import', {}, csrf(tp.text));
+  const imp = await db.rows("SELECT name, language, body, cloud_name, cloud_language FROM whatsapp_templates WHERE name IN ('hello_welcome','wcimp_hindi','wcimp_pending','wcimp_image','wcimp_named') ORDER BY name");
+  check('Import adds only the plain approved ones', imp.map((r) => r.name).join() === 'hello_welcome,wcimp_hindi', imp.map((r) => r.name).join());
+  check('Import turns {{1}} into {1} and keeps the official name and language', imp[0].body === 'Hi {1}, welcome' && imp[0].cloud_name === 'hello_welcome' && imp[0].cloud_language === 'en' && imp[1].language === 'hi' && imp[1].body === 'नमस्ते {1}');
+  tp = await sa.req('/whatsapp/templates');
+  check('The result says 2 added and 2 not imported (the pending one is ignored)', /Imported 2 from the vendor; 0 already in the list; 2 not imported/.test(tp.text));
+  await sa.post('/whatsapp/templates/import', {}, csrf(tp.text));
+  check('A second import adds nothing new', (await db.value("SELECT COUNT(*)::int FROM whatsapp_templates WHERE name IN ('hello_welcome','wcimp_hindi')")) === 2);
+  const callerPage = await sc.post('/whatsapp/templates/import', {}, csrf((await sc.req('/whatsapp/customer/wc_a')).text));
+  check('A caller cannot import', callerPage.status !== 200 && (await db.value("SELECT COUNT(*)::int FROM whatsapp_templates WHERE name = 'wcimp_hindi'")) === 1);
 
   // --- sending a template
   const sendTpl = async (user, tpl, value = 'Ravi') => {
@@ -254,7 +274,7 @@ async function main() {
   // --- QR numbers keep working the old way, and the check script's call works
   const cloud = require('../src/lib/wa-cloud');
   const tl = await cloud.listTemplates();
-  check('Listing templates reaches the vendor', tl.length === 1 && tl[0].name === 'hello_welcome');
+  check('Listing templates reaches the vendor', tl.length === 5 && tl[0].name === 'hello_welcome');
   check('Customer page works for the caller', (await sc.req('/whatsapp/customer/wc_a')).status === 200);
 
   await cleanup();
