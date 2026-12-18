@@ -485,7 +485,46 @@ router.get('/templates', templatesAdmin, handle(async (req, res) => {
   res.render('whatsapp_templates', {
     title: 'WhatsApp templates', page: 'whatsapp', tab: 'templates', isAdmin: true,
     templates: await db.rows('SELECT * FROM whatsapp_templates ORDER BY name, language'),
+    cloudConfigured: Boolean(cloud.isConfigured() && cloud.cfg().waba),
   });
+}));
+
+// Pull the templates the vendor has approved into our list. Read-only at the vendor.
+// A template is taken only if it is plain text with numbered values ({{1}}, {{2}}…):
+// those are the only ones our send can fill in.
+function importable(t) {
+  const comps = Array.isArray(t.components) ? t.components : [];
+  const body = comps.find((c) => String(c.type).toUpperCase() === 'BODY');
+  if (!body || !body.text || /\{\{\s*[^0-9\s}]/.test(body.text) || /\{\{\s*(?:[1-9]\d+|0)\s*\}\}/.test(body.text)) return null;
+  for (const c of comps) {
+    const type = String(c.type).toUpperCase();
+    if (type === 'HEADER' && (String(c.format).toUpperCase() !== 'TEXT' || /\{\{/.test(c.text || ''))) return null;
+    if (type === 'BUTTONS' && (c.buttons || []).some((b) => /\{\{/.test(b.url || ''))) return null;
+  }
+  const language = /^hi/i.test(t.language) ? 'hi' : /^en/i.test(t.language) ? 'en' : null;
+  if (!language) return null;
+  return { language, cloudLanguage: t.language, body: body.text.replace(/\{\{\s*([1-9])\s*\}\}/g, '{$1}') };
+}
+
+router.post('/templates/import', templatesAdmin, handle(async (req, res) => {
+  let list;
+  try {
+    list = await cloud.listTemplates();
+  } catch (err) {
+    return done(req, res, 'error', err.message, TEMPLATES);
+  }
+  let added = 0; let already = 0; let skipped = 0;
+  for (const t of list.filter((x) => String(x.status).toUpperCase() === 'APPROVED')) {
+    const ok = /^[a-z0-9_]+$/.test(t.name || '') ? importable(t) : null;
+    if (!ok) { skipped++; continue; }
+    const out = await db.query(
+      `INSERT INTO whatsapp_templates (name, language, body, cloud_name, cloud_language, created_by, updated_by)
+       VALUES ($1,$2,$3,$1,$4,$5,$5) ON CONFLICT (name, language) DO NOTHING`,
+      [t.name, ok.language, ok.body, ok.cloudLanguage, req.session.user.id]);
+    if (out.rowCount) added++; else already++;
+  }
+  await auth.audit(req, 'whatsapp_template_import', `added=${added} already=${already} skipped=${skipped}`);
+  done(req, res, 'success', `Imported ${added} from the vendor; ${already} already in the list; ${skipped} not imported (not plain text with numbered values).`, TEMPLATES);
 }));
 
 router.post(['/templates', '/templates/:id'], templatesAdmin, handle(async (req, res) => {

@@ -7,6 +7,12 @@
   </div>
   <div class="page-actions">
     <% if (can('settings')) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+<% if (can('whatsapp.templates.save') && cloudConfigured) { %>
+    <form method="post" action="/whatsapp/templates/import" style="margin:0" class="row-actions">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <button class="btn" type="submit" data-busy="<%= _t('Importing…') %>"><%- icon('download', 14) %> <%= _t('Get templates from vendor') %></button>
+    </form>
+<% } %>
 <% if (can('whatsapp.templates.save')) { %>
     <button type="button" class="btn btn-primary" data-open="tplNew"><%- icon('plus', 14) %> <%= _t('New template') %></button>
 <% } %>
