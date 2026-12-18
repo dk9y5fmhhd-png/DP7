@@ -8,7 +8,7 @@ const V = require('./vip-access');
 
 const PAGE = 30;
 
-// The latest message of every conversation that has had a reply.
+// The latest message of every conversation (a template nobody has answered yet is a chat too).
 const latest = (extra) => `
   SELECT DISTINCT ON (m.session_id, m.conversation_key)
          m.*, m.message_at::text AS at, c.username AS customer_name, c.assigned_to, u.name AS staff_name,
@@ -17,12 +17,13 @@ const latest = (extra) => `
     JOIN whatsapp_sessions s ON s.id = m.session_id
     LEFT JOIN customers c ON c.id = m.customer_id
     LEFT JOIN users u ON u.id = c.assigned_to
-   WHERE EXISTS (SELECT 1 FROM whatsapp_messages i WHERE i.session_id = m.session_id
-                   AND i.conversation_key = m.conversation_key AND i.direction = 'in') ${extra}
+   WHERE TRUE ${extra}
    ORDER BY m.session_id, m.conversation_key, m.message_at DESC, m.id DESC`;
 
 // ownerId limits to one caller's customers; null means everyone (Super Admin).
-async function conversations({ ownerId = null, staffId = null, q = '', needsReply = false, page = 1 }) {
+// filter: '' (all) | 'needs' (customer wrote last) | 'failed' (our last message failed).
+// limit: how many chats to return (the list grows with "Show more").
+async function conversations({ ownerId = null, staffId = null, q = '', needsReply = false, filter = '', limit = PAGE, page = 1 }) {
   const params = [];
   const add = (v) => { params.push(v); return `$${params.length}`; };
   let inner = '';
@@ -32,19 +33,38 @@ async function conversations({ ownerId = null, staffId = null, q = '', needsRepl
   }
   const outer = [];
   if (staffId) outer.push(`t.assigned_to = ${add(staffId)}`);
-  if (needsReply) outer.push("t.direction = 'in'");
+  if (needsReply || filter === 'needs') outer.push("t.direction = 'in'");
+  if (filter === 'failed') outer.push("t.direction = 'out' AND t.delivery_status = 0");
   if (q) {
     const like = add(`%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
     outer.push(`(LOWER(COALESCE(t.customer_name,'')) LIKE ${like} OR LOWER(COALESCE(t.staff_name,'')) LIKE ${like}
        OR EXISTS (SELECT 1 FROM whatsapp_messages x WHERE x.session_id = t.session_id
                     AND x.conversation_key = t.conversation_key AND LOWER(COALESCE(x.body,'')) LIKE ${like}))`);
   }
+  const size = Math.min(Math.max(Number(limit) || PAGE, 1), 600);
   const rows = await db.rows(
     `SELECT * FROM (${latest(inner)}) t ${outer.length ? `WHERE ${outer.join(' AND ')}` : ''}
-      ORDER BY t.message_at DESC, t.id DESC LIMIT ${PAGE + 1} OFFSET ${(page - 1) * PAGE}`,
+      ORDER BY t.message_at DESC, t.id DESC LIMIT ${size + 1} OFFSET ${(page - 1) * size}`,
     params
   );
-  return { rows: rows.slice(0, PAGE), more: rows.length > PAGE };
+  return { rows: rows.slice(0, size), more: rows.length > size };
+}
+
+// The numbers on the filter pills: chats waiting for a reply, chats whose last message failed.
+async function pillCounts({ ownerId = null, staffId = null }) {
+  const params = [];
+  let inner = '';
+  if (ownerId) {
+    params.push(ownerId);
+    inner = `AND c.assigned_to = $1 AND ${V.ownedVisibleSql('c', '$1')}`;
+  }
+  let outer = '';
+  if (staffId) { params.push(staffId); outer = `WHERE t.assigned_to = $${params.length}`; }
+  const r = await db.row(
+    `SELECT COUNT(*) FILTER (WHERE t.direction = 'in')::int AS needs,
+            COUNT(*) FILTER (WHERE t.direction = 'out' AND t.delivery_status = 0)::int AS failed
+       FROM (${latest(inner)}) t ${outer}`, params);
+  return r || { needs: 0, failed: 0 };
 }
 
 // Chats whose last message is from the customer.
@@ -102,4 +122,4 @@ async function numberAlerts() {
   return out;
 }
 
-module.exports = { conversations, waitingFor, numberAlerts, refusals, PAGE };
+module.exports = { conversations, pillCounts, waitingFor, numberAlerts, refusals, PAGE };

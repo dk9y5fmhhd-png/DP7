@@ -1,0 +1,49 @@
+<%
+  // The chat list of the WhatsApp screen. `list` comes from chatList() in routes/whatsapp.js.
+  var keep = function (extra) {
+    var p = new URLSearchParams();
+    if (list.f.q) p.set('q', list.f.q);
+    if (list.f.filter) p.set('f', list.f.filter);
+    if (list.f.staff) p.set('staff', list.f.staff);
+    Object.keys(extra || {}).forEach(function (k) { if (extra[k]) p.set(k, extra[k]); else p.delete(k); });
+    var s = p.toString();
+    return s ? '?' + s : '';
+  };
+  var today = new Date().toISOString().slice(0, 10);
+%>
+<aside class="wa-side" id="waSide">
+  <div class="wa-side-top">
+    <form method="get" action="/whatsapp" class="wa-search">
+      <input type="search" name="q" value="<%= list.f.q %>" maxlength="100" placeholder="<%= _t('customer, staff or message text') %>" aria-label="<%= _t('Search') %>">
+      <% if (list.f.filter) { %><input type="hidden" name="f" value="<%= list.f.filter %>"><% } %>
+      <% if (list.isAdmin && list.staff.length) { %>
+        <select name="staff" data-autosubmit aria-label="<%= _t('Caller') %>"><option value=""><%= _t('All callers') %></option><% list.staff.forEach(function (s) { %><option value="<%= s.id %>" <%= list.f.staff === s.id ? 'selected' : '' %>><%= s.name %></option><% }); %></select>
+      <% } %>
+    </form>
+    <div class="wa-pills">
+      <a class="pill <%= !list.f.filter ? 'on' : '' %>" href="/whatsapp<%= keep({ f: '', n: '' }) %>"><%= _t('All') %></a>
+      <a class="pill <%= list.f.filter === 'needs' ? 'on' : '' %>" href="/whatsapp<%= keep({ f: 'needs', n: '' }) %>"><%= _t('Needs reply') %> (<%= list.counts.needs %>)</a>
+      <a class="pill <%= list.f.filter === 'failed' ? 'on' : '' %>" href="/whatsapp<%= keep({ f: 'failed', n: '' }) %>"><%= _t('Failed') %> (<%= list.counts.failed %>)</a>
+    </div>
+  </div>
+  <div class="wa-rows">
+    <% if (!list.rows.length) { %><div class="empty"><span class="big"><%- icon('whatsapp', 28) %></span><%= _t('No chats here yet.') %></div><% } %>
+    <% list.rows.forEach(function (m) {
+         var href = '/whatsapp/chat/' + m.id; // a known customer's chat redirects to the customer page
+         var sel = list.selected && list.selected.username && list.selected.username === m.customer_name;
+         var waiting = m.direction === 'in';
+    %>
+      <a class="wa-row <%= sel ? 'sel' : '' %>" href="<%= href + keep() %>">
+        <span class="wa-av"><%= String(m.contact).slice(0, 1).toUpperCase() %></span>
+        <span class="wa-mid">
+          <span class="wa-l1"><strong class="<%= waiting ? 'wait' : '' %>"><%= m.contact %></strong>
+            <span class="wa-time <%= waiting ? 'wait' : '' %>"><%= m.at.slice(0, 10) === today ? m.at.slice(11, 16) : m.at.slice(5, 10) %></span></span>
+          <span class="wa-l2"><span class="wa-prev"><%- include('wa_tick', { m: m }) %><%= m.body || ('[' + (m.media_type || 'message') + ']') %></span>
+            <% if (waiting) { %><span class="wa-dot" title="<%= _t('Needs reply') %>"></span><% } %></span>
+          <% if (list.isAdmin) { %><span class="wa-l3"><%= m.staff_name || _t('No caller') %> · <%= m.number_label %><% if (m.number_provider === 'cloud') { %> <span class="wa-tag"><%= _t('Official') %></span><% } %></span><% } %>
+        </span>
+      </a>
+    <% }); %>
+    <% if (list.more) { %><a class="wa-more" href="/whatsapp<%= keep({ n: list.f.n + 30 }) %>"><%= _t('Show more') %></a><% } %>
+  </div>
+</aside>

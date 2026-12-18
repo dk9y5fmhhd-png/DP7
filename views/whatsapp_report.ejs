@@ -1,0 +1,85 @@
+<%- include('partials/head') %>
+<%
+  var pct = function (n) { return totals.sent ? Math.round((n / totals.sent) * 100) : 0; };
+  var rate = function (n, of) { return of ? Math.round((n / of) * 100) : 0; };
+%>
+
+<div class="page-head">
+  <div class="titles">
+    <h1>WhatsApp</h1>
+    <div class="sub"><%= _t('How many messages were sent, delivered and read, who sent them, and which ones failed.') %></div>
+  </div>
+</div>
+<% if (typeof isHr === 'undefined' || !isHr) { %><%- include('partials/wa_tabs') %><% } %>
+
+<div class="card">
+  <form method="get" action="/whatsapp/report" class="filter-bar">
+    <div><label><%= _t('From') %></label><input type="date" name="from" value="<%= filters.from %>"></div>
+    <div><label><%= _t('To') %></label><input type="date" name="to" value="<%= filters.to %>"></div>
+    <div><label><%= _t('Number') %></label><select name="number"><option value=""><%= _t('All') %></option><% allNumbers.forEach(function (n) { %><option value="<%= n.id %>" <%= filters.number === n.id ? 'selected' : '' %>><%= n.label %></option><% }); %></select></div>
+    <div><label><%= _t('Agent') %></label><select name="agent"><option value=""><%= _t('All') %></option><% agents.forEach(function (a) { %><option value="<%= a.id %>" <%= filters.agent === a.id ? 'selected' : '' %>><%= a.name %></option><% }); %></select></div>
+    <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %> <%= _t('View') %></button></div>
+  </form>
+</div>
+
+<% if (!totals.sent && !totals.replies) { %>
+  <div class="alert alert-danger"><%= _t('No WhatsApp messages in this range.') %></div>
+<% } %>
+
+<div class="stats">
+  <div class="stat"><div class="label"><%= _t('Sent') %></div><div class="value"><%= totals.sent %></div><div class="hint"><%= _t('messages out, failed ones included') %></div></div>
+  <div class="stat"><div class="label"><%= _t('Delivered') %></div><div class="value"><%= totals.delivered %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.delivered) }) %></div></div>
+  <div class="stat"><div class="label"><%= _t('Read') %></div><div class="value" style="color:#4fb3ff"><%= totals.read %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.read) }) %></div></div>
+  <div class="stat bad"><div class="label"><%= _t('Failed') %></div><div class="value"><%= totals.failed %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.failed) }) %></div></div>
+  <div class="stat good"><div class="label"><%= _t('Replies') %></div><div class="value"><%= totals.replies %></div><div class="hint"><%= _t('messages from customers') %></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('By agent') %></h3></div>
+  <div class="table-wrapper">
+    <table class="fit">
+      <thead><tr><th><%= _t('Agent') %></th><th class="right"><%= _t('Sent') %></th><th class="right"><%= _t('Delivered') %></th><th class="right"><%= _t('Read') %></th><th class="right"><%= _t('Failed') %></th><th class="right"><%= _t('Replies') %></th><th><%= _t('Read rate') %></th></tr></thead>
+      <tbody>
+        <% if (!byAgent.length) { %><tr><td colspan="7"><div class="empty"><span class="big">—</span><%= _t('No messages in this range.') %></div></td></tr><% } %>
+        <% byAgent.forEach(function (r) { %>
+          <tr><td><strong><%= r.name %></strong></td><td class="right num"><%= r.sent %></td><td class="right num"><%= r.delivered %></td><td class="right num"><%= r.read %></td><td class="right num" style="color:var(--danger)"><%= r.failed %></td><td class="right num"><%= r.replies %></td>
+            <td><div class="bar"><i style="width:<%= rate(r.read, r.sent) %>%"></i></div> <span class="muted tiny"><%= rate(r.read, r.sent) %>%</span></td></tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('whatsapp', 15) %> <%= _t('By number') %></h3></div>
+  <div class="table-wrapper">
+    <table class="fit">
+      <thead><tr><th><%= _t('Number') %></th><th class="right"><%= _t('Sent') %></th><th class="right"><%= _t('Delivered') %></th><th class="right"><%= _t('Read') %></th><th class="right"><%= _t('Failed') %></th><th class="right"><%= _t('Replies') %></th></tr></thead>
+      <tbody>
+        <% if (!byNumber.length) { %><tr><td colspan="6"><div class="empty"><span class="big">—</span><%= _t('No messages in this range.') %></div></td></tr><% } %>
+        <% byNumber.forEach(function (r) { %>
+          <tr><td><strong><%= r.label %></strong><% if (r.provider === 'cloud') { %> <span class="wa-tag"><%= _t('Official') %></span><% } %></td><td class="right num"><%= r.sent %></td><td class="right num"><%= r.delivered %></td><td class="right num"><%= r.read %></td><td class="right num" style="color:var(--danger)"><%= r.failed %></td><td class="right num"><%= r.replies %></td></tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('shield', 15) %> <%= _t('Failed messages and why') %></h3></div>
+  <div class="table-wrapper">
+    <table class="fit">
+      <thead><tr><th><%= _t('Customer') %></th><th><%= _t('Agent') %></th><th><%= _t('When') %></th><th><%= _t('Reason') %></th><th></th></tr></thead>
+      <tbody>
+        <% if (!failedRows.length) { %><tr><td colspan="5"><div class="empty"><span class="big">—</span><%= _t('No failed messages in this range.') %></div></td></tr><% } %>
+        <% failedRows.forEach(function (r) { %>
+          <tr><td><strong><%= r.contact %></strong></td><td><%= r.agent %></td><td class="tiny nowrap"><%= r.at.slice(0, 16) %></td><td class="tiny"><%= _t(r.reason) %></td>
+            <td class="right"><a class="btn btn-sm" href="/whatsapp/chat/<%= r.id %>"><%= _t('Open') %></a></td></tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="muted tiny"><%= _t('Delivered and Read need the WhatsApp provider to send us status updates. The failed list shows the latest 50.') %></div>
+
+<%- include('partials/foot') %>

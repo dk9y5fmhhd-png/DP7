@@ -217,10 +217,11 @@ async function main() {
   // --- window status on the page
   const open1 = await sc.req('/whatsapp/customer/wc_a');
   check('Open window: shows the time left and the reply box', /Free text is open for 23h \d+m more/.test(open1.text) && /class="wa-reply"/.test(open1.text), (open1.text.match(/Free text is open[^<]*/) || [''])[0]);
+  const inAt = await db.value('SELECT message_at FROM whatsapp_messages WHERE id = $1', [inA.id]);
   await db.query("UPDATE whatsapp_messages SET message_at = NOW() - INTERVAL '25 hours' WHERE id = $1", [inA.id]);
   const closed1 = await sc.req('/whatsapp/customer/wc_a');
   check('Closed window: says so, no reply box, template form still there', /Window closed/.test(closed1.text) && !/class="wa-reply"/.test(closed1.text) && /name="template_id"/.test(closed1.text));
-  await db.query("UPDATE whatsapp_messages SET message_at = NOW() WHERE id = $1", [inA.id]);
+  await db.query("UPDATE whatsapp_messages SET message_at = $2 WHERE id = $1", [inA.id, inAt]);
 
   // --- ticks
   const status = (id, st, errors) => ({ entry: [{ changes: [{ value: { statuses: [{ id, status: st, recipient_id: '91' + NUMS.a, ...(errors ? { errors } : {}) }] } }] }] });
@@ -270,6 +271,52 @@ async function main() {
                   VALUES ($1,'out','x','9198765000-9','9198765000-9','old pending','wamid.OLD',1, NOW() - INTERVAL '2 days')`, [session.id]);
   await svc.sweepStale();
   check('The QR stale sweep does not fail an official message that is still pending', (await db.value("SELECT delivery_status FROM whatsapp_messages WHERE provider_message_id = 'wamid.OLD'")) === 1);
+
+  // --- the WhatsApp screen: chat list on the left, chat on the right, ticks
+  // A template nobody has answered yet must be in the list too (a chat where only we wrote).
+  const wcB = await db.row("SELECT id FROM customers WHERE username = 'wc_b'");
+  await send.send(session.id, { to: NUMS.b, text: 'Hello from us', template: { name: 'hello_welcome', language: 'en', params: ['x'] }, customerId: wcB.id, sentBy: caller.id, sentByName: 't_wc_caller' });
+  let app = await sc.req('/whatsapp');
+  check('A chat where only we wrote (no reply yet) is in the list', />wc_b</.test(app.text));
+  check('Agent opens the WhatsApp screen with the chat list', app.status === 200 && /class="wa-app/.test(app.text) && /class="wa-side"/.test(app.text) && /wc_a/.test(app.text) && /wc_c/.test(app.text), app.status);
+  check('Pills count: 1 needs a reply, 1 failed', /Needs reply \(1\)/.test(app.text) && /Failed \(1\)/.test(app.text), (app.text.match(/Needs reply \(\d+\)|Failed \(\d+\)/g) || []).join());
+  const needs = await sc.req('/whatsapp?f=needs');
+  check('"Needs reply" shows only chats where the customer wrote last', />wc_c</.test(needs.text) && !/>wc_a</.test(needs.text));
+  const failedList = await sc.req('/whatsapp?f=failed');
+  check('"Failed" shows only chats whose last message failed', />wc_a</.test(failedList.text) && !/>wc_c</.test(failedList.text));
+  const found = await sc.req('/whatsapp?q=good+morning');
+  check('Search finds a chat by its message text', />wc_a</.test(found.text) && !/>wc_c</.test(found.text));
+  const chatA = await sc.req('/whatsapp/customer/wc_a');
+  check('The chat page has the list and the chat side by side', /class="wa-app/.test(chatA.text) && /class="wa-side"/.test(chatA.text) && /class="wa-pane"/.test(chatA.text));
+  check('The sent template is marked, with a blue Read tick', /Template: hello_welcome/.test(chatA.text) && /class="tick t-read"/.test(chatA.text));
+  check('A failed message shows the red ! and the reason in words', /class="tick t-fail"/.test(chatA.text) && /could not receive the message/.test(chatA.text));
+  check('The Official tag shows on the chat', /class="wa-tag">Official</.test(chatA.text));
+
+  // --- the status report (people who may read all chats)
+  const counts = await db.row(
+    `SELECT COUNT(*) FILTER (WHERE direction = 'out')::int AS sent,
+            COUNT(*) FILTER (WHERE direction = 'out' AND delivery_status >= 3)::int AS delivered,
+            COUNT(*) FILTER (WHERE direction = 'out' AND delivery_status >= 4)::int AS read,
+            COUNT(*) FILTER (WHERE direction = 'out' AND delivery_status = 0)::int AS failed,
+            COUNT(*) FILTER (WHERE direction = 'in')::int AS replies FROM whatsapp_messages
+      WHERE message_at >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date::timestamp AT TIME ZONE 'Asia/Kolkata'`);
+  const rep = await sa.req('/whatsapp/report');
+  const stat = (html, label) => Number((html.match(new RegExp(`<div class="label">${label}</div><div class="value"[^>]*>(\\d+)<`)) || [])[1]);
+  check('Admin opens the report and today\'s totals match the database',
+    rep.status === 200 && stat(rep.text, 'Sent') === counts.sent && stat(rep.text, 'Delivered') === counts.delivered
+      && stat(rep.text, 'Read') === counts.read && stat(rep.text, 'Failed') === counts.failed && stat(rep.text, 'Replies') === counts.replies,
+    JSON.stringify({ page: ['Sent', 'Delivered', 'Read', 'Failed', 'Replies'].map((l) => stat(rep.text, l)), db: counts}));
+  check('The totals are not all zero (the test made real messages)', counts.sent >= 2 && counts.read >= 1 && counts.failed >= 1 && counts.replies >= 2, JSON.stringify(counts));
+  check('The report lists the agent, the number and the failed message with its reason', /T WC Caller/.test(rep.text) && /T wc Official/.test(rep.text) && /wc_a/.test(rep.text) && /could not receive the message/.test(rep.text));
+  const repAgent = await sa.req(`/whatsapp/report?agent=${caller.id}`);
+  check('Filtering by the agent keeps their messages', stat(repAgent.text, 'Sent') === counts.sent, String(stat(repAgent.text, 'Sent')));
+  const repNobody = await sa.req('/whatsapp/report?agent=999999');
+  check('Filtering by an agent with no messages gives zero sent', stat(repNobody.text, 'Sent') === 0);
+  const repOld = await sa.req('/whatsapp/report?from=2020-01-01&to=2020-01-02');
+  check('A range with no messages says so', /No WhatsApp messages in this range/.test(repOld.text) && stat(repOld.text, 'Sent') === 0);
+  const repCaller = await sc.req('/whatsapp/report');
+  check('A normal agent cannot open the report', repCaller.status !== 200 && !/By agent/.test(repCaller.text), repCaller.status);
+  check('The Report tab is shown to the admin, not to the agent', /href="\/whatsapp\/report"/.test((await sa.req('/whatsapp')).text) && !/href="\/whatsapp\/report"/.test(app.text));
 
   // --- QR numbers keep working the old way, and the check script's call works
   const cloud = require('../src/lib/wa-cloud');

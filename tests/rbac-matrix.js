@@ -244,7 +244,7 @@ async function main() {
   const pagesFor = ['/', '/customers', '/customers/mx_own', '/new-clients', '/calling', '/calling/my?all=1&full=1', '/calling/due', '/calls',
     '/vip/vip', '/vip/premium', '/vip/high-value', '/office', '/upload', '/add-data', '/reports', '/reports/level', '/reports/daily', '/hr',
     '/blacklist', '/wrong-numbers', '/performance', '/finance', '/finance/monthly', '/withdrawals',
-    '/whatsapp', '/whatsapp/history', '/whatsapp/numbers', '/whatsapp/templates', '/whatsapp/customer/mx_own',
+    '/whatsapp', '/whatsapp/history', '/whatsapp/report', '/whatsapp/numbers', '/whatsapp/templates', '/whatsapp/customer/mx_own',
     '/approvals', '/daily', '/transfers', '/followups', '/assign?days=365', '/cadence', '/callers'];
   const MARKERS = [
     [/data-dial="/, 'calls.dial'],

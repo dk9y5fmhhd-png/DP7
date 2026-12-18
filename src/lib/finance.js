@@ -213,4 +213,42 @@ async function figuresFor(usernames, startISO, m) {
 // Sorts that use only this month's money (the only money callers, Office staff and HR may see).
 const MONTH_SORTS = ['m_net_desc', 'm_net_asc', 'm_dep_desc', 'm_wd_desc', 'name'];
 
-module.exports = { start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, MONTH_SORTS };
+
+// One customer, all time (no go-live cut-off): everything deposited and withdrawn since their first
+// recorded deposit. Super Admin only — the route checks that.
+async function general(username) {
+  const u = String(username || '').trim().toLowerCase();
+  if (!u) return null;
+  const cust = await db.row(
+    `SELECT c.username, c.status, c.vip_category, c.mobile, u.name AS caller_name
+       FROM customers c LEFT JOIN users u ON u.id = c.assigned_to WHERE LOWER(c.username) = $1`, [u]);
+  const dep = await db.row(
+    `SELECT COALESCE(SUM(amount), 0)::float8 AS amt, COALESCE(SUM(txn_count), 0)::int AS cnt,
+            MIN(play_date)::text AS first, MAX(play_date)::text AS last, MIN(username) AS name
+       FROM deposits WHERE LOWER(username) = $1 AND status = 'successful'`, [u]);
+  const wd = await db.row(
+    `SELECT COALESCE(SUM(amount), 0)::float8 AS amt, COUNT(*)::int AS cnt, MIN(username) AS name
+       FROM withdrawals WHERE LOWER(username) = $1 AND status = 'successful'`, [u]);
+  if (!cust && !dep.cnt && !wd.cnt) return null;
+  const months = await db.rows(
+    `WITH m AS (
+       SELECT date_trunc('month', play_date)::date AS mo, SUM(amount) AS dep, SUM(txn_count) AS dep_cnt, 0::numeric AS wd, 0::bigint AS wd_cnt
+         FROM deposits WHERE LOWER(username) = $1 AND status = 'successful' GROUP BY 1
+       UNION ALL
+       SELECT date_trunc('month', play_date)::date, 0, 0, SUM(amount), COUNT(*)
+         FROM withdrawals WHERE LOWER(username) = $1 AND status = 'successful' GROUP BY 1)
+     SELECT to_char(mo, 'YYYY-MM') AS ym,
+            COALESCE(SUM(dep), 0)::float8 AS dep, COALESCE(SUM(dep_cnt), 0)::int AS dep_cnt,
+            COALESCE(SUM(wd), 0)::float8 AS wd, COALESCE(SUM(wd_cnt), 0)::int AS wd_cnt,
+            (COALESCE(SUM(dep), 0) - COALESCE(SUM(wd), 0))::float8 AS net
+       FROM m GROUP BY mo ORDER BY mo DESC`, [u]);
+  // Withdrawal files only started at some date; money out before that is not in the system.
+  const wdFrom = await db.value("SELECT MIN(play_date)::text FROM withdrawals WHERE status = 'successful'");
+  return {
+    username: (cust && cust.username) || dep.name || wd.name, customer: cust || null,
+    dep, wd, net: dep.amt - wd.amt, months, wdFrom,
+    wdGap: Boolean(dep.first && wdFrom && dep.first < wdFrom),
+  };
+}
+
+module.exports = { general, start, setStart, scope, month, totals, byCaller, customers, months, figuresFor, SORTS, MONTH_SORTS };

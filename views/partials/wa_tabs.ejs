@@ -1,6 +1,7 @@
 <nav class="tabs">
   <% if (canOpen('/whatsapp')) { %><a class="<%= tab === 'inbox' ? 'on' : '' %>" href="/whatsapp"><%= _t('Inbox') %></a><% } %>
   <% if (canOpen('/whatsapp/history')) { %><a class="<%= tab === 'history' ? 'on' : '' %>" href="/whatsapp/history"><%= _t('History') %></a><% } %>
+  <% if (canOpen('/whatsapp/report')) { %><a class="<%= tab === 'report' ? 'on' : '' %>" href="/whatsapp/report"><%= _t('Report') %></a><% } %>
   <% if (can('wa_numbers')) { %><a class="<%= tab === 'numbers' ? 'on' : '' %>" href="/whatsapp/numbers"><%= _t('Numbers') %></a><% } %>
   <% if (can('whatsapp.templates')) { %><a class="<%= tab === 'templates' ? 'on' : '' %>" href="/whatsapp/templates"><%= _t('Templates') %></a><% } %>
 </nav>

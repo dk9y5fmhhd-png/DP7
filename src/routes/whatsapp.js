@@ -29,7 +29,7 @@ const router = express.Router();
 const can = (req, key) => auth.can(req.session.user, key);
 // Reads all chats but has no inbox of their own (HR by default): history only, read only.
 const isHr = (req) => Boolean(req.session.user) && !can(req, 'whatsapp') && can(req, 'wa_history');
-const READ_PATHS = /^\/(history|chat\/\d+|customer\/[^/]+)\/?$/;
+const READ_PATHS = /^\/(history|report|chat\/\d+|customer\/[^/]+)\/?$/;
 router.use((req, res, next) => {
   if (!req.session.user) return auth.requireLogin(req, res, next);
   if (can(req, 'whatsapp')) return next();
@@ -68,7 +68,7 @@ function present(m) {
   };
 }
 
-const MESSAGE_SELECT = `SELECT m.*, m.message_at::text AS at, c.username AS customer_name, s.label AS number_label
+const MESSAGE_SELECT = `SELECT m.*, m.message_at::text AS at, c.username AS customer_name, s.label AS number_label, s.provider AS number_provider
    FROM whatsapp_messages m
    JOIN whatsapp_sessions s ON s.id = m.session_id
    LEFT JOIN customers c ON c.id = m.customer_id`;
@@ -90,20 +90,28 @@ function usableNumbers(user) {
 
 /* ------------------------------ inbox + history ------------------------------ */
 
-router.get('/', handle(async (req, res) => {
+// The chat list on the left of the WhatsApp screen (the same on every chat page).
+// Read-only viewers (no inbox of their own) get the chat on its own, without the list.
+async function chatList(req, selected = null) {
+  if (!can(req, 'whatsapp')) return null;
   const admin = isAdmin(req);
-  const filters = {
-    q: clean(req.query.q, 100), staff: admin ? idOf(req.query.staff) : 0,
-    needsReply: req.query.needs === '1', page: Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 10_000),
+  const f = {
+    q: clean(req.query.q, 100), filter: ['needs', 'failed'].includes(req.query.f) ? req.query.f : '',
+    staff: admin ? idOf(req.query.staff) : 0, n: Math.min(Math.max(parseInt(req.query.n, 10) || 30, 30), 600),
   };
-  const found = await inbox.conversations({
-    ownerId: admin ? null : req.session.user.id, staffId: filters.staff || null,
-    q: filters.q, needsReply: filters.needsReply, page: filters.page,
-  });
-  res.render('whatsapp_list', {
-    title: 'WhatsApp', page: 'whatsapp', tab: 'inbox', isAdmin: admin, filters, more: found.more,
-    rows: found.rows.map(present),
-    staff: admin ? await db.rows("SELECT id, name FROM users ORDER BY name") : [],
+  const scope = { ownerId: admin ? null : req.session.user.id, staffId: f.staff || null };
+  const [found, counts] = await Promise.all([
+    inbox.conversations({ ...scope, q: f.q, filter: f.filter, limit: f.n }), inbox.pillCounts(scope),
+  ]);
+  return {
+    rows: found.rows.map(present), more: found.more, f, counts, selected, isAdmin: admin,
+    staff: admin ? await db.rows('SELECT id, name FROM users ORDER BY name') : [],
+  };
+}
+
+router.get('/', handle(async (req, res) => {
+  res.render('whatsapp_app', {
+    title: 'WhatsApp', page: 'whatsapp', tab: 'inbox', isAdmin: isAdmin(req), list: await chatList(req),
   });
 }));
 
@@ -139,6 +147,62 @@ router.get('/history', handle(async (req, res) => {
   });
 }));
 
+/* ------------------------------ status report ------------------------------ */
+
+// Sent / Delivered / Read / Failed / Replies for a date range. For people who may read all chats.
+router.get('/report', handle(async (req, res) => {
+  if (!can(req, 'wa_history')) {
+    return res.status(403).render('error', { title: 'Access denied', heading: 'Access denied', message: 'This report is not available.' });
+  }
+  const D = require('../lib/dates');
+  const today = D.todayISO();
+  let from = D.isDate(req.query.from) ? req.query.from : today;
+  let to = D.isDate(req.query.to) ? req.query.to : today;
+  if (to < from) [from, to] = [to, from];
+  if ((new Date(to) - new Date(from)) / 86400000 > 92) from = new Date(new Date(to).getTime() - 92 * 86400000).toISOString().slice(0, 10);
+  const filters = { from, to, number: idOf(req.query.number), agent: idOf(req.query.agent) };
+
+  const params = [];
+  const add = (v) => { params.push(v); return `$${params.length}`; };
+  const vis = V.visibleSql(await V.viewer(req.session.user), 'c.username', params);
+  const range = `m.message_at >= (${add(from)}::date)::timestamp AT TIME ZONE 'Asia/Kolkata'
+                 AND m.message_at < ((${add(to)}::date + 1))::timestamp AT TIME ZONE 'Asia/Kolkata'`;
+  const num = filters.number ? `AND m.session_id = ${add(filters.number)}` : '';
+  const who = filters.agent
+    ? `AND (CASE WHEN m.direction = 'out' THEN m.sent_by = ${add(filters.agent)} ELSE c.assigned_to = ${filters.agent} END)` : '';
+  const base = `FROM whatsapp_messages m LEFT JOIN customers c ON c.id = m.customer_id WHERE ${vis} AND ${range} ${num} ${who}`;
+  const SUMS = `COUNT(*) FILTER (WHERE m.direction = 'out')::int AS sent,
+       COUNT(*) FILTER (WHERE m.direction = 'out' AND m.delivery_status >= 3)::int AS delivered,
+       COUNT(*) FILTER (WHERE m.direction = 'out' AND m.delivery_status >= 4)::int AS read,
+       COUNT(*) FILTER (WHERE m.direction = 'out' AND m.delivery_status = 0)::int AS failed,
+       COUNT(*) FILTER (WHERE m.direction = 'in')::int AS replies`;
+
+  const totals = await db.row(`SELECT ${SUMS} ${base}`, params);
+  const byAgent = await db.rows(
+    `SELECT COALESCE(CASE WHEN m.direction = 'out' THEN m.sent_by ELSE c.assigned_to END, 0) AS id, ${SUMS}
+       ${base} GROUP BY 1 ORDER BY sent DESC, replies DESC`, params);
+  const names = new Map((await db.rows('SELECT id, name FROM users')).map((u) => [u.id, u.name]));
+  byAgent.forEach((r) => { r.name = names.get(r.id) || '—'; });
+  const byNumber = await db.rows(
+    `SELECT s.label, s.provider, ${SUMS} ${base.replace('FROM whatsapp_messages m', 'FROM whatsapp_messages m JOIN whatsapp_sessions s ON s.id = m.session_id')}
+      GROUP BY s.id, s.label, s.provider ORDER BY sent DESC`, params);
+  const failedRows = await db.rows(
+    `SELECT m.id, m.message_at::text AS at, m.delivery_error, m.sent_by_name, c.username AS customer_name, u.name AS agent_name
+       ${base.replace('LEFT JOIN customers c ON c.id = m.customer_id', 'LEFT JOIN customers c ON c.id = m.customer_id LEFT JOIN users u ON u.id = m.sent_by')}
+        AND m.direction = 'out' AND m.delivery_status = 0 ORDER BY m.message_at DESC LIMIT 50`, params);
+  failedRows.forEach((r) => {
+    r.reason = describeDeliveryError(r.delivery_error);
+    r.contact = r.customer_name || 'Unknown contact';
+    r.agent = r.agent_name || r.sent_by_name || '—';
+  });
+  res.render('whatsapp_report', {
+    title: 'WhatsApp report', page: isHr(req) ? 'wa_history' : 'whatsapp', tab: 'report', isAdmin: isAdmin(req), isHr: isHr(req),
+    filters, totals, byAgent, byNumber, failedRows,
+    allNumbers: await db.rows('SELECT id, label FROM whatsapp_sessions WHERE deleted_at IS NULL ORDER BY label'),
+    agents: await db.rows("SELECT DISTINCT u.id, u.name FROM users u WHERE EXISTS (SELECT 1 FROM whatsapp_messages x WHERE x.sent_by = u.id) ORDER BY u.name"),
+  });
+}));
+
 /* ------------------------------ send to a customer ------------------------------ */
 
 // Where a free-text reply to this customer would go: the number they last wrote to.
@@ -170,6 +234,7 @@ async function sendContext(req, customer) {
     messages: messages.reverse().map(present), reply: await replyTarget(customer.id),
     me: req.session.user.id, isAdmin: isAdmin(req),
     customer, mobileShown: C.maskMobile(customer.mobile),
+    callerName: customer.assigned_to ? await db.value('SELECT name FROM users WHERE id = $1', [customer.assigned_to]) : null,
     numbers: await usableNumbers(req.session.user), windows: await windowsFor(customer.mobile),
     templates: await db.rows('SELECT id, name, language, body FROM whatsapp_templates WHERE is_active ORDER BY name, language'),
     optedOut: Boolean(await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [normalizeNumber(customer.mobile)])),
@@ -195,6 +260,7 @@ router.get('/customer/:username', handle(async (req, res) => {
     return res.render('whatsapp_chat', {
       title: `WhatsApp · ${c.username}`, page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: true, isAdmin: false,
       customer: c, mobileShown: C.maskMobile(c.mobile), messages: messages.reverse().map(present), me: req.session.user.id,
+      list: null,
     });
   }
   const customer = own;
@@ -203,7 +269,7 @@ router.get('/customer/:username', handle(async (req, res) => {
   }
   res.render('whatsapp_chat', {
     title: `WhatsApp · ${customer.username}`, page: 'whatsapp', ...(await sendContext(req, customer)),
-    readOnly: !can(req, 'whatsapp.send'),
+    readOnly: !can(req, 'whatsapp.send'), list: await chatList(req, { username: customer.username }),
   });
 }));
 
@@ -287,7 +353,11 @@ router.get('/chat/:id', handle(async (req, res) => {
   const chat = await conversation(req, idOf(req.params.id));
   if (!chat) return res.status(404).render('error', { title: 'Not found', heading: 'Chat not found', message: 'It may belong to another caller.' });
   // A known customer has one chat page, whichever way it was opened.
-  if (chat.customer) return res.redirect(`/whatsapp/customer/${encodeURIComponent(chat.customer.username)}`);
+  if (chat.customer) {
+    // Keep the search / filter the list was showing.
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    return res.redirect(`/whatsapp/customer/${encodeURIComponent(chat.customer.username)}${qs}`);
+  }
   const incoming = [...chat.messages].reverse().find((m) => m.direction === 'in' && m.number);
   if (chat.readOnly) await auth.audit(req, 'whatsapp_chat_view', `chat=${req.params.id}`);
   res.render('whatsapp_chat', {
@@ -297,6 +367,7 @@ router.get('/chat/:id', handle(async (req, res) => {
     reply: incoming ? { id: incoming.id, session_id: chat.sessionId, ...(await db.row('SELECT label, status, provider FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
     windows: chat.number ? await windowsFor(chat.number) : {},
     optedOut: Boolean(chat.number && await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [chat.number])),
+    list: await chatList(req, { chatId: idOf(req.params.id) }),
   });
 }));
 

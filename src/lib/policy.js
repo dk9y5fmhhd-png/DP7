@@ -50,6 +50,8 @@ const RULES = [
   ['GET', '/performance', 'caller_report'],
   ['GET', '/finance', 'finance'],
   ['GET', '/finance/monthly', 'finance'],
+  ['GET', '/finance/customer', 'finance'],
+  ['GET', '/finance/customer/suggest', 'finance'],
   ['POST', '/calls/call', 'calls.dial'],
 
   ['GET', '/office', [...VIP, 'vip.all']],
@@ -112,6 +114,7 @@ const RULES = [
   ['POST', '/whatsapp/opt-outs/:id/delete', 'whatsapp.optouts.remove'],
   ['GET', '/whatsapp', 'whatsapp'],
   ['GET', '/whatsapp/history', ['whatsapp', 'wa_history']],
+  ['GET', '/whatsapp/report', 'wa_history'],
   ['GET', '/whatsapp/customer/:username/dialog', 'whatsapp.send'],
   ['GET', '/whatsapp/customer/:username', ['whatsapp', 'wa_history']],
   ['POST', '/whatsapp/customer/:username', 'whatsapp.send'],

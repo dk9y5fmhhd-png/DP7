@@ -22,6 +22,7 @@
     </div>
   </div>
   <div class="chips">
+    <% if (lifetime) { %><%- include('partials/finance_picker') %><% } %>
     <% if (lifetime) { %><a class="btn btn-outline btn-sm" href="/finance/monthly"><%- icon('month', 13) %> <%= _t('Monthly Report') %></a><% } %>
     <span class="chip"><%- icon('day', 13) %> <%= lifetime ? (start ? _t('since {date}', { date: start }) : _t('no withdrawals yet')) : m.ym %></span>
   </div>
