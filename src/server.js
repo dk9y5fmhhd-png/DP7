@@ -35,6 +35,8 @@ app.set('views', path.join(__dirname, '..', 'views'));
 // TeleCMI's server, authenticated by the secret token in the address.
 app.use('/telecmi', require('./routes/telecmi-webhook'));
 // Official WhatsApp: the vendor posts customer messages and delivery ticks here.
+// Browsers ask for /favicon.ico on their own. Answer it before login so it never becomes the "return to" page.
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/favicon.png'));
 app.use('/wa-cloud', require('./routes/wa-cloud-webhook'));
 
 // parameterLimit: bulk assign me 2,000+ checkbox ek saath aate hain — default
