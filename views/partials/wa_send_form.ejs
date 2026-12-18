@@ -3,7 +3,7 @@
     <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
     <div class="form-group"><label><%= _t('Send from') %></label>
       <select name="session_id" required>
-        <% sendable.forEach(function (n) { %><option value="<%= n.id %>"><%= _t('{label} — {sent_today} left today', { label: n.label, sent_today: Math.max(0, n.daily_cap - n.sent_today) }) %></option><% }); %>
+        <% sendable.forEach(function (n) { %><option value="<%= n.id %>"><%= _t('{label} — {sent_today} left today', { label: n.label, sent_today: Math.max(0, n.daily_cap - n.sent_today) }) %><%= n.provider === 'cloud' ? ' · ' + _t('Official') : '' %></option><% }); %>
       </select>
     </div>
     <div class="form-group"><label><%= _t('Template') %></label>

@@ -13,6 +13,7 @@ const db = require('../db');
 const auth = require('../auth');
 const access = require('../lib/access');
 const wa = require('../lib/wa-client');
+const cloud = require('../lib/wa-cloud');
 const inbox = require('../lib/whatsapp-inbox');
 const C = require('../lib/customers');
 const { normalizeNumber } = require('../lib/phone');
@@ -76,7 +77,7 @@ const MESSAGE_SELECT = `SELECT m.*, m.message_at::text AS at, c.username AS cust
 function usableNumbers(user) {
   const admin = auth.isSuper(user); // the Super Admin sends from any number
   return db.rows(
-    `SELECT s.id, s.label, s.status, s.daily_cap,
+    `SELECT s.id, s.label, s.status, s.daily_cap, s.provider,
             (SELECT COUNT(*)::int FROM whatsapp_messages m WHERE m.session_id = s.id AND m.direction = 'out'
                AND m.message_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS sent_today
        FROM whatsapp_sessions s
@@ -142,11 +143,23 @@ router.get('/history', handle(async (req, res) => {
 
 // Where a free-text reply to this customer would go: the number they last wrote to.
 const replyTarget = (customerId) => db.row(
-  `SELECT m.id, s.label, s.status FROM whatsapp_messages m
+  `SELECT m.id, s.id AS session_id, s.provider, s.label, s.status FROM whatsapp_messages m
      JOIN whatsapp_sessions s ON s.id = m.session_id AND s.deleted_at IS NULL
     WHERE m.customer_id = $1 AND m.direction = 'in' AND m.number IS NOT NULL
     ORDER BY m.message_at DESC, m.id DESC LIMIT 1`, [customerId]
 );
+
+// Official numbers: how long free text stays open for this customer, per number (minutes, 0 = closed).
+async function windowsFor(mobile) {
+  const to = normalizeNumber(mobile);
+  if (!to) return {};
+  const rows = await db.rows(
+    `SELECT m.session_id,
+            GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (MAX(m.message_at) + make_interval(hours => $2) - NOW())) / 60))::int AS mins
+       FROM whatsapp_messages m JOIN whatsapp_sessions s ON s.id = m.session_id AND s.provider = 'cloud'
+      WHERE m.direction = 'in' AND m.number = $1 GROUP BY m.session_id`, [to, require('../lib/wa-cloud-send').WINDOW_HOURS]);
+  return Object.fromEntries(rows.map((r) => [r.session_id, r.mins]));
+}
 
 // The conversation and everything needed to write in it, for the page and the pop-up.
 async function sendContext(req, customer) {
@@ -157,7 +170,7 @@ async function sendContext(req, customer) {
     messages: messages.reverse().map(present), reply: await replyTarget(customer.id),
     me: req.session.user.id, isAdmin: isAdmin(req),
     customer, mobileShown: C.maskMobile(customer.mobile),
-    numbers: await usableNumbers(req.session.user),
+    numbers: await usableNumbers(req.session.user), windows: await windowsFor(customer.mobile),
     templates: await db.rows('SELECT id, name, language, body FROM whatsapp_templates WHERE is_active ORDER BY name, language'),
     optedOut: Boolean(await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [normalizeNumber(customer.mobile)])),
   };
@@ -215,12 +228,24 @@ router.post('/customer/:username', handle(async (req, res) => {
     if (customer.do_not_contact) throw new Error('This customer is marked "Do Not Contact".');
     const number = (await usableNumbers(req.session.user)).find((n) => n.id === idOf(req.body.session_id));
     if (!number) throw new Error('Choose a WhatsApp number assigned to you.');
-    const template = await db.row('SELECT body FROM whatsapp_templates WHERE id = $1 AND is_active', [idOf(req.body.template_id)]);
+    const template = await db.row('SELECT body, language, cloud_name, cloud_language FROM whatsapp_templates WHERE id = $1 AND is_active', [idOf(req.body.template_id)]);
     if (!template) throw new Error('Choose a template.');
-    const text = renderTemplate(template.body, [].concat(req.body.value || []));
+    const values = [].concat(req.body.value || []);
+    const text = renderTemplate(template.body, values);
+    // An official number can only send a template Meta has approved.
+    let approved = null;
+    if (number.provider === 'cloud') {
+      if (!template.cloud_name) throw new Error('This template is not approved for the official number. Choose another.');
+      const count = Math.max(0, ...[...template.body.matchAll(/\{([1-9])\}/g)].map((m) => Number(m[1])));
+      approved = {
+        name: template.cloud_name, language: template.cloud_language || template.language,
+        params: values.slice(0, count).map((v) => clean(v, 200)),
+      };
+    }
     await wa.send(number.id, {
       to: normalizeNumber(customer.mobile), text, customerId: customer.id,
       sentBy: req.session.user.id, sentByName: req.session.user.login_id,
+      ...(approved ? { template: approved } : {}),
     });
     await auth.audit(req, 'whatsapp_send', `${customer.username} number=${number.id}`);
     answer('success', 'Message sent.');
@@ -269,7 +294,8 @@ router.get('/chat/:id', handle(async (req, res) => {
     title: 'WhatsApp chat', page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: chat.readOnly || !can(req, 'whatsapp.send'), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
-    reply: incoming ? { id: incoming.id, ...(await db.row('SELECT label, status FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
+    reply: incoming ? { id: incoming.id, session_id: chat.sessionId, ...(await db.row('SELECT label, status, provider FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
+    windows: chat.number ? await windowsFor(chat.number) : {},
     optedOut: Boolean(chat.number && await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [chat.number])),
   });
 }));
@@ -326,6 +352,8 @@ router.get('/numbers', numbersAdmin, handle(async (req, res) => {
     // Customer mobiles: only with the do-not-contact permission.
     optOuts: !can(req, 'whatsapp.optouts') ? [] : await db.rows('SELECT id, number, source, trigger_text FROM whatsapp_opt_outs ORDER BY id DESC LIMIT 200'),
     configured: Boolean(process.env.WA_INTERNAL_TOKEN),
+    cloudConfigured: cloud.isConfigured(),
+    hasCloudNumber: numbers.some((n) => n.provider === 'cloud'),
   });
 }));
 
@@ -334,6 +362,18 @@ const capOf = (v) => Math.min(Math.max(parseInt(v, 10) || 150, 1), 1000);
 router.post('/numbers', numbersAdmin, handle(async (req, res) => {
   const label = clean(req.body.label, 60);
   if (!label) return done(req, res, 'error', 'Give the number a name.', NUMBERS);
+  // The official number: one for now. Its key and ids come from the server's environment.
+  if (req.body.provider === 'cloud') {
+    if (!cloud.isConfigured()) return done(req, res, 'error', 'The official WhatsApp is not set up on this server yet (WA_CLOUD_* in the environment).', NUMBERS);
+    if (await db.value("SELECT 1 FROM whatsapp_sessions WHERE provider = 'cloud' AND deleted_at IS NULL")) {
+      return done(req, res, 'error', 'There is already an official number.', NUMBERS);
+    }
+    await db.query(
+      `INSERT INTO whatsapp_sessions (label, provider, status, connected_at, daily_cap, created_by, updated_by)
+       VALUES ($1,'cloud','connected',NOW(),$2,$3,$3)`, [label, capOf(req.body.daily_cap), req.session.user.id]);
+    await auth.audit(req, 'whatsapp_number_add', `${label} (official)`);
+    return done(req, res, 'success', 'Official number added. Choose which callers may use it.', NUMBERS);
+  }
   await db.query('INSERT INTO whatsapp_sessions (label, daily_cap, created_by, updated_by) VALUES ($1,$2,$3,$3)',
     [label, capOf(req.body.daily_cap), req.session.user.id]);
   await auth.audit(req, 'whatsapp_number_add', label);
@@ -406,12 +446,14 @@ router.post('/numbers/:id/logout', numbersAdmin, handle(async (req, res) => {
 // History is kept, so a number is hidden rather than erased.
 router.post('/numbers/:id/delete', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);
-  const status = await db.value('SELECT status FROM whatsapp_sessions WHERE id = $1', [id]);
-  if (status === 'connected') return done(req, res, 'error', 'Log the phone out before removing the number.', NUMBERS);
-  try {
-    await wa.logout(id);
-  } catch (err) {
-    return done(req, res, 'error', `Not removed: ${err.message}`, NUMBERS);
+  const { status, provider } = await db.row('SELECT status, provider FROM whatsapp_sessions WHERE id = $1', [id]) || {};
+  if (provider !== 'cloud') { // an official number has no phone to log out
+    if (status === 'connected') return done(req, res, 'error', 'Log the phone out before removing the number.', NUMBERS);
+    try {
+      await wa.logout(id);
+    } catch (err) {
+      return done(req, res, 'error', `Not removed: ${err.message}`, NUMBERS);
+    }
   }
   await db.query('UPDATE whatsapp_sessions SET deleted_at = NOW(), updated_by = $2 WHERE id = $1', [id, req.session.user.id]);
   await db.query('DELETE FROM whatsapp_session_users WHERE session_id = $1', [id]);
@@ -451,15 +493,21 @@ router.post(['/templates', '/templates/:id'], templatesAdmin, handle(async (req,
   const body = clean(req.body.body, 1000);
   const language = req.body.language === 'hi' ? 'hi' : 'en';
   if (!name || !body) return done(req, res, 'error', 'A template needs a name and a message.', TEMPLATES);
+  // The name Meta approved (letters, digits, underscore), for the official number. Empty = QR numbers only.
+  const cloudName = clean(req.body.cloud_name, 80).toLowerCase() || null;
+  if (cloudName && !/^[a-z0-9_]+$/.test(cloudName)) {
+    return done(req, res, 'error', 'The official name can only have small letters, digits and underscores.', TEMPLATES);
+  }
+  const cloudLanguage = cloudName ? (clean(req.body.cloud_language, 10) || language) : null;
   try {
     if (req.params.id) {
       await db.query(
-        `UPDATE whatsapp_templates SET name=$2, language=$3, body=$4, is_active=$5, updated_at=NOW(), updated_by=$6 WHERE id=$1`,
-        [idOf(req.params.id), name, language, body, req.body.is_active === '1', req.session.user.id]);
+        `UPDATE whatsapp_templates SET name=$2, language=$3, body=$4, is_active=$5, cloud_name=$7, cloud_language=$8, updated_at=NOW(), updated_by=$6 WHERE id=$1`,
+        [idOf(req.params.id), name, language, body, req.body.is_active === '1', req.session.user.id, cloudName, cloudLanguage]);
     } else {
       await db.query(
-        'INSERT INTO whatsapp_templates (name, language, body, created_by, updated_by) VALUES ($1,$2,$3,$4,$4)',
-        [name, language, body, req.session.user.id]);
+        'INSERT INTO whatsapp_templates (name, language, body, cloud_name, cloud_language, created_by, updated_by) VALUES ($1,$2,$3,$4,$5,$6,$6)',
+        [name, language, body, cloudName, cloudLanguage, req.session.user.id]);
     }
   } catch (err) {
     if (err.code !== '23505') throw err;

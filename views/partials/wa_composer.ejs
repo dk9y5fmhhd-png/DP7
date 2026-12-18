@@ -5,7 +5,12 @@
   const stopped = customer.do_not_contact ? _t('This customer is marked "Do Not Contact".')
     : optedOut ? _t('This contact is on the WhatsApp do-not-contact list.') : '';
   const canTemplate = ready.length > 0 && templates.length > 0;
-  const canReply = Boolean(reply && reply.status === 'connected');
+  const win = locals.windows || {};
+  const left = function (m) { return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; };
+  const replyOfficial = Boolean(reply && reply.provider === 'cloud');
+  const replyClosed = replyOfficial && !(win[reply.session_id] > 0);
+  const canReply = Boolean(reply && reply.status === 'connected') && !replyClosed;
+  const officialReady = ready.filter(function (n) { return n.provider === 'cloud'; });
 %>
 <% if (stopped) { %>
   <div class="notice"><%= stopped %></div>
@@ -15,7 +20,8 @@
       <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
       <div class="form-group"><label><%= _t('Reply') %></label><textarea class="prose reply" name="text" rows="3" maxlength="1000" required></textarea></div>
       <div class="send-foot">
-        <span class="field-help"><%= _t('Replying from {label}, the number the customer wrote to.', { label: reply.label }) %></span>
+        <span class="field-help"><%= _t('Replying from {label}, the number the customer wrote to.', { label: reply.label }) %>
+          <% if (replyOfficial) { %><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Free text is open for {time} more.', { time: left(win[reply.session_id]) }) %><% } %></span>
         <button class="btn btn-primary" type="submit" data-busy="<%= _t('Sending…') %>"><%= _t('Send reply') %></button>
       </div>
     </form>
@@ -26,7 +32,9 @@
       </details>
     <% } %>
   <% } else { %>
-    <% if (reply) { %><div class="notice" style="margin-bottom:12px"><%= _t('{label} is not connected, so you cannot reply from it right now.', { label: reply.label }) %></div><% } %>
+    <% if (replyClosed) { %><div class="notice" style="margin-bottom:12px"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Window closed: the customer has not written in the last 24 hours. Send an approved template.') %></div>
+    <% } else if (!reply && officialReady.length) { %><div class="notice" style="margin-bottom:12px"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Official number: only an approved template can start this chat. Free text opens once the customer replies.') %></div><% } %>
+    <% if (reply && !replyClosed) { %><div class="notice" style="margin-bottom:12px"><%= _t('{label} is not connected, so you cannot reply from it right now.', { label: reply.label }) %></div><% } %>
     <% if (canTemplate) { %>
       <%- include('wa_send_form') %>
     <% } else if (!reply) { %>

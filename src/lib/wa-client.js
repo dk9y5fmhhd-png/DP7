@@ -25,10 +25,20 @@ async function call(method, path, body, timeout = 10_000) {
   return json;
 }
 
+const db = require('../db');
+
+// 'qr' numbers live in the WhatsApp process; 'cloud' ones are the official API, called from here.
+const isCloud = async (id) => (await db.value('SELECT provider FROM whatsapp_sessions WHERE id = $1', [id])) === 'cloud';
+const officialOnly = () => { throw new Error('This is an official number: there is nothing to link.'); };
+
 module.exports = {
-  state: (id) => call('GET', `/sessions/${id}`),
-  connect: (id) => call('POST', `/sessions/${id}/connect`, null, 20_000),
-  logout: (id) => call('POST', `/sessions/${id}/logout`, null, 20_000),
-  // Sends wait in the number's queue, a few seconds apart.
-  send: (id, message) => call('POST', `/sessions/${id}/send`, message, 60_000),
+  state: async (id) => (await isCloud(id)
+    ? { status: require('./wa-cloud').isConfigured() ? 'connected' : 'disconnected', qr: null, cloud: true }
+    : call('GET', `/sessions/${id}`)),
+  connect: async (id) => ((await isCloud(id)) ? officialOnly() : call('POST', `/sessions/${id}/connect`, null, 20_000)),
+  logout: async (id) => ((await isCloud(id)) ? officialOnly() : call('POST', `/sessions/${id}/logout`, null, 20_000)),
+  // QR numbers: sends wait in the number's queue, a few seconds apart.
+  send: async (id, message) => ((await isCloud(id))
+    ? require('./wa-cloud-send').send(id, message)
+    : call('POST', `/sessions/${id}/send`, message, 60_000)),
 };
