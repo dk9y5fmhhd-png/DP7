@@ -1,55 +1,81 @@
 <%- include('partials/head') %>
+<%
+  var inApp = typeof list !== 'undefined' && list;
+  var readOnlyNow = typeof readOnly !== 'undefined' && readOnly;
+  var last = messages.length ? messages[messages.length - 1] : null;
+  var win = locals.windows || {};
+  var reply = locals.reply || null;
+  var officialOpen = Boolean(reply && reply.provider === 'cloud' && win[reply.session_id] > 0);
+  var left = function (m) { return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; };
+  var name = customer ? customer.username : _t('Unknown contact');
+%>
 
 <div class="page-head">
   <div class="titles">
-    <h1><%= customer ? customer.username : _t('Unknown contact') %></h1>
-    <div class="sub"><%= _t('WhatsApp · {mobileShown}', { mobileShown: (mobileShown) }) %></div>
+    <h1>WhatsApp</h1>
+    <div class="sub"><%= _t('Every chat in one place. The ticks show whether a message was sent, delivered or read.') %></div>
   </div>
   <div class="chips">
-    <% if (typeof readOnly !== 'undefined' && readOnly) { %>
+    <% if (readOnlyNow && !inApp) { %>
       <% if (canOpen('/whatsapp/history')) { %><a class="chip" href="/whatsapp/history"><%- icon('left', 13) %> <%= _t('WhatsApp history') %></a><% } %>
       <span class="chip"><%- icon('shield', 13) %> <%= _t('Read only') %></span>
-    <% } else { %>
-      <% if (canOpen('/whatsapp')) { %><a class="chip" href="/whatsapp"><%- icon('left', 13) %> <%= _t('Inbox') %></a><% } %>
     <% } %>
-    <% if (customer && can('customers')) { %><a class="chip" href="/customers/<%= encodeURIComponent(customer.username) %>"><%= _t('Customer') %></a><% } %>
   </div>
 </div>
+<% if (inApp) { %><%- include('partials/wa_tabs', { tab: 'inbox' }) %><% } %>
 
-<div class="card chat-card">
-  <div class="thread" id="waThread">
-    <% if (!messages.length) { %><div class="empty"><%= _t('No messages with this customer yet.') %></div><% } %>
-    <%- include('partials/wa_thread') %>
-  </div>
+<div class="wa-app <%= inApp ? '' : 'solo' %>">
+  <% if (inApp) { %><%- include('partials/wa_chatlist') %><% } %>
+  <section class="wa-pane">
+    <div class="wa-head">
+      <span class="wa-av"><%= String(name).slice(0, 1).toUpperCase() %></span>
+      <div class="wa-who">
+        <strong><%= name %></strong>
+        <% if (last && last.number_provider === 'cloud') { %><span class="wa-tag"><%= _t('Official') %></span><% } %>
+        <% if (readOnlyNow) { %><span class="wa-tag"><%= _t('Read only') %></span><% } %>
+        <div class="muted tiny"><%= mobileShown %><% if (locals.callerName) { %> · <%= _t('Caller') %>: <%= callerName %><% } %><% if (last) { %> · <%= last.number_label %><% } %></div>
+      </div>
+      <% if (customer && can('customers')) { %><a class="btn btn-sm" href="/customers/<%= encodeURIComponent(customer.username) %>"><%= _t('Customer') %></a><% } %>
+    </div>
+    <% if (officialOpen && !readOnlyNow) { %><div class="wa-win"><%= _t('Free text is open for {time} more.', { time: left(win[reply.session_id]) }) %></div><% } %>
 
-  <div class="composer">
-    <% if (typeof readOnly !== 'undefined' && readOnly) { %>
-      <div class="notice"><%= _t('Read only — your role can read chats but cannot send messages.') %></div>
-    <% } else if (customer) { %>
-      <%- include('partials/wa_composer') %>
-    <% } else { %>
-      <% if (optedOut) { %><div class="notice"><%= _t('This contact is on the WhatsApp do-not-contact list.') %></div>
-      <% } else if (reply && reply.provider === 'cloud' && !((locals.windows || {})[reply.session_id] > 0)) { %><div class="notice"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Window closed: the customer has not written in the last 24 hours. Send an approved template.') %></div>
-      <% } else if (!reply || reply.status !== 'connected') { %><div class="notice"><%= _t('This chat cannot be answered from here.') %></div>
+    <div class="thread" id="waThread">
+      <% if (!messages.length) { %><div class="empty"><%= _t('No messages with this customer yet.') %></div><% } %>
+      <%- include('partials/wa_thread') %>
+    </div>
+
+    <div class="composer">
+      <% if (readOnlyNow) { %>
+        <div class="notice"><%= _t('Read only — your role can read chats but cannot send messages.') %></div>
+      <% } else if (customer) { %>
+        <%- include('partials/wa_composer') %>
       <% } else { %>
-        <form method="post" action="/whatsapp/chat/<%= reply.id %>">
-          <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-          <div class="form-group"><label><%= _t('Reply') %></label><textarea class="prose reply" name="text" rows="3" maxlength="1000" required></textarea></div>
-          <% if (reply.provider === 'cloud') { %><p class="field-help"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Free text is open for {time} more.', { time: (function (m) { return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm'; })(locals.windows[reply.session_id]) }) %></p><% } %>
-          <button class="btn btn-primary" type="submit"><%= _t('Send reply') %></button>
-        </form>
+        <% if (optedOut) { %><div class="notice"><%= _t('This contact is on the WhatsApp do-not-contact list.') %></div>
+        <% } else if (reply && reply.provider === 'cloud' && !officialOpen) { %><div class="notice"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Window closed: the customer has not written in the last 24 hours. Send an approved template.') %></div>
+        <% } else if (!reply || reply.status !== 'connected') { %><div class="notice"><%= _t('This chat cannot be answered from here.') %></div>
+        <% } else { %>
+          <form method="post" action="/whatsapp/chat/<%= reply.id %>">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <div class="form-group"><label><%= _t('Reply') %></label><textarea class="prose reply" name="text" rows="3" maxlength="1000" required></textarea></div>
+            <button class="btn btn-primary" type="submit"><%= _t('Send reply') %></button>
+          </form>
+        <% } %>
       <% } %>
-    <% } %>
-  </div>
+    </div>
+  </section>
 </div>
 
 <script>
   var thread = document.getElementById('waThread');
   thread.scrollTop = thread.scrollHeight;
-  // New replies appear by themselves, but never while something is being typed.
+  var rows = document.querySelector('.wa-rows');
+  if (rows) rows.scrollTop = Number(sessionStorage.getItem('waRows') || 0);
+  // New replies and new ticks appear by themselves, but never while something is being typed.
   setInterval(function () {
-    var typing = Array.prototype.some.call(document.querySelectorAll('textarea, .wa-values input'), function (f) { return f.value || f === document.activeElement; });
-    if (!document.hidden && !typing) location.reload();
+    var typing = Array.prototype.some.call(document.querySelectorAll('textarea, .wa-values input, .wa-search input'), function (f) { return f.value && f.closest('.composer, .wa-values') || f === document.activeElement; });
+    if (document.hidden || typing) return;
+    if (rows) sessionStorage.setItem('waRows', rows.scrollTop);
+    location.reload();
   }, 15000);
 </script>
 

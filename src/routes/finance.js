@@ -72,4 +72,37 @@ router.get('/monthly', async (req, res, next) => {
   }
 });
 
+// Username suggestions for the General report box (Super Admin only).
+router.get('/customer/suggest', async (req, res, next) => {
+  try {
+    if (!auth.isSuper(req.session.user)) return res.status(403).json([]);
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 40);
+    if (!q) return res.json([]);
+    const like = q.replace(/[\\%_]/g, (c) => '\\' + c);
+    const rows = await db.rows(
+      `SELECT username FROM customers WHERE LOWER(username) LIKE $1 ESCAPE '\\'
+        ORDER BY (LOWER(username) LIKE $2 ESCAPE '\\') DESC, username LIMIT 15`, [`%${like}%`, `${like}%`]);
+    res.json(rows.map((r) => r.username));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// One customer's all-time deposits and withdrawals. Super Admin only, like the Monthly Report.
+router.get('/customer', async (req, res, next) => {
+  try {
+    if (!auth.isSuper(req.session.user)) return res.redirect('/finance');
+    const name = String(req.query.u || '').trim().slice(0, 80);
+    if (!name) return res.redirect('/finance');
+    const g = await F.general(name);
+    if (!g) {
+      req.session.flash = { type: 'error', message: 'No customer or deposits found for this username.' };
+      return res.redirect('/finance');
+    }
+    res.render('finance_customer', { title: `General report · ${g.username}`, page: 'finance', g });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

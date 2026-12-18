@@ -1,0 +1,43 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1>WhatsApp</h1>
+    <div class="sub"><%= _t('Every chat in one place. The ticks show whether a message was sent, delivered or read.') %></div>
+  </div>
+  <div class="page-actions">
+    <% if (isAdmin) { %><% if (canOpen('/settings')) { %><a class="btn" href="/settings"><%- icon('left', 13) %> <%= _t('Settings') %></a><% } %>
+    <% } else if (can('mycalls')) { %><a class="btn" href="/calling/my"><%- icon('left', 13) %> <%= _t('My Calls') %></a><% } %>
+  </div>
+</div>
+<%- include('partials/wa_tabs') %>
+
+<div class="wa-legend">
+  <span><span class="tick t-sent">✓</span> <%= _t('Sent') %></span>
+  <span><span class="tick t-del">✓✓</span> <%= _t('Delivered') %></span>
+  <span><span class="tick t-read">✓✓</span> <%= _t('Read') %></span>
+  <span><span class="tick t-fail">!</span> <%= _t('Not delivered') %></span>
+</div>
+
+<div class="wa-app">
+  <%- include('partials/wa_chatlist') %>
+  <section class="wa-pane wa-empty">
+    <div class="empty"><span class="big"><%- icon('whatsapp', 34) %></span>
+      <%= _t('Pick a chat on the left. To start a new chat, use the WhatsApp button on a customer.') %></div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    var rows = document.querySelector('.wa-rows');
+    if (rows) rows.scrollTop = Number(sessionStorage.getItem('waRows') || 0);
+    setInterval(function () {
+      var a = document.activeElement;
+      if (document.hidden || (a && /INPUT|SELECT|TEXTAREA/.test(a.tagName))) return;
+      if (rows) sessionStorage.setItem('waRows', rows.scrollTop);
+      location.reload();
+    }, 15000);
+  })();
+</script>
+
+<%- include('partials/foot') %>

@@ -108,4 +108,4 @@ async function listTemplates() {
   return (await call('GET', `/${c.version}/${c.waba}/message_templates`)).data || [];
 }
 
-module.exports = { cfg, isConfigured, CloudError, sendText, sendTemplate, listTemplates };
+module.exports = { cfg, isConfigured, REASONS, CloudError, sendText, sendTemplate, listTemplates };

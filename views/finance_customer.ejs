@@ -1,0 +1,49 @@
+<%- include('partials/head') %>
+<%
+  const net = function (n) { return (n < 0 ? '−' : '') + helpers.money(Math.abs(n)); };
+%>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('money', 18) %> <%= _t('General report') %> · <%= g.username %></h1>
+    <div class="sub"><%= _t('Everything this customer has deposited and withdrawn, from their first recorded deposit. Super Admin only.') %></div>
+  </div>
+  <div class="chips">
+    <% var pickerValue = ''; %><%- include('partials/finance_picker') %>
+    <a class="btn btn-outline btn-sm" href="/finance"><%- icon('left', 13) %> <%= _t('Finance') %></a>
+    <% if (g.customer) { %><a class="btn btn-outline btn-sm" href="/customers/<%= encodeURIComponent(g.username) %>"><%- icon('users', 13) %> <%= _t('Customer') %></a><% } %>
+  </div>
+</div>
+
+<div class="muted tiny" style="margin:0 0 10px"><%= _t('Net P&L = successful deposits − successful withdrawals. It is not business profit: bonuses, fees and reversals are not in it.') %></div>
+<% if (!g.dep.cnt && !g.wd.cnt) { %><div class="alert alert-danger"><%= _t('No deposits or withdrawals are recorded for this customer, so every total is zero.') %></div><% } %>
+<% if (g.wdGap) { %><div class="alert alert-danger"><%= _t('Withdrawals are recorded only from {date}, so withdrawals before that are not included.', { date: g.wdFrom }) %></div><% } %>
+
+<div class="stats">
+  <div class="stat"><div class="label"><%= _t('Total deposits') %></div><div class="value"><%= helpers.money(g.dep.amt) %></div><div class="hint"><%= _t('{n} deposits', { n: g.dep.cnt }) %></div></div>
+  <div class="stat"><div class="label"><%= _t('Total withdrawals') %></div><div class="value"><%= helpers.money(g.wd.amt) %></div><div class="hint"><%= _t('{n} withdrawals', { n: g.wd.cnt }) %></div></div>
+  <div class="stat <%= g.net < 0 ? 'bad' : 'good' %>"><div class="label"><%= _t('Net P&L') %></div><div class="value"><%= net(g.net) %></div></div>
+  <div class="stat"><div class="label"><%= _t('First deposit') %></div><div class="value"><%= g.dep.first || '—' %></div><div class="hint"><%= _t('Last deposit') %>: <%= g.dep.last || '—' %></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3><%- icon('month', 15) %> <%= _t('Month by month') %></h3></div>
+  <div class="table-wrapper">
+    <table class="fit">
+      <thead><tr><th><%= _t('Month') %></th><th class="right"><%= _t('Total deposits') %></th><th class="right"><%= _t('Total withdrawals') %></th><th class="right"><%= _t('Net P&L') %></th></tr></thead>
+      <tbody>
+        <% if (!g.months.length) { %><tr><td colspan="4"><div class="empty"><span class="big">—</span><%= _t('No deposits or withdrawals yet.') %></div></td></tr><% } %>
+        <% g.months.forEach(function (s) { %>
+          <tr>
+            <td><strong><%= s.ym %></strong></td>
+            <td class="money right"><%= helpers.money(s.dep) %> <span class="muted tiny">(<%= s.dep_cnt %>)</span></td>
+            <td class="money right"><%= helpers.money(s.wd) %> <span class="muted tiny">(<%= s.wd_cnt %>)</span></td>
+            <td class="money right" style="color:var(--<%= s.net < 0 ? 'danger' : 'success' %>)"><%= net(s.net) %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('partials/foot') %>

@@ -1,0 +1,30 @@
+<%# Pick a customer for the General report: type, the list comes from the database, choose one. %>
+<form method="get" action="/finance/customer" class="row-actions" style="margin:0" data-picker>
+  <input type="text" name="u" list="fgNames" required maxlength="80" autocomplete="off" value="<%= typeof pickerValue !== 'undefined' ? pickerValue : '' %>"
+         placeholder="<%= _t('Search a customer') %>" aria-label="<%= _t('Search a customer') %>">
+  <datalist id="fgNames"></datalist>
+  <button class="btn btn-outline btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('General report') %></button>
+</form>
+<script>
+  (function () {
+    var box = document.querySelector('[data-picker] input[name="u"]');
+    var list = document.getElementById('fgNames');
+    if (!box || !list) return;
+    var timer = null;
+    box.addEventListener('input', function () {
+      clearTimeout(timer);
+      var q = box.value.trim();
+      if (!q) { list.innerHTML = ''; return; }
+      timer = setTimeout(function () {
+        fetch('/finance/customer/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+          .then(function (r) { return r.ok ? r.json() : []; })
+          .then(function (names) {
+            if (box.value.trim() !== q) return;
+            list.innerHTML = '';
+            names.forEach(function (n) { var o = document.createElement('option'); o.value = n; list.appendChild(o); });
+          })
+          .catch(function () {});
+      }, 200);
+    });
+  })();
+</script>
