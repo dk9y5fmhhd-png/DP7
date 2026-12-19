@@ -69,6 +69,7 @@ async function main() {
      VALUES ($1, $2, $3, 'admin', $4, FALSE) RETURNING id`, [name, login, hash, access]);
   const a = await mk('T WC A', 't_wc_a', ['mycalls', 'whatsapp', 'whatsapp.send']);
   const b = await mk('T WC B', 't_wc_b', ['mycalls', 'whatsapp', 'whatsapp.send']);
+  await mk('T WC N', 't_wc_n', ['mycalls']);
   const sess = await db.row("INSERT INTO whatsapp_sessions (label, provider, status) VALUES ('WC test', 'cloud', 'connected') RETURNING id");
   const addC = (u, owner) => db.row(
     `INSERT INTO customers (username, mobile, status, assigned_to) VALUES ($1, '9876543210', 'active', $2) RETURNING id`, [u, owner]);
@@ -92,6 +93,9 @@ async function main() {
   const ps = await sa.req('/whatsapp');
   check('Caller A sees own chat, not B\'s', /wc_alice/.test(pa.text) && !/wc_bob/.test(pa.text), pa.status);
   check('Caller B sees own chat, not A\'s', /wc_bob/.test(pb.text) && !/wc_alice/.test(pb.text), pb.status);
+  check('Caller with WhatsApp gets a WhatsApp item in the left menu', /<a class="nav-item[^"]*" href="\/whatsapp">/.test(pa.text));
+  const noWa = await login('t_wc_n', 'test1234');
+  check('Caller without WhatsApp has no such item', noWa.ok && !/<a class="nav-item[^"]*" href="\/whatsapp">/.test((await noWa.req('/calling/my')).text));
   check('Super Admin sees both', /wc_alice/.test(ps.text) && /wc_bob/.test(ps.text));
   const chatA = await db.value("SELECT id FROM whatsapp_messages WHERE customer_id = $1", [ca.id]);
   check('Caller B cannot open A\'s chat', [403, 404, 302].includes((await sB.req('/whatsapp/chat/' + chatA)).status) && !/hello alice/.test((await sB.req('/whatsapp/chat/' + chatA)).text));
