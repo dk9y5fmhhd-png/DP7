@@ -386,7 +386,7 @@ function client() {
   const expired = await fetch(`http://127.0.0.1:${WEB}/language`, { method: 'POST', redirect: 'manual', headers: { accept: 'text/html', referer: `http://127.0.0.1:${WEB}/calling`, 'content-type': 'application/x-www-form-urlencoded' }, body: 'csrf_token=old' });
   check('an out-of-date browser form goes back to its page', expired.status === 303 && ['/calling', '/login'].includes(expired.headers.get('location')));
   const mine = (await owner.req('/calling/my?all=1')).text;
-  check('WhatsApp is out of the menu, inbox reachable from My Calls', !/class="nav-item[^"]*" href="\/whatsapp"/.test(mine) && mine.includes('href="/whatsapp"'));
+  check('WhatsApp is in the left menu and still reachable from My Calls', /class="nav-item[^"]*" href="\/whatsapp"/.test(mine) && mine.includes('class="chip') && mine.includes('href="/whatsapp"'));
   const detail = (await admin.req('/customers/IntCust1')).text;
   check('Call and WhatsApp open as pop-ups', detail.includes('data-dial="IntCust1"') && /href="\/whatsapp\/customer\/IntCust1" data-wa/.test(detail));
   const popup = await owner.req('/whatsapp/customer/IntCust1/dialog');
