@@ -89,7 +89,7 @@
 <div class="card">
   <div class="card-header"><h3><%- icon('team', 15) %> <%= _t('Customer-wise') %><% if (!lifetime) { %> — <%= m.ym %><% } %></h3></div>
   <form method="get" action="/finance" class="filter-bar">
-    <div style="flex:1 1 180px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= list.q %>" placeholder="<%= _t('username…') %>" style="width:100%"></div>
+    <div style="flex:1 1 180px"><label><%= _t('Search') %></label><input type="search" name="q" value="<%= list.q %>" placeholder="<%= _t('username…') %>" style="width:100%" autocomplete="off" list="cwNames" data-live-q><datalist id="cwNames"></datalist></div>
     <div>
       <label><%= _t('Status') %></label>
       <select name="status" data-autosubmit>
@@ -152,7 +152,7 @@
         <% if (!list.rows.length) { %><tr><td colspan="10"><div class="empty"><span class="big">—</span><%= _t('No customers match this filter.') %></div></td></tr><% } %>
         <% list.rows.forEach(function (r) { %>
           <tr>
-            <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a></td>
+            <td class="who"><a<%- linkTo('/customers/' + encodeURIComponent(r.username)) %>><strong><%= r.username %></strong></a><% if (lifetime) { %> <a class="tiny" href="/finance/customer?u=<%= encodeURIComponent(r.username) %>"><%= _t('General report') %></a><% } %></td>
             <td class="tiny"><%= _t(r.status.charAt(0).toUpperCase() + r.status.slice(1).replace('_', ' ')) %></td>
             <% if (scopeKind !== 'own') { %><td class="tiny"><%= r.caller_name || '—' %></td><% } %>
             <% if (lifetime) { %>
@@ -172,5 +172,29 @@
 
   <%- include('partials/pager', { pg: { page: list.page, pages: list.pages, total: list.count } }) %>
 </div>
+<script>
+  // Customer-wise search: after a short pause in typing, offer matching usernames (Super Admin) and filter the list.
+  (function () {
+    var box = document.querySelector('[data-live-q]');
+    if (!box) return;
+    var list = document.getElementById('cwNames');
+    var suggest = <%- JSON.stringify(Boolean(lifetime)) %>;
+    var t1 = null, t2 = null, last = box.value;
+    if (box.value) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+    box.addEventListener('input', function () {
+      var q = box.value.trim();
+      clearTimeout(t1); clearTimeout(t2);
+      if (suggest && q) {
+        t1 = setTimeout(function () {
+          fetch('/finance/customer/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (names) { list.innerHTML = ''; names.forEach(function (n) { var o = document.createElement('option'); o.value = n; list.appendChild(o); }); })
+            .catch(function () {});
+        }, 200);
+      }
+      t2 = setTimeout(function () { if (box.value !== last) { last = box.value; box.form.submit(); } }, 600);
+    });
+  })();
+</script>
 
 <%- include('partials/foot') %>
