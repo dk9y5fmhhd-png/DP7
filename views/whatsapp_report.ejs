@@ -26,12 +26,12 @@
   <div class="alert alert-danger"><%= _t('No WhatsApp messages in this range.') %></div>
 <% } %>
 
-<div class="stats">
+<div class="stat-grid">
   <div class="stat"><div class="label"><%= _t('Sent') %></div><div class="value"><%= totals.sent %></div><div class="hint"><%= _t('messages out, failed ones included') %></div></div>
   <div class="stat"><div class="label"><%= _t('Delivered') %></div><div class="value"><%= totals.delivered %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.delivered) }) %></div></div>
   <div class="stat"><div class="label"><%= _t('Read') %></div><div class="value" style="color:#4fb3ff"><%= totals.read %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.read) }) %></div></div>
   <div class="stat bad"><div class="label"><%= _t('Failed') %></div><div class="value"><%= totals.failed %></div><div class="hint"><%= _t('{pct}% of sent', { pct: pct(totals.failed) }) %></div></div>
-  <div class="stat good"><div class="label"><%= _t('Replies') %></div><div class="value"><%= totals.replies %></div><div class="hint"><%= _t('messages from customers') %></div></div>
+  <div class="stat ok"><div class="label"><%= _t('Replies') %></div><div class="value"><%= totals.replies %></div><div class="hint"><%= _t('messages from customers') %></div></div>
 </div>
 
 <div class="card">

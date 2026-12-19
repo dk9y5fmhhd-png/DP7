@@ -1,7 +1,14 @@
+<%
+  // A caller only has the inbox, so there is nothing to switch between: no tabs. Admin and HR get all of them.
+  const waTabs = [];
+  if (canOpen('/whatsapp')) waTabs.push(['inbox', '/whatsapp', 'Inbox']);
+  if (canOpen('/whatsapp/history') && (can('customers.all') || can('wa_history'))) waTabs.push(['history', '/whatsapp/history', 'History']);
+  if (canOpen('/whatsapp/report')) waTabs.push(['report', '/whatsapp/report', 'Report']);
+  if (can('wa_numbers')) waTabs.push(['numbers', '/whatsapp/numbers', 'Numbers']);
+  if (can('whatsapp.templates')) waTabs.push(['templates', '/whatsapp/templates', 'Templates']);
+%>
+<% if (waTabs.length > 1) { %>
 <nav class="tabs">
-  <% if (canOpen('/whatsapp')) { %><a class="<%= tab === 'inbox' ? 'on' : '' %>" href="/whatsapp"><%= _t('Inbox') %></a><% } %>
-  <% if (canOpen('/whatsapp/history')) { %><a class="<%= tab === 'history' ? 'on' : '' %>" href="/whatsapp/history"><%= _t('History') %></a><% } %>
-  <% if (canOpen('/whatsapp/report')) { %><a class="<%= tab === 'report' ? 'on' : '' %>" href="/whatsapp/report"><%= _t('Report') %></a><% } %>
-  <% if (can('wa_numbers')) { %><a class="<%= tab === 'numbers' ? 'on' : '' %>" href="/whatsapp/numbers"><%= _t('Numbers') %></a><% } %>
-  <% if (can('whatsapp.templates')) { %><a class="<%= tab === 'templates' ? 'on' : '' %>" href="/whatsapp/templates"><%= _t('Templates') %></a><% } %>
+  <% waTabs.forEach(function (t) { %><a class="<%= tab === t[0] ? 'on' : '' %>" href="<%= t[1] %>"><%= _t(t[2]) %></a><% }); %>
 </nav>
+<% } %>

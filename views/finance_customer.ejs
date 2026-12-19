@@ -19,10 +19,10 @@
 <% if (!g.dep.cnt && !g.wd.cnt) { %><div class="alert alert-danger"><%= _t('No deposits or withdrawals are recorded for this customer, so every total is zero.') %></div><% } %>
 <% if (g.wdGap) { %><div class="alert alert-danger"><%= _t('Withdrawals are recorded only from {date}, so withdrawals before that are not included.', { date: g.wdFrom }) %></div><% } %>
 
-<div class="stats">
+<div class="stat-grid">
   <div class="stat"><div class="label"><%= _t('Total deposits') %></div><div class="value"><%= helpers.money(g.dep.amt) %></div><div class="hint"><%= _t('{n} deposits', { n: g.dep.cnt }) %></div></div>
   <div class="stat"><div class="label"><%= _t('Total withdrawals') %></div><div class="value"><%= helpers.money(g.wd.amt) %></div><div class="hint"><%= _t('{n} withdrawals', { n: g.wd.cnt }) %></div></div>
-  <div class="stat <%= g.net < 0 ? 'bad' : 'good' %>"><div class="label"><%= _t('Net P&L') %></div><div class="value"><%= net(g.net) %></div></div>
+  <div class="stat <%= g.net < 0 ? 'bad' : 'ok' %>"><div class="label"><%= _t('Net P&L') %></div><div class="value"><%= net(g.net) %></div></div>
   <div class="stat"><div class="label"><%= _t('First deposit') %></div><div class="value"><%= g.dep.first || '—' %></div><div class="hint"><%= _t('Last deposit') %>: <%= g.dep.last || '—' %></div></div>
 </div>
 

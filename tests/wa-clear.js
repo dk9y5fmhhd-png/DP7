@@ -96,6 +96,7 @@ async function main() {
   check('Caller with WhatsApp gets a WhatsApp item in the left menu', /<a class="nav-item[^"]*" href="\/whatsapp">/.test(pa.text));
   const noWa = await login('t_wc_n', 'test1234');
   check('Caller without WhatsApp has no such item', noWa.ok && !/<a class="nav-item[^"]*" href="\/whatsapp">/.test((await noWa.req('/calling/my')).text));
+  check('Caller has no tab bar, Super Admin has one', !/<nav class="tabs"/.test(pa.text) && /<nav class="tabs"/.test(ps.text));
   check('Super Admin sees both', /wc_alice/.test(ps.text) && /wc_bob/.test(ps.text));
   const chatA = await db.value("SELECT id FROM whatsapp_messages WHERE customer_id = $1", [ca.id]);
   check('Caller B cannot open A\'s chat', [403, 404, 302].includes((await sB.req('/whatsapp/chat/' + chatA)).status) && !/hello alice/.test((await sB.req('/whatsapp/chat/' + chatA)).text));
