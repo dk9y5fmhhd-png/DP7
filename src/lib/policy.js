@@ -104,6 +104,7 @@ const RULES = [
   ['POST', '/whatsapp/numbers/:id/connect', 'wa_numbers.link'],
   ['POST', '/whatsapp/numbers/:id/logout', 'wa_numbers.link'],
   ['POST', '/whatsapp/numbers/:id/delete', 'wa_numbers.delete'],
+  ['POST', '/whatsapp/history/clear', 'wa_numbers.delete'],
   ['POST', '/whatsapp/numbers/:id', 'wa_numbers.edit'],
   ['GET', '/whatsapp/templates', 'whatsapp.templates'],
   ['POST', '/whatsapp/templates', 'whatsapp.templates.save'],

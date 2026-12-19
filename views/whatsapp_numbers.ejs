@@ -141,6 +141,20 @@
 
 <% } %>
 
+<% if (isSuperAdmin) { %>
+<div class="card" style="margin-top:16px">
+  <div class="card-header"><h3><%- icon('trash', 15) %> <%= _t('Clear all WhatsApp chats') %></h3></div>
+  <div style="padding:14px 16px">
+    <p class="muted"><%= _t('Deletes every WhatsApp message, in every chat, for everyone. A backup copy is kept in the database first. Numbers, templates, customers, calls and remarks stay.') %></p>
+    <form method="post" action="/whatsapp/history/clear" class="row-actions" style="margin:0">
+      <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+      <input type="text" name="confirm" required maxlength="10" autocomplete="off" placeholder="<%= _t('Type CLEAR') %>" aria-label="<%= _t('Type CLEAR') %>">
+      <button class="btn btn-danger" type="submit" data-confirm="<%= _t('Delete all WhatsApp chats for everyone?') %>"><%- icon('trash', 14) %> <%= _t('Clear all chats') %></button>
+    </form>
+  </div>
+</div>
+<% } %>
+
 <% if (can('wa_numbers.add')) { %><%- include('partials/wa_number_dialog', { n: null }) %><% } %>
 <% if (can('wa_numbers.edit')) { numbers.forEach(function (n) { %><%- include('partials/wa_number_dialog', { n: n }) %><% }); } %>
 

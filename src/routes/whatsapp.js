@@ -33,7 +33,7 @@ const READ_PATHS = /^\/(history|report|chat\/\d+|customer\/[^/]+)\/?$/;
 router.use((req, res, next) => {
   if (!req.session.user) return auth.requireLogin(req, res, next);
   if (can(req, 'whatsapp')) return next();
-  if (/^\/numbers(\/|$)/.test(req.path) && can(req, 'wa_numbers')) return next();
+  if (/^\/(numbers|history\/clear)(\/|$)/.test(req.path) && can(req, 'wa_numbers')) return next();
   if (/^\/templates(\/|$)/.test(req.path) && can(req, 'whatsapp.templates')) return next();
   if (/^\/opt-outs(\/|$)/.test(req.path) && can(req, 'whatsapp.optouts')) return next();
   // Read-only chats: any POST falls through to the page check and is refused.
@@ -425,6 +425,7 @@ router.get('/numbers', numbersAdmin, handle(async (req, res) => {
     configured: Boolean(process.env.WA_INTERNAL_TOKEN),
     cloudConfigured: cloud.isConfigured(),
     hasCloudNumber: numbers.some((n) => n.provider === 'cloud'),
+    isSuperAdmin: auth.isSuper(req.session.user),
   });
 }));
 
@@ -530,6 +531,23 @@ router.post('/numbers/:id/delete', numbersAdmin, handle(async (req, res) => {
   await db.query('DELETE FROM whatsapp_session_users WHERE session_id = $1', [id]);
   await auth.audit(req, 'whatsapp_number_delete', `id=${id}`);
   done(req, res, 'success', 'Number removed.', NUMBERS);
+}));
+
+// Start fresh: copy every chat message into backup tables inside the database, then empty the chats.
+// Numbers, templates, do-not-contact list, customers, calls and remarks are not touched. Super Admin only.
+router.post('/history/clear', auth.requirePerm('wa_numbers.delete'), handle(async (req, res) => {
+  if (!auth.isSuper(req.session.user)) return done(req, res, 'error', 'Only the Super Admin can clear the chat history.', NUMBERS);
+  if (String(req.body.confirm || '').trim() !== 'CLEAR') return done(req, res, 'error', 'Type CLEAR to confirm. Nothing was deleted.', NUMBERS);
+  const tag = new Date().toISOString().replace(/\D/g, '').slice(0, 14); // 20261219153000
+  const out = await db.tx(async (c) => {
+    await c.query(`CREATE TABLE whatsapp_messages_bak_${tag} AS SELECT * FROM whatsapp_messages`);
+    await c.query(`CREATE TABLE whatsapp_webhook_events_bak_${tag} AS SELECT * FROM whatsapp_webhook_events`);
+    const m = await c.query('DELETE FROM whatsapp_messages');
+    await c.query('DELETE FROM whatsapp_webhook_events');
+    return m.rowCount;
+  });
+  await auth.audit(req, 'whatsapp_history_clear', `messages=${out} backup=${tag}`);
+  done(req, res, 'success', 'All WhatsApp chats cleared. A backup copy was kept in the database.', NUMBERS);
 }));
 
 router.post('/opt-outs', optOutsAdmin, handle(async (req, res) => {
