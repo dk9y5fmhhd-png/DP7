@@ -223,6 +223,7 @@ app.use('/transfers', require('./routes/transfers'));
 app.use('/finance', require('./routes/finance'));
 app.use('/withdrawals', require('./routes/withdrawals'));
 app.use('/wrong-numbers', require('./routes/wrong-numbers'));
+app.use('/remark-downloads', require('./routes/remark-downloads'));
 app.use('/calling', require('./routes/priority'));
 app.use('/calls', require('./routes/calls'));
 app.use('/settings/calling', require('./routes/calling-settings'));

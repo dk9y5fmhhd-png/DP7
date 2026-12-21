@@ -89,6 +89,7 @@ const MODULES = [
     { key: 'wrong_numbers', label: 'Wrong Numbers (customers marked Wrong Number, Excel)', actions: [
       A('wrong_numbers.edit', 'Correct a mobile number (pencil)', { col: 'edit', short: 'Mobile number', needs: ['wrong_numbers'] }),
     ] },
+    { key: 'remark_downloads', label: 'Remark Downloads (Excel of customers by latest remark: Do Not Contact, Wrong Number, Fake, Not Interested; full mobile)', actions: [] },
     { key: 'blacklist', label: 'Blacklist (customers marked Fake, full mobile, Excel)', actions: [
       A('blacklist.restore', 'Take a customer off the Blacklist', { needs: ['blacklist'] }),
     ] },

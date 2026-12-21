@@ -264,5 +264,5 @@ async function send(res, wb, filename) {
 
 module.exports = {
   mark, restore, stats, list, deletedEarlier, range, wrongNumbers, cleanMobile, fixMobile,
-  blacklistWorkbook, wrongNumbersWorkbook, send ,
+  blacklistWorkbook, wrongNumbersWorkbook, send, sheet,
 };

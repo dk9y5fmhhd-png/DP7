@@ -70,6 +70,8 @@ const RULES = [
   ['GET', '/blacklist', 'blacklist'],
   ['GET', '/blacklist/export.xlsx', 'blacklist'],
   ['POST', '/blacklist/:id/restore', 'blacklist.restore'],
+  ['GET', '/remark-downloads', 'remark_downloads'],
+  ['GET', '/remark-downloads/file/:slug', 'remark_downloads'],
   ['GET', '/wrong-numbers', 'wrong_numbers'],
   ['GET', '/wrong-numbers/export.xlsx', 'wrong_numbers'],
   ['POST', '/wrong-numbers/:id/mobile', 'wrong_numbers.edit'],

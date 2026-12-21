@@ -22,6 +22,7 @@ const PAGES = [
   { key: 'upload', label: 'Daily Upload', url: '/upload', icon: 'upload', group: 'main' },
   { key: 'adddata', label: 'Add Data', url: '/add-data', icon: 'plus', group: 'main' },
   { key: 'wrong_numbers', label: 'Wrong Numbers', url: '/wrong-numbers', icon: 'phone', group: 'main' },
+  { key: 'remark_downloads', label: 'Remark Downloads', url: '/remark-downloads', icon: 'download', group: 'main' },
   { key: 'blacklist', label: 'Blacklist', url: '/blacklist', icon: 'shield', group: 'main' },
   { key: 'reports', label: 'Client Reports', url: '/reports', icon: 'list', group: 'reports' },
   { key: 'level_report', label: 'Level Report', url: '/reports/level', icon: 'award', group: 'reports' },

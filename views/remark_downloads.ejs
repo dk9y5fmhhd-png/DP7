@@ -1,0 +1,34 @@
+<%- include('partials/head') %>
+
+<div class="page-head">
+  <div class="titles">
+    <h1><%- icon('download', 18) %> <%= _t('Remark Downloads') %></h1>
+    <div class="sub"><%= _t('One Excel file per remark. Each file has the customers whose latest remark is that one, with their full mobile number.') %></div>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/remark-downloads" class="filter-bar">
+    <div><label><%= _t('Marked from') %></label><input type="date" name="from" value="<%= data.range.from %>"></div>
+    <div><label><%= _t('Marked to') %></label><input type="date" name="to" value="<%= data.range.to %>"></div>
+    <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('View') %></button></div>
+    <div><a href="/remark-downloads" class="btn btn-outline btn-sm"><%= _t('Clear') %></a></div>
+  </form>
+  <div class="muted tiny" style="padding:0 16px 12px"><%= _t('Leave the dates empty to include every day. The date is the day the remark was made.') %></div>
+</div>
+
+<div class="stat-grid">
+  <% data.counts.forEach(function (l) {
+       const qs = new URLSearchParams(); if (data.range.from) qs.set('from', data.range.from); if (data.range.to) qs.set('to', data.range.to); %>
+    <div class="stat <%= l.key === 'Not Interested' ? '' : 'bad' %>">
+      <div class="label"><%= _t(l.label) %></div>
+      <div class="value"><%= l.n.toLocaleString('en-IN') %></div>
+      <div class="hint"><%= _t('customers') %></div>
+      <div style="margin-top:10px">
+        <a class="btn btn-primary btn-sm" href="/remark-downloads/file/<%= l.slug %><%= qs.toString() ? '?' + qs.toString() : '' %>"><%- icon('download', 13) %> <%= _t('Download Excel') %></a>
+      </div>
+    </div>
+  <% }); %>
+</div>
+
+<%- include('partials/foot') %>
