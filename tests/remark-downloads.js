@@ -93,15 +93,21 @@ async function main() {
   const sg = await login('t_rd_granted', 'test1234');
   check('sessions open', sa.ok && sc.ok && sg.ok);
 
-  const page = await sa.req('/remark-downloads');
-  check('Super Admin opens the page with four downloads', page.status === 200 && ['do-not-contact', 'wrong-number', 'fake-client', 'not-interested'].every((s) => page.text.includes('/remark-downloads/file/' + s)));
-  check('Super Admin has it in the menu', /class="nav-item[^"]*" href="\/remark-downloads"/.test(page.text));
+  const page = await sa.req('/remark-downloads?list=do-not-contact');
+  check('Super Admin opens the Download tab with the four lists', page.status === 200 && ['do-not-contact', 'wrong-number', 'fake-client', 'not-interested'].every((x) => page.text.includes('list=' + x)));
+  check('The preview shows that list only', page.text.includes('rd_dnc') && !page.text.includes('rd_wrong') && !page.text.includes('rd_ni'));
+  check('The download button is on the page', page.text.includes('/remark-downloads/file/do-not-contact'));
+  const prev = await sa.req('/remark-downloads?list=not-interested&from=2026-12-06&to=2026-12-06');
+  check('The preview follows the date range', prev.text.includes('rd_vip') && !prev.text.includes('rd_ni<'), prev.status);
+  const rpt = await sa.req('/followups');
+  check('The Remarks page has a Download tab', rpt.status === 200 && rpt.text.includes('href="/remark-downloads"'));
+  check('No separate item in the left menu', !/class="nav-item[^"]*" href="\/remark-downloads"/.test(page.text));
   const cp = await sc.req('/remark-downloads');
   check('A caller is refused (page)', cp.status === 403);
   check('A caller is refused (file)', (await sc.req('/remark-downloads/file/fake-client')).status === 403);
-  check('A caller has no menu item', !/href="\/remark-downloads"/.test((await sc.req('/calling/my')).text));
+  check('A caller has no Download tab', !/href="\/remark-downloads"/.test((await sc.req('/calling/my')).text));
   const gp = await sg.req('/remark-downloads');
-  check('Ticking the permission opens it for someone else', gp.status === 200 && /class="nav-item[^"]*" href="\/remark-downloads"/.test(gp.text));
+  check('Ticking the permission opens it for someone else', gp.status === 200);
 
   const read = async (s, slug, qs = '') => {
     const res = await fetch(`${BASE}/remark-downloads/file/${slug}${qs}`, { headers: { cookie: [...s.jar].map(([k, v]) => `${k}=${v}`).join('; ') } });

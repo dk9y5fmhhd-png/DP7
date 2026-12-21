@@ -46,7 +46,7 @@ async function counts(query, viewer) {
   return { range: r, counts: LISTS.map((l) => ({ ...l, n: map.get(l.key) || 0 })) };
 }
 
-async function rowsFor(list, query, viewer) {
+async function rowsFor(list, query, viewer, limit = 0) {
   const r = range(query);
   const params = [list.key];
   const where = conds(r, viewer, params);
@@ -58,7 +58,12 @@ async function rowsFor(list, query, viewer) {
        LEFT JOIN users cu ON cu.id = c.assigned_to
        LEFT JOIN users mu ON mu.id = l.caller_id
       WHERE l.action_type = $1 AND ${where}
-      ORDER BY l.action_date DESC, l.username`, params);
+      ORDER BY l.action_date DESC, l.username${limit ? ` LIMIT ${Number(limit)}` : ''}`, params);
+}
+
+// What the page shows before anyone downloads: the first rows of the chosen list.
+async function preview(list, query, viewer, limit = 100) {
+  return rowsFor(list, query, viewer, limit);
 }
 
 async function workbook(list, query, viewer, { lifetime = false } = {}) {
@@ -86,4 +91,4 @@ async function workbook(list, query, viewer, { lifetime = false } = {}) {
   return { wb, count: rows.length };
 }
 
-module.exports = { LISTS, bySlug, counts, workbook, range };
+module.exports = { LISTS, bySlug, counts, preview, workbook, range };

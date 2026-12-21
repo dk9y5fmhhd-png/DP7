@@ -1,0 +1,7 @@
+<%# Remarks page: Report (who made how many) and Download (Excel per remark). Download shows only to those who have it. %>
+<% if (canOpen('/remark-downloads') && canOpen('/followups')) { %>
+<nav class="tabs">
+  <a class="<%= tab === 'report' ? 'on' : '' %>" href="/followups"><%= _t('Report') %></a>
+  <a class="<%= tab === 'download' ? 'on' : '' %>" href="/remark-downloads"><%= _t('Download') %></a>
+</nav>
+<% } %>

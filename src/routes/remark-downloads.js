@@ -10,13 +10,20 @@ const D = require('../lib/dates');
 const R = require('../lib/remark-export');
 const respond = require('../lib/respond');
 
+const PREVIEW = 100;
 const router = express.Router();
 router.use(auth.requirePerm('remark_downloads'));
 
 router.get('/', async (req, res, next) => {
   try {
-    const data = await R.counts(req.query, await V.viewer(req.session.user));
-    res.render('remark_downloads', { title: 'Remark Downloads', page: 'remark_downloads', data });
+    const viewer = await V.viewer(req.session.user);
+    const data = await R.counts(req.query, viewer);
+    const list = R.bySlug(String(req.query.list || '')) || R.LISTS[0];
+    const total = data.counts.find((c) => c.key === list.key).n;
+    const rows = await R.preview(list, req.query, viewer, PREVIEW);
+    res.render('remark_downloads', {
+      title: 'Remarks', page: 'followups', data, list, rows, total, PREVIEW, lifetime: auth.isSuper(req.session.user),
+    });
   } catch (err) {
     next(err);
   }

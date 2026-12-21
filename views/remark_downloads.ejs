@@ -2,33 +2,64 @@
 
 <div class="page-head">
   <div class="titles">
-    <h1><%- icon('download', 18) %> <%= _t('Remark Downloads') %></h1>
-    <div class="sub"><%= _t('One Excel file per remark. Each file has the customers whose latest remark is that one, with their full mobile number.') %></div>
+    <h1><%= _t('Remarks') %></h1>
+    <div class="sub"><%= _t('Pick a remark and a date range, check the list, then download it as Excel. A customer is on a list when their latest remark is that one.') %></div>
   </div>
 </div>
 
-<div class="card">
-  <form method="get" action="/remark-downloads" class="filter-bar">
-    <div><label><%= _t('Marked from') %></label><input type="date" name="from" value="<%= data.range.from %>"></div>
-    <div><label><%= _t('Marked to') %></label><input type="date" name="to" value="<%= data.range.to %>"></div>
-    <div><button class="btn btn-primary btn-sm" type="submit"><%- icon('search', 13) %> <%= _t('View') %></button></div>
-    <div><a href="/remark-downloads" class="btn btn-outline btn-sm"><%= _t('Clear') %></a></div>
-  </form>
-  <div class="muted tiny" style="padding:0 16px 12px"><%= _t('Leave the dates empty to include every day. The date is the day the remark was made.') %></div>
-</div>
+<%- include('partials/remark_tabs', { tab: 'download' }) %>
 
-<div class="stat-grid">
-  <% data.counts.forEach(function (l) {
-       const qs = new URLSearchParams(); if (data.range.from) qs.set('from', data.range.from); if (data.range.to) qs.set('to', data.range.to); %>
-    <div class="stat <%= l.key === 'Not Interested' ? '' : 'bad' %>">
-      <div class="label"><%= _t(l.label) %></div>
-      <div class="value"><%= l.n.toLocaleString('en-IN') %></div>
-      <div class="hint"><%= _t('customers') %></div>
-      <div style="margin-top:10px">
-        <a class="btn btn-primary btn-sm" href="/remark-downloads/file/<%= l.slug %><%= qs.toString() ? '?' + qs.toString() : '' %>"><%- icon('download', 13) %> <%= _t('Download Excel') %></a>
-      </div>
-    </div>
+<%
+  const qs = new URLSearchParams();
+  if (data.range.from) qs.set('from', data.range.from);
+  if (data.range.to) qs.set('to', data.range.to);
+  const tail = qs.toString() ? '&' + qs.toString() : '';
+%>
+
+<form method="get" action="/remark-downloads" class="filter-bar">
+  <input type="hidden" name="list" value="<%= list.slug %>">
+  <div><label><%= _t('From') %></label><input type="date" name="from" value="<%= data.range.from %>" style="min-height:32px"></div>
+  <div><label><%= _t('To') %></label><input type="date" name="to" value="<%= data.range.to %>" style="min-height:32px"></div>
+  <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %> <%= _t('Apply') %></button></div>
+  <div><a href="/remark-downloads?list=<%= list.slug %>" class="btn btn-outline"><%= _t('Clear') %></a></div>
+  <div style="margin-left:auto" class="muted tiny align-self-center"><%= _t('Leave the dates empty to include every day. The date is the day the remark was made.') %></div>
+</form>
+
+<nav class="tabs" style="margin-top:8px">
+  <% data.counts.forEach(function (l) { %>
+    <a class="<%= l.slug === list.slug ? 'on' : '' %>" href="/remark-downloads?list=<%= l.slug %><%= tail %>"><%= _t(l.label) %> <span class="muted">(<%= l.n.toLocaleString('en-IN') %>)</span></a>
   <% }); %>
+</nav>
+
+<div class="card">
+  <div class="card-header">
+    <h3><%= _t(list.label) %></h3>
+    <div class="muted tiny"><%= _t('Showing {a} of {b}', { a: rows.length.toLocaleString('en-IN'), b: total.toLocaleString('en-IN') }) %></div>
+    <a class="btn btn-primary btn-sm" href="/remark-downloads/file/<%= list.slug %><%= qs.toString() ? '?' + qs.toString() : '' %>"><%- icon('download', 13) %> <%= _t('Download Excel') %></a>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead><tr>
+        <th><%= _t('Username') %></th><th><%= _t('Mobile') %></th><th><%= _t('Marked on') %></th><th><%= _t('Marked by') %></th>
+        <th><%= _t('Note') %></th><th><%= _t('Current caller') %></th><th><%= _t('Status') %></th>
+      </tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="7"><div class="empty"><span class="big">—</span><%= _t('No customers on this list for these dates.') %></div></td></tr><% } %>
+        <% rows.forEach(function (r) { %>
+          <tr>
+            <td><strong><%= r.username %></strong></td>
+            <td class="num"><%= r.mobile || '—' %></td>
+            <td class="tiny"><%= r.marked_on %></td>
+            <td class="tiny"><%= r.marked_by || '—' %></td>
+            <td class="tiny"><%= r.note || '' %></td>
+            <td class="tiny"><%= r.caller || '—' %></td>
+            <td class="tiny"><%= r.status ? _t(r.status.charAt(0).toUpperCase() + r.status.slice(1)) : '—' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+  <% if (total > rows.length) { %><div class="muted tiny" style="padding:10px 16px"><%= _t('Only the first {n} are shown here. The Excel file has all of them.', { n: PREVIEW }) %></div><% } %>
 </div>
 
 <%- include('partials/foot') %>
