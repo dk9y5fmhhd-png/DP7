@@ -18,7 +18,7 @@
     <div class="chips">
       <% ['PD','P1','P2','P3'].forEach(function (p) { %>
         <% const c = counts.get(p) || { c: 0, free: 0 }; %>
-        <a class="chip <%= priority === p ? 'on' : '' %>" href="/calling?p=<%= p %><%= filters.free ? '&free=1' : '' %>"
+        <a class="chip <%= !q && priority === p ? 'on' : '' %>" href="/calling?p=<%= p %><%= filters.free ? '&free=1' : '' %>"
            <%= p === 'PD' && c.c ? 'style="border-color:rgba(245,197,66,0.55)"' : '' %>>
           <strong><%= p %></strong> · <%= c.c %> <span class="muted tiny"><%= _t('({free} free)', { free: (c.free) }) %></span>
         </a>
@@ -28,6 +28,10 @@
   </div>
   <form method="get" action="/calling" class="filter-bar">
     <input type="hidden" name="p" value="<%= priority %>">
+    <div style="flex:1;min-width:220px">
+      <label><%= _t('Search') %></label>
+      <input type="search" name="q" value="<%= q %>" placeholder="<%= _t('username or mobile…') %>" autocomplete="off" style="width:100%">
+    </div>
     <% if (isAdmin) { %>
     <div>
       <label><%= _t('Caller') %></label>
@@ -46,8 +50,9 @@
       </select>
     </div>
     <% } %>
-    <div><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button></div>
-    <div style="margin-left:auto" class="muted tiny align-self-center"><%- _th('<strong>{n}</strong> customers', { n: (rows.length) }) %></div>
+    <div style="display:flex;gap:8px"><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button>
+      <% if (q) { %><a class="btn" href="/calling?p=<%= priority %>"><%= _t('Clear') %></a><% } %></div>
+    <div style="margin-left:auto;white-space:nowrap" class="muted tiny align-self-center"><% if (q) { %><%= _t('Search results') %> · <% } %><%- _th('<strong>{n}</strong> customers', { n: (rows.length) }) %></div>
   </form>
 
     <%# The assign form ends above the table: a form cannot hold the Call forms. %>
@@ -90,7 +95,7 @@
         </thead>
         <tbody data-check-scope>
           <% if (!rows.length) { %>
-            <tr><td colspan="<%= finOn ? 14 : 11 %>"><div class="empty"><span class="big"><%- icon('check', 26) %></span><%= _t('No customers in this list.') %></div></td></tr>
+            <tr><td colspan="<%= finOn ? 14 : 11 %>"><div class="empty"><span class="big"><%- icon('check', 26) %></span><%= q ? _t('Nothing in your list matches "{q}".', { q: q }) : _t('No customers in this list.') %></div></td></tr>
           <% } %>
           <% rows.forEach(function (r) { %>
             <tr>

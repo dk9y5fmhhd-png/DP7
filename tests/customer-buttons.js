@@ -50,6 +50,7 @@ async function main() {
   check('page opens', list.status === 200);
   check('Call button on a normal customer', /data-dial="cb_ok"[^>]*data-dial-url="\/calls\/call"/.test(row('cb_ok')));
   check('WhatsApp button on a normal customer', row('cb_ok').includes('/whatsapp/customer/cb_ok'));
+  check('buttons are icon only (no words)', /data-dial="cb_ok"[^>]*>\s*<svg[^>]*>[\s\S]*?<\/svg>\s*<\/button>/.test(row('cb_ok')));
   check('no buttons for Do Not Contact', row('cb_dnc') && !row('cb_dnc').includes('data-dial=') && !row('cb_dnc').includes('data-wa'));
 
   await db.query("DELETE FROM customers WHERE username LIKE 'cb_%'");
