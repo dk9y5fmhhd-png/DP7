@@ -65,7 +65,7 @@
     dlg.appendChild(head); dlg.appendChild(body); dlg.appendChild(foot);
     yes.addEventListener('click', function () {
       var restore = busy(yes, text('tCalling'));
-      submit(form.action, { csrf_token: form.elements.csrf_token.value, username: username }).then(function (ok) {
+      submit(button.getAttribute('data-dial-url') || form.action, { csrf_token: button.getAttribute('data-csrf') || form.elements.csrf_token.value, username: username }).then(function (ok) {
         if (ok) dlg.close(); else restore();
       });
     });

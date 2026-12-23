@@ -53,6 +53,21 @@
       <a href="/health" target="_blank" class="muted tiny" style="margin-left:auto;text-decoration:none" title="<%= _t('Health check') %>"><%= _t('health') %></a>
     </div>
   </aside>
+  <script>
+    // Every click is a full page load, so the menu would jump back to the top.
+    // Keep its scroll position, and if there is none yet, show the active item.
+    (function () {
+      var s = document.querySelector('.sidebar');
+      if (!s) return;
+      var saved = null;
+      try { saved = sessionStorage.getItem('sidebarScroll'); } catch (e) {}
+      if (saved !== null) s.scrollTop = Number(saved) || 0;
+      else { var a = s.querySelector('.nav-item.active'); if (a) a.scrollIntoView({ block: 'center' }); }
+      function keep() { try { sessionStorage.setItem('sidebarScroll', String(s.scrollTop)); } catch (e) {} }
+      s.addEventListener('click', keep);
+      window.addEventListener('pagehide', keep);
+    })();
+  </script>
 
   <main class="main">
     <header class="topbar">
