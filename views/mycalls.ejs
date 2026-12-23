@@ -214,7 +214,7 @@
               <% if (r.last_outcome) { %><div class="muted tiny"><%= r.last_outcome %></div><% } %>
             </td>
             <td class="right"><div class="row-actions">
-<%- include('partials/contact_buttons', { r: r, labels: true }) %>
+<%- include('partials/contact_buttons', { r: r, withText: true }) %>
 <% if (can('customers.transfer') && transferTarget && transferTarget.id !== r.assigned_to) { %>
               <form method="post" action="/transfers/customer/<%= r.id %>" style="display:inline;margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">

@@ -44,8 +44,17 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
     const caller = admin && req.query.caller ? Number(req.query.caller) : null;
     const onlyFree = admin && req.query.free === '1';
 
-    const params = [priority];
+    // Search: finds a customer by User ID or mobile in any priority list, so an
+    // agent does not have to guess which tab the customer is in.
+    const q = String(req.query.q || '').trim().slice(0, 60);
+    const searching = q.length > 0;
+
+    const params = [searching ? null : priority];
     let extra = '';
+    if (searching) {
+      params.push(`%${q.toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c)}%`);
+      extra += ` AND (LOWER(b.username) LIKE $${params.length} OR b.mobile LIKE $${params.length})`;
+    }
     if (admin) {
       if (caller) { params.push(caller); extra += ` AND b.assigned_to = $${params.length}`; }
       if (onlyFree) extra += ' AND b.assigned_to IS NULL';
@@ -60,7 +69,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
          FROM customer_board b
          LEFT JOIN users u ON u.id = b.assigned_to
          LEFT JOIN latest_followup lf ON lf.uname = LOWER(b.username)
-        WHERE b.priority = $1 ${extra}
+        WHERE ($1::text IS NULL OR b.priority::text = $1::text) ${extra}
         ORDER BY
           CASE WHEN lf.follow_up_on IS NOT NULL AND lf.follow_up_on < CURRENT_DATE THEN 0 ELSE 1 END,
           b.deposit_count DESC, b.days_inactive ASC`,
@@ -84,6 +93,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       priority, counts: new Map(counts.map((c) => [c.priority, c])),
       filters: { caller: caller || '', free: onlyFree },
+      q,
       isAdmin: admin,
       callers: admin || auth.can(me, 'customers.assign') ? await callerList() : [],
       labels: { VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },
