@@ -172,7 +172,7 @@
             <th><%= _t('Caller') %></th>
             <th><%= _t('Last deposit') %></th>
             <th><%= _t('Last remark') %></th>
-            <% if (can('calls.dial') || can('whatsapp.send')) { %><th></th><% } %>
+            <% if (can('calls.dial') || can('whatsapp.send')) { %><th class="right"><%= _t('Action') %></th><% } %>
             <% if (can('customers.delete')) { %><th style="width:44px"></th><% } %>
           </tr>
         </thead>
@@ -211,12 +211,7 @@
               <td class="tiny"><% if (r.caller_name) { %><%= r.caller_name %><% } else { %><span class="muted">—</span><% } %></td>
               <td class="muted tiny nowrap"><%= r.last_deposit || '—' %></td>
               <td class="muted tiny"><%= _t(r.last_remark || '—') %></td>
-              <% if (can('calls.dial') || can('whatsapp.send')) { %><td class="right nowrap">
-                <% if (!r.do_not_contact) { %>
-                  <% if (can('calls.dial')) { %><button class="btn btn-sm btn-primary" type="button" data-dial="<%= r.username %>" data-dial-url="/calls/call" data-csrf="<%= csrfToken %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %> <%= _t('Call') %></button><% } %>
-                  <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
-                <% } %>
-              </td><% } %>
+              <% if (can('calls.dial') || can('whatsapp.send')) { %><td class="right nowrap"><%- include('partials/contact_buttons', { r: r }) %></td><% } %>
               <% if (can('customers.delete')) { %><td class="right">
                 <button class="btn btn-sm btn-danger btn-icon" type="submit" form="delOne"
                         name="username" value="<%= r.username %>"

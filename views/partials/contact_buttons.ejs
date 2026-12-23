@@ -1,0 +1,10 @@
+<%# Call + WhatsApp buttons for one customer row. One copy for every list.
+    Pass: r (row with username and mobile_shown), labels (true = show the words, default icon only).
+    No form around the button, so it also works inside a table that is itself in a form. %>
+<% const withLabels = typeof labels !== 'undefined' && labels; %>
+<% if (!r.do_not_contact && (can('calls.dial') || can('whatsapp.send'))) { %>
+<div class="row-actions">
+  <% if (can('calls.dial')) { %><button class="btn btn-sm btn-primary" type="button" title="<%= _t('Call') %>" aria-label="<%= _t('Call') %>" data-dial="<%= r.username %>" data-dial-url="/calls/call" data-csrf="<%= csrfToken %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %><%= withLabels ? ' ' + _t('Call') : '' %></button><% } %>
+  <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp" aria-label="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span><%= withLabels ? ' WhatsApp' : '' %></a><% } %>
+</div>
+<% } %>
