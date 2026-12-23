@@ -178,6 +178,11 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
     const today = D.todayISO();
     const showAll = req.query.all === '1';
     const forceAll = req.query.full === '1'; // target poora hone par bhi poori list
+    // Search: finds any of this caller's own customers by User ID or mobile,
+    // in either tab and whether or not they are due today.
+    const q = String(req.query.q || '').trim().slice(0, 60);
+    const searching = q.length > 0;
+    const qLike = `%${q.toLowerCase().replace(/[\\%_]/g, (c) => '\\' + c)}%`;
 
     const waWaiting = await require('../lib/whatsapp-inbox').waitingFor(me);
 
@@ -234,15 +239,16 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
     const doneFor = { nodep: doneRow ? doneRow.nodep : 0, dep: doneRow ? doneRow.dep : 0 };
 
     // List sirf baaki target jitni — target poora ho to koi row nahi
-    const limit = showAll || forceAll || tgt.unlimited ? null : tgt.remaining;
+    const limit = showAll || forceAll || searching || tgt.unlimited ? null : tgt.remaining;
 
     // The database cuts the list: first to today's target, then one page.
     const queueCount = Number(await db.value(
       `${base}
        SELECT COUNT(*)::int FROM mine
-        WHERE ($3::boolean OR next_touch_on IS NULL OR next_touch_on <= $2::date)
-          AND CASE WHEN $4::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END`,
-      [me, today, showAll, tab]
+        WHERE ($3::boolean OR $5::boolean OR next_touch_on IS NULL OR next_touch_on <= $2::date)
+          AND ($5::boolean OR CASE WHEN $4::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END)
+          AND (NOT $5::boolean OR LOWER(username) LIKE $6 OR mobile LIKE $6)`,
+      [me, today, showAll, tab, searching, qLike]
     ));
     const shown = limit === null ? queueCount : Math.min(limit, queueCount);
     const pg = paginate(req, shown);
@@ -254,8 +260,9 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
               ($2::date - next_touch_on) AS days_late,
               (next_touch_on IS NULL) AS never_scheduled
          FROM mine
-        WHERE ($3::boolean OR next_touch_on IS NULL OR next_touch_on <= $2::date)
-          AND CASE WHEN $4::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END
+        WHERE ($3::boolean OR $7::boolean OR next_touch_on IS NULL OR next_touch_on <= $2::date)
+          AND ($7::boolean OR CASE WHEN $4::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END)
+          AND (NOT $7::boolean OR LOWER(username) LIKE $8 OR mobile LIKE $8)
         ORDER BY
           -- 1. ID bana par deposit nahi — sabse pehle (yahi sabse garam lead hai)
           CASE WHEN cadence_tier = 'N'
@@ -268,7 +275,7 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
           next_touch_on ASC NULLS FIRST,
           deposit_count DESC, days_inactive ASC, username ASC
         LIMIT $5 OFFSET $6`,
-      [me, today, showAll, tab, Math.max(0, Math.min(pg.per, shown - pg.offset)), pg.offset]
+      [me, today, showAll, tab, Math.max(0, Math.min(pg.per, shown - pg.offset)), pg.offset, searching, qLike]
     );
 
     // Target ke hisaab se kaat do (baaki queue ka number batao)
@@ -328,7 +335,7 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
       queueCount,
       stats, doneToday, upcoming,
       hiddenCount: queueCount - shown,
-      showAll, forceAll, today, pg,
+      showAll, forceAll, today, pg, q,
       remarks: R.REMARKS,
       quickDates: R.QUICK_DATES,
       tiers: CAD.TIERS,

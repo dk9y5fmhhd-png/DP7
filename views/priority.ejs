@@ -127,14 +127,7 @@
               </td>
               <td class="tiny"><% if (r.caller_name) { %><%= r.caller_name %><% } else { %><span class="muted"><%= _t('free') %></span><% } %></td>
               <td class="right nowrap">
-<% if (can('calls.dial')) { %>
-                <form method="post" action="/calls/call" style="display:inline;margin:0">
-                  <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-                  <input type="hidden" name="username" value="<%= r.username %>">
-                  <button class="btn btn-sm btn-primary" type="submit" data-dial="<%= r.username %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %></button>
-                </form>
-<% } %>
-                <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span></a><% } %>
+<%- include('partials/contact_buttons', { r: r }) %>
               </td>
             </tr>
           <% }); %>

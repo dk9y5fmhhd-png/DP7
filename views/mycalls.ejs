@@ -104,17 +104,26 @@
   </div>
 </div>
 
+<form method="get" action="/calling/my" class="filter-bar" style="margin:0 0 14px">
+  <input type="hidden" name="tab" value="<%= tab %>">
+  <% if (showAll) { %><input type="hidden" name="all" value="1"><% } %>
+  <input type="search" name="q" value="<%= q %>" placeholder="<%= _t('username or mobile…') %>" autocomplete="off" style="flex:1;min-width:200px" aria-label="<%= _t('Search') %>">
+  <button class="btn btn-primary" type="submit"><%- icon('search', 14) %> <%= _t('Search') %></button>
+  <% if (q) { %><a class="btn" href="/calling/my?tab=<%= tab %><%= showAll ? '&all=1' : '' %>"><%= _t('Clear') %></a><% } %>
+</form>
+
 <div class="card">
   <div class="card-header">
-    <h3><%- icon('phone', 15) %> <%= tab === 'nodep' ? _t('No deposit — new IDs') : _t('Deposited customers') %> · <%= showAll ? _t('full list') : _t('today\'s list') %></h3>
+    <h3><%- icon('phone', 15) %> <%= q ? _t('Search results') : (tab === 'nodep' ? _t('No deposit — new IDs') : _t('Deposited customers')) %><%= q ? '' : ' · ' + (showAll ? _t('full list') : _t('today\'s list')) %></h3>
     <span class="muted tiny" style="margin-left:auto">
-      <% if (showAll || forceAll) { %>
+      <% if (q) { %>
+        <%= _t('{n} found', { n: (pg.total) }) %><% } else if (showAll || forceAll) { %>
         <%= _t('{n} customers · overdue → VIP → normal → dormant', { n: (pg.total) }) %><% } else { %>
         <%= _t('{n} shown (by today\'s target)', { n: (pg.total) }) %><% } %>
     </span>
   </div>
 
-  <% if (!showAll && !forceAll && target.complete) { %>
+  <% if (!q && !showAll && !forceAll && target.complete) { %>
     <div class="card-body" style="padding:26px 18px;text-align:center">
       <div style="font-size:30px;line-height:1">✅</div>
       <h3 style="margin:10px 0 6px"><%= _t('Today\'s target complete —{done} / {target}', { done: (target.done), target: (target.target) }) %></h3>
@@ -141,7 +150,9 @@
         <% if (!rows.length) { %>
           <tr><td colspan="<%= finOn ? 11 : 8 %>"><div class="empty">
             <span class="big"><%- icon('check', 26) %></span>
-            <% if (showAll) { %>
+            <% if (q) { %>
+              <%= _t('Nothing in your list matches "{q}".', { q: q }) %>
+            <% } else if (showAll) { %>
               <%= tab === 'nodep' ? _t('No no-deposit customers right now.') : _t('No deposited customers assigned yet.') %>
             <% } else if (target.complete) { %> <%= _t('Target complete — open the full list above.') %> <% } else if (tab === 'nodep') { %> <%= _t('No new ID is due today. Well done! 🎉') %> <div class="muted tiny" style="margin-top:8px"><%= _t('New IDs appear here automatically once uploaded.') %></div>
             <% } else { %> <%= _t('No follow-up pending today. Well done! 🎉') %> <div class="muted tiny" style="margin-top:8px"><%= _t('Anything scheduled ahead returns here on its own day.') %></div>
@@ -203,14 +214,7 @@
               <% if (r.last_outcome) { %><div class="muted tiny"><%= r.last_outcome %></div><% } %>
             </td>
             <td class="right"><div class="row-actions">
-<% if (can('calls.dial')) { %>
-              <form method="post" action="/calls/call" style="display:inline;margin:0">
-                <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
-                <input type="hidden" name="username" value="<%= r.username %>">
-                <button class="btn btn-sm btn-primary" type="submit" data-dial="<%= r.username %>" data-mobile="<%= r.mobile_shown %>"><%- icon('phone', 13) %> <%= _t('Call') %></button>
-              </form>
-<% } %>
-              <% if (can('whatsapp.send')) { %><a class="btn btn-sm" href="/whatsapp/customer/<%= encodeURIComponent(r.username) %>" data-wa title="WhatsApp"><span style="color:#25D366"><%- icon('whatsapp', 13) %></span> WhatsApp</a><% } %>
+<%- include('partials/contact_buttons', { r: r, labels: true }) %>
 <% if (can('customers.transfer') && transferTarget && transferTarget.id !== r.assigned_to) { %>
               <form method="post" action="/transfers/customer/<%= r.id %>" style="display:inline;margin:0">
                 <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
