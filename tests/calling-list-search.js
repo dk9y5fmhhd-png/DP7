@@ -67,6 +67,8 @@ async function main() {
   await add('cl_free', '9222222203', 'active', null);
   await add('cl_other', '9222222204', 'active', b.id);
 
+  for (let i = 1; i <= 60; i++) await add(`cl_pg${String(i).padStart(2, '0')}`, `92222223${String(i).padStart(2, '0')}`, 'active', a.id);
+
   const sa = await login('t_cl_a', 'test1234');
   const sup = await login(process.env.SMOKE_LOGIN || 'admin', process.env.SMOKE_PASSWORD || 'admin123');
   check('sessions open', sa.ok && sup.ok);
@@ -89,6 +91,20 @@ async function main() {
   check('the Caller filter still narrows a search', inList(r.text, 'cl_one') && !inList(r.text, 'cl_other'));
   r = await sa.req('/calling?p=P3&q=%25');
   check('a % in the search is just a character', r.status === 200 && !inList(r.text, 'cl_one'));
+
+  // paging: the Calling List is paged, and the rows-per-page choice really changes the page
+  const rowsOf = (html) => (html.match(/<td class="who">/g) || []).length;
+  let p20 = await sa.req('/calling?p=P4');
+  let p50 = await sa.req('/calling?p=P4&per=50');
+  let p100 = await sa.req('/calling?p=P4&per=100');
+  check('Calling List shows 20 rows by default', rowsOf(p20.text) === 20, rowsOf(p20.text));
+  check('rows per page 50 shows 50 rows', rowsOf(p50.text) === 50, rowsOf(p50.text));
+  check('rows per page 100 shows every row (60+)', rowsOf(p100.text) >= 60, rowsOf(p100.text));
+  check('the pager is on the Calling List', /class="card-footer pager"/.test(p20.text) && /Next/.test(p20.text));
+  const p2 = await sa.req('/calling?p=P4&page=2');
+  check('page 2 shows different customers', rowsOf(p2.text) > 0 && p2.text !== p20.text);
+  const sel = (p20.text.match(/<select id="pgPer"[^>]*>/) || [''])[0];
+  check('the rows-per-page select has working code (no stray quotes)', /^<select id="pgPer" onchange="location\.href=this\.value \+ '[^"']*'">$/.test(sel), sel);
 
   await cleanup();
   const bad = results.filter((x) => !x).length;

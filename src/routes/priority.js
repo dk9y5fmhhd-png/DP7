@@ -63,6 +63,11 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       extra += ` AND b.assigned_to = $${params.length} AND ${V.ownedVisibleSql('b', `$${params.length}`)} AND ${C.callableSql('b')}`;
     }
 
+    const total = Number(await db.value(
+      `SELECT COUNT(*)::int FROM customer_board b
+        WHERE ($1::text IS NULL OR b.priority::text = $1::text) ${extra}`, params));
+    const pg = paginate(req, total);
+
     const rows = await db.rows(
       `SELECT b.*, u.name AS caller_name,
               lf.action_type AS last_remark, lf.follow_up_on, lf.outcome AS last_outcome
@@ -72,7 +77,8 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
         WHERE ($1::text IS NULL OR b.priority::text = $1::text) ${extra}
         ORDER BY
           CASE WHEN lf.follow_up_on IS NOT NULL AND lf.follow_up_on < CURRENT_DATE THEN 0 ELSE 1 END,
-          b.deposit_count DESC, b.days_inactive ASC`,
+          b.deposit_count DESC, b.days_inactive ASC, b.id ASC
+        LIMIT ${pg.per} OFFSET ${pg.offset}`,
       params
     );
 
@@ -93,7 +99,7 @@ router.get('/', auth.requirePage('priority'), async (req, res, next) => {
       rows: rows.map((r) => ({ ...r, mobile_shown: C.maskMobile(r.mobile) })),
       priority, counts: new Map(counts.map((c) => [c.priority, c])),
       filters: { caller: caller || '', free: onlyFree },
-      q,
+      q, pg,
       isAdmin: admin,
       callers: admin || auth.can(me, 'customers.assign') ? await callerList() : [],
       labels: { VIP_LABEL: C.VIP_LABEL, PRIORITY_LABEL: C.PRIORITY_LABEL },

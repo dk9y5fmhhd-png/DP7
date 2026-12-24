@@ -219,7 +219,7 @@ h3 { font-size: 15px; }
 .user-chip .who b { display: block; font-size: 12.5px; font-weight: 600; }
 .user-chip .who span { font-size: 10.5px; color: var(--fg-muted); text-transform: capitalize; }
 
-.content { padding: 24px 26px 60px; max-width: 1520px; width: 100%; }
+.content { padding: 24px 26px 60px; max-width: 2200px; width: 100%; }
 
 .page-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
 .page-head .titles { flex: 1 1 auto; min-width: 240px; }

@@ -65,6 +65,7 @@ const MODULES = [
     ] },
     { key: 'whatsapp', label: 'WhatsApp inbox', actions: [
       A('whatsapp.send', 'Send messages and reply', { needs: ['whatsapp'] }),
+      A('whatsapp.all', 'See and answer EVERY customer\'s chat (not only their own customers\')', { scope: true, needs: ['whatsapp'] }),
     ] },
     { key: 'whatsapp.templates', label: 'WhatsApp message templates', actions: [
       A('whatsapp.templates.save', 'Add / edit templates', { col: 'edit', short: 'Add and edit', needs: ['whatsapp.templates'] }),

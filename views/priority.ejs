@@ -52,7 +52,7 @@
     <% } %>
     <div style="display:flex;gap:8px"><button class="btn btn-primary" type="submit"><%- icon('search', 15) %><%= _t('View') %></button>
       <% if (q) { %><a class="btn" href="/calling?p=<%= priority %>"><%= _t('Clear') %></a><% } %></div>
-    <div style="margin-left:auto;white-space:nowrap" class="muted tiny align-self-center"><% if (q) { %><%= _t('Search results') %> · <% } %><%- _th('<strong>{n}</strong> customers', { n: (rows.length) }) %></div>
+    <div style="margin-left:auto;white-space:nowrap" class="muted tiny align-self-center"><% if (q) { %><%= _t('Search results') %> · <% } %><%- _th('<strong>{n}</strong> customers', { n: (pg.total) }) %></div>
   </form>
 
     <%# The assign form ends above the table: a form cannot hold the Call forms. %>
@@ -139,6 +139,7 @@
         </tbody>
       </table>
     </div>
+    <%- include('partials/pager') %>
 </div>
 
 <%- include('partials/foot') %>

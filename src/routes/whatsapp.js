@@ -26,6 +26,7 @@ const router = express.Router();
 //   wa_history     read every chat, read only, VIP-tier customers left out
 //   whatsapp.templates / whatsapp.optouts   templates, do-not-contact list
 //   customers.all  every customer's chats, not only their own
+//   whatsapp.all   the same, for a back-office person who has no other page (WhatsApp Support role)
 const can = (req, key) => auth.can(req.session.user, key);
 // Reads all chats but has no inbox of their own (HR by default): history only, read only.
 const isHr = (req) => Boolean(req.session.user) && !can(req, 'whatsapp') && can(req, 'wa_history');
@@ -44,7 +45,17 @@ const V = require('../lib/vip-access');
 
 const PER_PAGE = 100;
 const wantsJson = (req) => String(req.get('accept') || '').includes('application/json');
-const isAdmin = (req) => auth.seesAll(req.session.user);
+const isAdmin = (req) => auth.seesAll(req.session.user) || can(req, 'whatsapp.all');
+
+// The customer this person may message: their own, or any customer they can see
+// when they may answer every chat. Same VIP wall either way.
+async function waCustomer(req, username) {
+  if (can(req, 'whatsapp.all') && username) {
+    const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [username]);
+    return c && V.canSee(await V.viewer(req.session.user), c) ? c : null;
+  }
+  return access.ownCustomer(req.session.user, username);
+}
 const idOf = (v) => (/^\d{1,9}$/.test(String(v)) ? Number(v) : 0);
 const clean = (v, max) => String(v || '').trim().slice(0, max);
 
@@ -99,7 +110,7 @@ async function chatList(req, selected = null) {
     q: clean(req.query.q, 100), filter: ['needs', 'failed'].includes(req.query.f) ? req.query.f : '',
     staff: admin ? idOf(req.query.staff) : 0, n: Math.min(Math.max(parseInt(req.query.n, 10) || 30, 30), 600),
   };
-  const scope = { ownerId: admin ? null : req.session.user.id, staffId: f.staff || null };
+  const scope = { ownerId: admin ? null : req.session.user.id, staffId: f.staff || null, viewer: admin ? await V.viewer(req.session.user) : null };
   const [found, counts] = await Promise.all([
     inbox.conversations({ ...scope, q: f.q, filter: f.filter, limit: f.n }), inbox.pillCounts(scope),
   ]);
@@ -242,13 +253,13 @@ async function sendContext(req, customer) {
 }
 
 router.get('/customer/:username/dialog', handle(async (req, res) => {
-  const customer = await access.ownCustomer(req.session.user, req.params.username);
+  const customer = await waCustomer(req, req.params.username);
   if (!customer) return res.status(403).end();
   res.render('partials/wa_send_dialog', await sendContext(req, customer));
 }));
 
 router.get('/customer/:username', handle(async (req, res) => {
-  const own = can(req, 'whatsapp') ? await access.ownCustomer(req.session.user, req.params.username) : null;
+  const own = can(req, 'whatsapp') ? await waCustomer(req, req.params.username) : null;
   if (!own && can(req, 'wa_history')) {
     const c = await db.row('SELECT * FROM customers WHERE LOWER(username) = LOWER($1)', [req.params.username]);
     if (!c || !V.canSee(await V.viewer(req.session.user), c)) {
@@ -288,7 +299,7 @@ router.post('/customer/:username', handle(async (req, res) => {
   const answer = (type, message, to = back) => (wantsJson(req)
     ? res.json({ ok: type === 'success', message: res.locals._tm(message) })
     : done(req, res, type, message, to));
-  const customer = await access.ownCustomer(req.session.user, req.params.username);
+  const customer = await waCustomer(req, req.params.username);
   if (!customer) return answer('error', 'That customer is not assigned to you.', '/whatsapp');
   try {
     if (customer.do_not_contact) throw new Error('This customer is marked "Do Not Contact".');

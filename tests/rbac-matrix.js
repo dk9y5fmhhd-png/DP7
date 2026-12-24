@@ -99,7 +99,7 @@ async function main() {
   check('every rule names a permission that exists in the catalog', !unknown.length, some(unknown));
   const inRules = new Set(policy.RULES.flatMap((r) => [].concat(r[2] || [])));
   const sectionKeys = ['users', 'settings', 'backup', 'withdrawals'];
-  const INSIDE = ['dashboard', 'dashboard.queue', 'dashboard.vip', 'dashboard.totals', 'dashboard.cohorts', 'dashboard.trend', 'dashboard.followup_types', 'dashboard.top_clients', 'dashboard.followups', 'customers.all', 'vip.all', 'remarks.fake_delete', 'whatsapp.optouts']; // checked inside routes and screens
+  const INSIDE = ['dashboard', 'dashboard.queue', 'dashboard.vip', 'dashboard.totals', 'dashboard.cohorts', 'dashboard.trend', 'dashboard.followup_types', 'dashboard.top_clients', 'dashboard.followups', 'customers.all', 'vip.all', 'remarks.fake_delete', 'whatsapp.optouts', 'whatsapp.all']; // checked inside routes and screens
   const unused = rbac.KEYS.filter((k) => !inRules.has(k) && !sectionKeys.includes(k) && !INSIDE.includes(k));
   check('every permission in the catalog guards something', !unused.length, some(unused));
   check('an address nobody listed is not open', policy.lookup('POST', '/customers/export-everything/now') === null);
@@ -326,7 +326,7 @@ async function main() {
   check('each dashboard box shows only with its own permission (and its data is not sent otherwise)', !wrongBoxes.length, some(wrongBoxes));
 
   const badAll = []; const errorsAll = []; const missing = [];
-  const actions = rbac.GRANTABLE.filter((k) => !views.includes(k) && !['customers.all', 'vip.all'].includes(k));
+  const actions = rbac.GRANTABLE.filter((k) => !views.includes(k) && !['customers.all', 'vip.all', 'whatsapp.all'].includes(k));
   // Buttons that only exist after a preview step, or have no button of their own.
   const NO_BUTTON_AT_REST = ['remarks.fake_delete', 'whatsapp.optouts'];
   for (const key of actions) {
