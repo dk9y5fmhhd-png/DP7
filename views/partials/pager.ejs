@@ -42,7 +42,7 @@
     <% } %>
     <span class="pager-per">
       <label for="pgPer"><%= _t('Rows per page') %></label>
-      <select id="pgPer" onchange="location.href=this.value + <%- JSON.stringify(_h) %>">
+      <select id="pgPer" onchange="location.href=this.value + '<%= _h %>'">
         <% perChoices.forEach(function (n) { %><option value="<%= perHref(n) %>" <%= n === _per ? 'selected' : '' %>><%= n %></option><% }); %>
       </select>
     </span>

@@ -72,6 +72,7 @@ async function main() {
     ['schema-v6.6.sql', 'schema v6.6 (transfer to the language caller)'],
     ['schema-v6.7.sql', 'schema v6.7 (official WhatsApp numbers)'],
     ['schema-v6.8.sql', 'schema v6.8 (reassign from Office Users)'],
+    ['schema-v6.9.sql', 'schema v6.9 (WhatsApp Support role)'],
   ]) {
     const p2 = path.join(__dirname, '..', 'db', file);
     if (!fs.existsSync(p2)) continue;

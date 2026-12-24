@@ -23,13 +23,15 @@ const latest = (extra) => `
 // ownerId limits to one caller's customers; null means everyone (Super Admin).
 // filter: '' (all) | 'needs' (customer wrote last) | 'failed' (our last message failed).
 // limit: how many chats to return (the list grows with "Show more").
-async function conversations({ ownerId = null, staffId = null, q = '', needsReply = false, filter = '', limit = PAGE, page = 1 }) {
+async function conversations({ ownerId = null, staffId = null, viewer = null, q = '', needsReply = false, filter = '', limit = PAGE, page = 1 }) {
   const params = [];
   const add = (v) => { params.push(v); return `$${params.length}`; };
   let inner = '';
   if (ownerId) {
     const me = add(ownerId);
     inner = `AND c.assigned_to = ${me} AND ${V.ownedVisibleSql('c', me)}`;
+  } else if (viewer) {
+    inner = `AND ${V.visibleInline(viewer, 'c.username')}`; // everyone's chats, but not VIP tiers they lack
   }
   const outer = [];
   if (staffId) outer.push(`t.assigned_to = ${add(staffId)}`);
@@ -51,12 +53,14 @@ async function conversations({ ownerId = null, staffId = null, q = '', needsRepl
 }
 
 // The numbers on the filter pills: chats waiting for a reply, chats whose last message failed.
-async function pillCounts({ ownerId = null, staffId = null }) {
+async function pillCounts({ ownerId = null, staffId = null, viewer = null }) {
   const params = [];
   let inner = '';
   if (ownerId) {
     params.push(ownerId);
     inner = `AND c.assigned_to = $1 AND ${V.ownedVisibleSql('c', '$1')}`;
+  } else if (viewer) {
+    inner = `AND ${V.visibleInline(viewer, 'c.username')}`;
   }
   let outer = '';
   if (staffId) { params.push(staffId); outer = `WHERE t.assigned_to = $${params.length}`; }
@@ -69,7 +73,7 @@ async function pillCounts({ ownerId = null, staffId = null }) {
 
 // Chats whose last message is from the customer.
 async function waitingFor(userId) {
-  const me = await db.row("SELECT user_has_perm(id, 'customers.all') AS all_c FROM users WHERE id = $1", [userId]);
+  const me = await db.row("SELECT (user_has_perm(id, 'customers.all') OR user_has_perm(id, 'whatsapp.all')) AS all_c FROM users WHERE id = $1", [userId]);
   if (!me) return 0;
   const mine = !me.all_c;
   return db.value(
