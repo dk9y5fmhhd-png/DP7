@@ -88,7 +88,7 @@ const MESSAGE_SELECT = `SELECT m.*, m.message_at::text AS at, c.username AS cust
 function usableNumbers(user) {
   const admin = auth.isSuper(user); // the Super Admin sends from any number
   return db.rows(
-    `SELECT s.id, s.label, s.status, s.daily_cap, s.provider,
+    `SELECT s.id, s.label, CASE WHEN s.enabled THEN s.status ELSE 'disabled' END AS status, s.daily_cap, s.provider,
             (SELECT COUNT(*)::int FROM whatsapp_messages m WHERE m.session_id = s.id AND m.direction = 'out'
                AND m.message_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') AS sent_today
        FROM whatsapp_sessions s
@@ -375,7 +375,7 @@ router.get('/chat/:id', handle(async (req, res) => {
     title: 'WhatsApp chat', page: can(req, 'whatsapp') ? 'whatsapp' : 'wa_history', readOnly: chat.readOnly || !can(req, 'whatsapp.send'), isAdmin: isAdmin(req), customer: null,
     mobileShown: chat.number ? C.maskMobile(chat.number) : 'number hidden by WhatsApp',
     messages: chat.messages.map(present), me: req.session.user.id,
-    reply: incoming ? { id: incoming.id, session_id: chat.sessionId, ...(await db.row('SELECT label, status, provider FROM whatsapp_sessions WHERE id = $1', [chat.sessionId])) } : null,
+    reply: incoming ? { id: incoming.id, session_id: chat.sessionId, ...(await db.row("SELECT label, CASE WHEN enabled THEN status ELSE 'disabled' END AS status, provider FROM whatsapp_sessions WHERE id = $1", [chat.sessionId])) } : null,
     windows: chat.number ? await windowsFor(chat.number) : {},
     optedOut: Boolean(chat.number && await db.value('SELECT 1 FROM whatsapp_opt_outs WHERE number = $1', [chat.number])),
     list: await chatList(req, { chatId: idOf(req.params.id) }),
@@ -498,6 +498,16 @@ router.get('/numbers/:id/state.json', numbersAdmin, async (req, res) => {
     res.status(502).json({ status: 'error', message: err.message });
   }
 });
+
+router.post('/numbers/:id/enabled', numbersAdmin, handle(async (req, res) => {
+  const id = idOf(req.params.id);
+  const on = req.body.enabled === '1';
+  const found = await db.query('UPDATE whatsapp_sessions SET enabled = $2, updated_at = NOW(), updated_by = $3 WHERE id = $1 AND deleted_at IS NULL',
+    [id, on, req.session.user.id]);
+  if (!found.rowCount) return done(req, res, 'error', 'Number not found.', NUMBERS);
+  await auth.audit(req, on ? 'whatsapp_number_on' : 'whatsapp_number_off', `id=${id}`);
+  done(req, res, 'success', on ? 'Number switched on.' : 'Number switched off. Incoming messages are still saved.', NUMBERS);
+}));
 
 router.post('/numbers/:id/connect', numbersAdmin, handle(async (req, res) => {
   const id = idOf(req.params.id);

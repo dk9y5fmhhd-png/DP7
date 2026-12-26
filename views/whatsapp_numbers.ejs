@@ -43,6 +43,7 @@
         <div class="card-header">
           <h3><span style="color:#25D366"><%- icon('whatsapp', 16) %></span> <%= n.label %></h3>
           <% if (n.provider === 'cloud') { %><span class="badge badge-accent" style="margin-left:auto"><%= _t('Official') %></span><% } %>
+          <% if (!n.enabled) { %><span class="badge badge-danger" style="margin-left:auto"><%= _t('Switched off') %></span><% } %>
           <span class="badge <%= state[1] %>" <%- n.provider === 'cloud' ? '' : 'style="margin-left:auto"' %>><%= _t(state[0]) %></span>
           <% if (n.refusal) { %><span class="badge badge-danger" title="<%= _t('WhatsApp refused messages to {n} contacts in the last 24 hours (error 463); {confirmed} went through.', { n: n.refusal.refused, confirmed: n.refusal.confirmed }) %>"><%= n.refusal.confirmed ? _t("Can't start chats") : _t('Restricted?') %></span><% } %>
         </div>
@@ -75,7 +76,12 @@
             <button class="btn btn-sm <%= n.status === 'connected' ? '' : 'btn-primary' %>" type="submit"><%= n.status === 'connected' ? _t('Check connection') : _t('Link with QR') %></button>
           </form>
 <% } %>
-          <% if (can('wa_numbers.edit')) { %><button type="button" class="btn btn-sm" data-open="num<%= n.id %>"><%= _t('Edit') %></button><% } %>
+          <% if (can('wa_numbers.edit')) { %><button type="button" class="btn btn-sm" data-open="num<%= n.id %>"><%= _t('Edit') %></button>
+          <form method="post" action="/whatsapp/numbers/<%= n.id %>/enabled">
+            <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
+            <input type="hidden" name="enabled" value="<%= n.enabled ? '0' : '1' %>">
+            <button class="btn btn-sm <%= n.enabled ? '' : 'btn-primary' %>" type="submit" <%- n.enabled ? 'data-confirm="' + _t('Switch this number off? Nobody can send from it until you switch it on. Incoming messages are still saved.') + '"' : '' %>><%= n.enabled ? _t('Switch off') : _t('Switch on') %></button>
+          </form><% } %>
           <% if (n.provider === 'cloud') { %>
             <% if (can('wa_numbers.delete')) { %>
             <form method="post" action="/whatsapp/numbers/<%= n.id %>/delete" class="push">
