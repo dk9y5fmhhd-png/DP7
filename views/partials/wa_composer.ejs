@@ -34,7 +34,8 @@
   <% } else { %>
     <% if (replyClosed) { %><div class="notice" style="margin-bottom:12px"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Window closed: the customer has not written in the last 24 hours. Send an approved template.') %></div>
     <% } else if (!reply && officialReady.length) { %><div class="notice" style="margin-bottom:12px"><span class="badge badge-accent"><%= _t('Official') %></span> <%= _t('Official number: only an approved template can start this chat. Free text opens once the customer replies.') %></div><% } %>
-    <% if (reply && !replyClosed) { %><div class="notice" style="margin-bottom:12px"><%= _t('{label} is not connected, so you cannot reply from it right now.', { label: reply.label }) %></div><% } %>
+    <% if (reply && reply.status === 'disabled') { %><div class="notice" style="margin-bottom:12px"><%= _t('{label} is switched off, so nobody can send from it right now.', { label: reply.label }) %></div>
+    <% } else if (reply && !replyClosed) { %><div class="notice" style="margin-bottom:12px"><%= _t('{label} is not connected, so you cannot reply from it right now.', { label: reply.label }) %></div><% } %>
     <% if (canTemplate) { %>
       <%- include('wa_send_form') %>
     <% } else if (!reply) { %>

@@ -22,8 +22,9 @@ async function windowOpen(sessionId, number) {
 // input: { to, text, template?: { name, language, params }, customerId, sentBy, sentByName }
 async function send(sessionId, input) {
   const session = await db.row(
-    `SELECT id, daily_cap FROM whatsapp_sessions WHERE id = $1 AND provider = 'cloud' AND deleted_at IS NULL`, [sessionId]);
+    `SELECT id, daily_cap, enabled FROM whatsapp_sessions WHERE id = $1 AND provider = 'cloud' AND deleted_at IS NULL`, [sessionId]);
   if (!session) throw new cloud.CloudError(404, 'WhatsApp number not found.');
+  if (!session.enabled) throw new cloud.CloudError(409, 'This WhatsApp number is switched off.');
   if (!cloud.isConfigured()) throw new cloud.CloudError(503, 'The official WhatsApp is not set up on this server.');
 
   const to = normalizeNumber(input.to);
