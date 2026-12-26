@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   site_tagline: 'Client deposit tracking & retention',
   // retention CRM (spec) — 7-din rule, VIP by count, priority
   inactive_days: 7,
+  new_inactive_days: 2,
   recent_inactive_days: 14,
   vip_min_count: 100,
   vip_premium_count: 150,

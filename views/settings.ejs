@@ -32,6 +32,11 @@
             <span class="muted tiny"><%= _t('Default 7 — the 7-day rule') %></span>
           </div>
           <div class="form-group">
+            <label><%= _t('New clients: Inactive after (days)') %></label>
+            <input type="number" name="new_inactive_days" value="<%= cfg.new_inactive_days || 2 %>" min="1" max="90">
+            <span class="muted tiny"><%= _t('A client with only the first deposit and no second one by then → Inactive. Default 2') %></span>
+          </div>
+          <div class="form-group">
             <label><%= _t('"Recently inactive" days (for P1)') %></label>
             <input type="number" name="recent_inactive_days" value="<%= cfg.recent_inactive_days || 14 %>" min="1" max="180">
             <span class="muted tiny"><%= _t('Inactive for fewer days than this → P1') %></span>
@@ -48,6 +53,7 @@
       <form method="post" action="/settings/retention">
         <input type="hidden" name="csrf_token" value="<%= csrfToken %>">
         <input type="hidden" name="inactive_days" value="<%= cfg.inactive_days || 7 %>">
+        <input type="hidden" name="new_inactive_days" value="<%= cfg.new_inactive_days || 2 %>">
         <input type="hidden" name="recent_inactive_days" value="<%= cfg.recent_inactive_days || 14 %>">
         <div class="card-body">
           <p class="muted tiny" style="margin:0 0 14px"> <%- _th('Not by amount — by <strong>how many times they deposited</strong>. Once VIP, always VIP.') %></p>

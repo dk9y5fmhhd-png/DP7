@@ -2079,6 +2079,8 @@
  "First": "पहला",
  "Pages": "पेज",
  "Official": "आधिकारिक",
+ "New clients: Inactive after (days)": "नए क्लाइंट: इतने दिन बाद Inactive",
+ "A client with only the first deposit and no second one by then → Inactive. Default 2": "जिस क्लाइंट का सिर्फ़ पहला डिपॉज़िट है और तब तक दूसरा नहीं आया → Inactive। डिफ़ॉल्ट 2",
  "Number not found.": "नंबर नहीं मिला।",
  "Switch off": "बंद करें",
  "Switch on": "चालू करें",

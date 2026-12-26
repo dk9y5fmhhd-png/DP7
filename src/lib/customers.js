@@ -87,8 +87,10 @@ async function syncCustomers() {
     const daysSinceLast = daysBetween(r.last_deposit);
 
     let status;
-    if (r.txn_cnt <= 1 && daysSinceLast <= cfg.inactive_days) status = 'new';
-    else if (daysSinceLast > cfg.inactive_days) status = 'inactive';
+    // A new client (one deposit so far) gets a shorter time to come back: default 2 days.
+    const limit = r.txn_cnt <= 1 ? Math.min(cfg.new_inactive_days, cfg.inactive_days) : cfg.inactive_days;
+    if (r.txn_cnt <= 1 && daysSinceLast <= limit) status = 'new';
+    else if (daysSinceLast > limit) status = 'inactive';
     else if (prev && (prev.status === 'inactive' || prev.status === 'reactivated')) status = 'reactivated';
     else status = 'active';
 
@@ -201,6 +203,7 @@ async function thresholds() {
   };
   return {
     inactive_days: await get('inactive_days', 7),
+    new_inactive_days: await get('new_inactive_days', 2),
     recent_inactive_days: await get('recent_inactive_days', 14),
     vip_min: await get('vip_min_count', 100),
     vip_premium_min: await get('vip_premium_count', 150),
