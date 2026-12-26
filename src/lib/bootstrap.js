@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   site_tagline: 'Client deposit tracking & retention',
   // ---- retention CRM (spec) ----
   inactive_days: 7,
+  new_inactive_days: 2, // a new client with no second deposit by then → Inactive
   recent_inactive_days: 14,
   vip_min_count: 100, // Office Users: 100 successful deposits (customers already there stay)
   vip_premium_count: 150,

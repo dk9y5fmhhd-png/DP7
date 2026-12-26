@@ -69,6 +69,22 @@ const status = (u) => db.value('SELECT status FROM customers WHERE LOWER(usernam
   check('two copies cannot both claim a day', (await S.claim('2999-01-01')) === true && (await S.claim('2999-01-01')) === false);
   await db.query("DELETE FROM settings WHERE key = $1", [S.KEY]);
 
+  // New client rule: one deposit and no second one within 2 days → Inactive.
+  await db.query('DELETE FROM deposits'); await db.query('DELETE FROM customers');
+  await dep('nc0', 0); await dep('nc2', 2); await dep('nc3', 3);
+  await dep('nr', 3); await dep('nr', 1); // second deposit came in time
+  await dep('old', 5); await dep('old', 4); // returning client keeps the 7-day rule
+  await C.syncCustomers();
+  check('new client, deposit today → New', (await status('nc0')) === 'new');
+  check('new client, 2 days, no second deposit → still New', (await status('nc2')) === 'new', await status('nc2'));
+  check('new client, 3 days, no second deposit → Inactive', (await status('nc3')) === 'inactive', await status('nc3'));
+  check('new client who made a second deposit in time stays Active', (await status('nr')) === 'active', await status('nr'));
+  check('a client with more deposits keeps the 7-day rule (5 days → Active)', (await status('old')) === 'active', await status('old'));
+  await db.query("INSERT INTO settings (key, value) VALUES ('new_inactive_days', '4') ON CONFLICT (key) DO UPDATE SET value = '4'");
+  await C.syncCustomers();
+  check('setting it to 4 days → 3 days old is New again', (await status('nc3')) === 'new', await status('nc3'));
+  await db.query("DELETE FROM settings WHERE key = 'new_inactive_days'");
+
   console.log(`\n${pass}/${pass + fail} passed`);
   await db.pool.end();
   process.exit(fail ? 1 : 0);
