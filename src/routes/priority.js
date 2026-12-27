@@ -327,7 +327,7 @@ router.get('/my', auth.requirePage('mycalls'), async (req, res, next) => {
 
     const upcoming = await db.rows(
       `${base}
-       SELECT username, next_touch_on, cadence_tier, last_remark, ($2::date - next_touch_on) AS in_days
+       SELECT username, next_touch_on, cadence_tier, last_remark, (next_touch_on - $2::date) AS in_days
          FROM mine
         WHERE next_touch_on > $2::date
           AND CASE WHEN $3::text = 'nodep' THEN is_nodep ELSE NOT is_nodep END
