@@ -51,6 +51,25 @@ const TIER_SQL = `
     ELSE 'B'
   END`;
 
+// A new client (one deposit, none since) who has just gone Inactive is due for a call the
+// day they turn Inactive, even if a remark made while they were still New set a later date.
+// Not if a caller has already dealt with them since then (a remark on or after that day).
+// $1 = days a new client has before going Inactive (Settings).
+const NORMAL_NEXT_SQL = `CASE
+               WHEN x.tier = 'D' THEN NULL
+               WHEN x.remark_next IS NOT NULL THEN x.remark_next
+               WHEN x.touched IS NOT NULL THEN x.touched + (CASE x.tier WHEN 'N' THEN 1 WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
+               -- Naya no-deposit ID: jaise hi assign hua, aaj hi call hona chahiye
+               WHEN x.tier = 'N' THEN CURRENT_DATE
+               ELSE x.anchor + (CASE x.tier WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
+             END`;
+const NEXT_TOUCH_SQL = `GREATEST(
+             CASE WHEN x.fresh_inactive AND x.tier <> 'D'
+                       AND (x.touched IS NULL OR x.touched < x.anchor + ($1::int + 1))
+                  THEN LEAST(${NORMAL_NEXT_SQL}, x.anchor + ($1::int + 1))
+                  ELSE ${NORMAL_NEXT_SQL} END,
+             x.transfer_on)`;
+
 /**
  * Poora base dobara compute karo — tier, last touched, next touch.
  * 4-5k customers par ~50ms. Startup par aur sync ke baad chalta hai.
@@ -72,38 +91,20 @@ async function refreshAll() {
              lf.last_date AS touched,
              lf.next_date AS remark_next,
              CASE WHEN c.do_not_contact THEN NULL ELSE c.transfer_on END AS transfer_on,
-             COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor
+             COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor,
+             (c.status = 'inactive' AND c.deposit_count <= 1 AND COALESCE(CURRENT_DATE - c.last_deposit, 9999) <= 14) AS fresh_inactive
         FROM customers c
         LEFT JOIN lf ON lf.uname = LOWER(c.username)
     )
     UPDATE customers t
        SET cadence_tier   = x.tier,
            last_touched_at = x.touched,
-           next_touch_on =
-             GREATEST(
-             CASE
-               WHEN x.tier = 'D' THEN NULL
-               WHEN x.remark_next IS NOT NULL THEN x.remark_next
-               WHEN x.touched IS NOT NULL THEN x.touched + (CASE x.tier WHEN 'N' THEN 1 WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
-               -- Naya no-deposit ID: jaise hi assign hua, aaj hi call hona chahiye
-               WHEN x.tier = 'N' THEN CURRENT_DATE
-               ELSE x.anchor + (CASE x.tier WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
-             END,
-             x.transfer_on)
+           next_touch_on = ${NEXT_TOUCH_SQL}
       FROM calc x
      WHERE t.id = x.id
        AND (t.cadence_tier   IS DISTINCT FROM x.tier
          OR t.last_touched_at IS DISTINCT FROM x.touched
-         OR t.next_touch_on IS DISTINCT FROM
-              GREATEST(
-              CASE
-                WHEN x.tier = 'D' THEN NULL
-                WHEN x.remark_next IS NOT NULL THEN x.remark_next
-                WHEN x.touched IS NOT NULL THEN x.touched + (CASE x.tier WHEN 'N' THEN 1 WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
-                WHEN x.tier = 'N' THEN CURRENT_DATE
-                ELSE x.anchor + (CASE x.tier WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
-              END,
-              x.transfer_on))`);
+         OR t.next_touch_on IS DISTINCT FROM ${NEXT_TOUCH_SQL})`, [(await require('./customers').thresholds()).new_inactive_days]);
 
   return out.rowCount;
 }
@@ -117,7 +118,8 @@ async function refreshOne(username) {
             (SELECT follow_up_on FROM followups f WHERE LOWER(f.username) = LOWER(c.username)
               ORDER BY f.action_date DESC, f.id DESC LIMIT 1) AS remark_next,
             CASE WHEN c.do_not_contact THEN NULL ELSE c.transfer_on END AS transfer_on,
-            COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor
+            COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor,
+            (c.status = 'inactive' AND c.deposit_count <= 1 AND COALESCE(CURRENT_DATE - c.last_deposit, 9999) <= 14) AS fresh_inactive
        FROM customers c
       WHERE LOWER(c.username) = LOWER($1)`,
     [username]
@@ -132,6 +134,11 @@ async function refreshOne(username) {
     // Naya no-deposit ID — aaj hi due
     else if (r.tier === 'N') next = D.todayISO();
     else next = addDays(r.anchor, gap);
+    // A new client who just went Inactive is due that day, unless a caller already dealt with them since.
+    if (r.fresh_inactive && r.tier !== 'D') {
+      const turned = addDays(r.anchor, (await require('./customers').thresholds()).new_inactive_days + 1);
+      if ((!r.touched || String(r.touched).slice(0, 10) < turned) && (!next || turned < String(next).slice(0, 10))) next = turned;
+    }
     // A transferred customer first shows on the day after the transfer.
     if (next && r.transfer_on && String(r.transfer_on).slice(0, 10) > next) next = String(r.transfer_on).slice(0, 10);
   }
