@@ -198,6 +198,7 @@ function daysBetween(dateStr) {
 async function thresholds() {
   const get = async (k, d) => {
     const v = await db.value('SELECT value FROM settings WHERE key = $1', [k]);
+    if (v === null || v === undefined) return d; // no row yet → the default, not 0
     const n = Number(v);
     return Number.isFinite(n) ? n : d;
   };

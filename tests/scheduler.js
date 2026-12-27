@@ -85,6 +85,29 @@ const status = (u) => db.value('SELECT status FROM customers WHERE LOWER(usernam
   check('setting it to 4 days → 3 days old is New again', (await status('nc3')) === 'new', await status('nc3'));
   await db.query("DELETE FROM settings WHERE key = 'new_inactive_days'");
 
+  // My Calls: a new client who just went Inactive is due that same day, not 5 days after the deposit.
+  const due = (u) => db.value('SELECT next_touch_on::text FROM customers WHERE LOWER(username) = $1', [u]);
+  await db.query("DELETE FROM settings WHERE key = 'new_inactive_days'");
+  await dep('fi3', 3); await dep('fi4', 4); await dep('multi', 4); await dep('multi', 3);
+  await dep('dorm', 50);
+  await C.syncCustomers();
+  console.log(await db.rows("select username,status,cadence_tier,last_deposit::text,next_touch_on::text from customers where username like 'fi%'"));
+  check('new client, Inactive at day 3 → call due today', (await due('fi3')) === D.todayISO(), await due('fi3'));
+  check('new client, Inactive since day 4 → already due', (await due('fi4')) <= D.todayISO(), await due('fi4'));
+  // A remark made while they were still New (follow-up in the future) must not hold them back.
+  const fu = (u, actionAgo, nextIn) => db.query(
+    "INSERT INTO followups (username, action_type, action_date, follow_up_on, created_by) VALUES ($1,'Interested',$2::date,$3::date,(SELECT id FROM users ORDER BY id LIMIT 1))",
+    [u, D.addDays(D.todayISO(), -actionAgo), D.addDays(D.todayISO(), nextIn)]);
+  await dep('rm1', 4); await fu('rm1', 3, 3);   // remarked on day 1, follow-up in 3 days
+  await dep('rm2', 4); await fu('rm2', 0, 3);   // remarked today (after turning Inactive), follow-up in 3 days
+  await C.syncCustomers();
+  check('remark set while New, follow-up later → still due today once Inactive', (await due('rm1')) <= D.todayISO(), await due('rm1'));
+  check('remark made after turning Inactive → the caller\'s follow-up date is kept', (await due('rm2')) === D.addDays(D.todayISO(), 3), await due('rm2'));
+  await require('../src/lib/cadence').refreshOne('rm1');
+  check('same result when one client is refreshed (after a remark is saved)', (await due('rm1')) <= D.todayISO(), await due('rm1'));
+  check('an old single-deposit client (50 days) keeps its normal gap (deposit + 12)', (await due('dorm')) === D.addDays(D.todayISO(), -50 + 12), await due('dorm'));
+  check('client with more deposits keeps the normal gap (12 days after the last deposit)', (await due('multi')) === D.addDays(D.todayISO(), -3 + 12), await due('multi'));
+
   console.log(`\n${pass}/${pass + fail} passed`);
   await db.pool.end();
   process.exit(fail ? 1 : 0);
