@@ -57,6 +57,8 @@ const TIER_SQL = `
 // $1 = days a new client has before going Inactive (Settings).
 const NORMAL_NEXT_SQL = `CASE
                WHEN x.tier = 'D' THEN NULL
+               -- An Active/Reactivated client who deposited after the last call or remark: the deposit counts as a touch.
+               WHEN x.deposit_after THEN x.last_dep + (CASE x.tier WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
                WHEN x.remark_next IS NOT NULL THEN x.remark_next
                WHEN x.touched IS NOT NULL THEN x.touched + (CASE x.tier WHEN 'N' THEN 1 WHEN 'A' THEN 5 WHEN 'B' THEN 12 ELSE 30 END)
                -- Naya no-deposit ID: jaise hi assign hua, aaj hi call hona chahiye
@@ -92,6 +94,8 @@ async function refreshAll() {
              lf.next_date AS remark_next,
              CASE WHEN c.do_not_contact THEN NULL ELSE c.transfer_on END AS transfer_on,
              COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor,
+             c.last_deposit AS last_dep,
+             (c.status IN ('active', 'reactivated') AND lf.last_date IS NOT NULL AND c.last_deposit > lf.last_date) AS deposit_after,
              (c.status = 'inactive' AND c.deposit_count <= 1 AND COALESCE(CURRENT_DATE - c.last_deposit, 9999) <= 14) AS fresh_inactive
         FROM customers c
         LEFT JOIN lf ON lf.uname = LOWER(c.username)
@@ -119,6 +123,9 @@ async function refreshOne(username) {
               ORDER BY f.action_date DESC, f.id DESC LIMIT 1) AS remark_next,
             CASE WHEN c.do_not_contact THEN NULL ELSE c.transfer_on END AS transfer_on,
             COALESCE(c.last_deposit, c.first_deposit, c.reg_date) AS anchor,
+            c.last_deposit AS last_dep,
+            (c.status IN ('active', 'reactivated')
+              AND c.last_deposit > (SELECT MAX(action_date) FROM followups f WHERE LOWER(f.username) = LOWER(c.username))) AS deposit_after,
             (c.status = 'inactive' AND c.deposit_count <= 1 AND COALESCE(CURRENT_DATE - c.last_deposit, 9999) <= 14) AS fresh_inactive
        FROM customers c
       WHERE LOWER(c.username) = LOWER($1)`,
@@ -129,7 +136,8 @@ async function refreshOne(username) {
   const gap = GAPS[r.tier];
   let next = null;
   if (gap) {
-    if (r.remark_next) next = r.remark_next;
+    if (r.deposit_after) next = addDays(r.last_dep, gap);
+    else if (r.remark_next) next = r.remark_next;
     else if (r.touched) next = addDays(r.touched, gap);
     // Naya no-deposit ID — aaj hi due
     else if (r.tier === 'N') next = D.todayISO();

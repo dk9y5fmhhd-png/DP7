@@ -108,6 +108,20 @@ const status = (u) => db.value('SELECT status FROM customers WHERE LOWER(usernam
   check('an old single-deposit client (50 days) keeps its normal gap (deposit + 12)', (await due('dorm')) === D.addDays(D.todayISO(), -50 + 12), await due('dorm'));
   check('client with more deposits keeps the normal gap (12 days after the last deposit)', (await due('multi')) === D.addDays(D.todayISO(), -3 + 12), await due('multi'));
 
+  // A client who deposits AFTER the last call/remark: the deposit counts as a touch, so the old follow-up date no longer makes them due.
+  await dep('dp1', 10); await dep('dp1', 0); await fu('dp1', 3, 0);   // called 3 days ago, follow-up today, deposited today
+  await dep('dp2', 10); await dep('dp2', 0); await fu('dp2', 5, 0);   // same, but VIP
+  await dep('dp3', 10); await dep('dp3', 0); await fu('dp3', 0, 3);   // remark made today, after the deposit: the caller's date stays
+  await C.syncCustomers();
+  await db.query("UPDATE customers SET vip_category = 'premium_vip' WHERE LOWER(username) = 'dp2'");
+  await require('../src/lib/cadence').refreshAll();
+  check('Active client deposited after the last remark → next call = deposit + 12', (await due('dp1')) === D.addDays(D.todayISO(), 12), await due('dp1'));
+  check('VIP who deposited after the last remark → next call = deposit + 5, not due today', (await due('dp2')) === D.addDays(D.todayISO(), 5), await due('dp2'));
+  check('remark made after the deposit → the caller\'s follow-up date is kept', (await due('dp3')) === D.addDays(D.todayISO(), 3), await due('dp3'));
+  await db.query("UPDATE customers SET next_touch_on = CURRENT_DATE WHERE LOWER(username) = 'dp1'");
+  await require('../src/lib/cadence').refreshOne('dp1');
+  check('refreshOne gives the same result for the deposit-after-remark client', (await due('dp1')) === D.addDays(D.todayISO(), 12), await due('dp1'));
+
   console.log(`\n${pass}/${pass + fail} passed`);
   await db.pool.end();
   process.exit(fail ? 1 : 0);
