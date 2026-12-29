@@ -73,6 +73,8 @@ async function main() {
   check('search box is on the page', /name="q"/.test(plain.text));
   check('a customer scheduled ahead is hidden without a search', !inList(plain.text, 'cs_ahead'));
 
+  check('Upcoming follow-ups: a date 20 days ahead says "20 days", not "-20 days"', />20 days</.test(plain.text) && !/-20 days/.test(plain.text));
+
   let r = await s.req('/calling/my?tab=dep&q=cs_ahead');
   check('search by User ID finds a customer scheduled ahead', inList(r.text, 'cs_ahead'));
   r = await s.req('/calling/my?tab=dep&q=CS_AHEAD');
