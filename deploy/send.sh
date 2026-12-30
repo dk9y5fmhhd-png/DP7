@@ -14,4 +14,4 @@ echo "==> sending $SHA"
 ssh "$HOST" 'mkdir -p /root/dp7-incoming'
 scp -q "$TMP/dp7.tgz" "$HOST:/root/dp7-incoming/dp7.tgz"
 scp -q deploy/deploy.sh "$HOST:/root/dp7-incoming/deploy.sh"
-ssh "$HOST" 'bash /root/dp7-incoming/deploy.sh /root/dp7-incoming/dp7.tgz'
+ssh "$HOST" "DP7_APPS=${DP7_APPS:-dp7-web,dp7-wa} bash /root/dp7-incoming/deploy.sh /root/dp7-incoming/dp7.tgz"

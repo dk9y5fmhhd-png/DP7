@@ -16,7 +16,8 @@ ENV_FILE="${DP7_ENV_FILE:-/root/dp7-app.env}"
 WEB_PORT=5019
 WA_PORT=5021
 DB_NAME=dp7_prod
-APPS="dp7-web,dp7-wa"
+# DP7_APPS=dp7-web deploys the web app only (for a rehearsal that must not touch WhatsApp Web).
+APPS="${DP7_APPS:-dp7-web,dp7-wa}"
 KEEP=4
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -39,7 +40,8 @@ grep -Eq "^NODE_ENV=production\s*$" "$ENV_FILE" || die "set NODE_ENV=production"
 port_busy() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q . ; }
 pm2_online() { pm2 jlist 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{process.exit(JSON.parse(s).some(p=>p.name===process.argv[1]&&p.pm2_env.status==='online')?0:1)}catch(e){process.exit(1)}})" "$1"; }
 if port_busy "$WEB_PORT" && ! pm2_online dp7-web; then die "port $WEB_PORT is used by something that is not dp7-web"; fi
-if port_busy "$WA_PORT" && ! pm2_online dp7-wa; then die "port $WA_PORT is used by something that is not dp7-wa"; fi
+case ",$APPS," in *,dp7-wa,*) WITH_WA=1;; *) WITH_WA=0;; esac
+if [ "$WITH_WA" = 1 ] && port_busy "$WA_PORT" && ! pm2_online dp7-wa; then die "port $WA_PORT is used by something that is not dp7-wa"; fi
 
 NAME="$(date +%Y%m%d%H%M%S)"
 RELEASE="$RELEASES/$NAME"
