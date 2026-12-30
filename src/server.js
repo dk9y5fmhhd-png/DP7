@@ -271,8 +271,10 @@ app.use((err, req, res, _next) => {
   });
 });
 
-app.listen(PORT, '0.0.0.0', async () => {
-  console.log(`✓ DP7 v${pkg.version} listening on :${PORT}`);
+// HOST is optional: on a server behind nginx set HOST=127.0.0.1 so the port is not open to the internet.
+const HOST = process.env.HOST || '0.0.0.0';
+app.listen(PORT, HOST, async () => {
+  console.log(`✓ DP7 v${pkg.version} listening on ${HOST}:${PORT}`);
   try {
     await db.query('SELECT 1');
     // har deploy par schema/settings khud check ho jaayein
