@@ -6,7 +6,7 @@
 set -euo pipefail
 RELEASES="${DP7_RELEASES:-/root/dp7-releases}"
 CURRENT="${DP7_CURRENT:-/root/dp7-current}"
-APPS="dp7-web,dp7-wa"
+APPS="${DP7_APPS:-dp7-web,dp7-wa}"
 
 if [ "${1:-}" = "--remove" ]; then
   for app in dp7-web dp7-wa; do
